@@ -1,0 +1,32 @@
+# Build outputs
+target/
+app/gen/schemas/
+release/
+dist/
+
+# Data written next to the program
+TuringCheckData/
+CheckdeckData/
+
+# Local files, not published
+/PROMPTS.md
+CLAUDE.md
+AGENTS.md
+GEMINI.md
+/docs/memory/
+/docs/PROJECT_MAP.md
+/turingcheck/
+/.turingcheck/
+/checkdeck/
+/.checkdeck/
+
+# Secrets
+.env
+*.pem
+*.key
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

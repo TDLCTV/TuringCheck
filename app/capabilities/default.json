@@ -1,0 +1,1 @@
+{ "identifier": "default", "description": "The windows only talk to the engine", "windows": ["main", "overlay", "toast"], "permissions": ["core:app:default", "core:event:default"] }

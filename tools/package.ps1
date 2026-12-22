@@ -1,0 +1,60 @@
+# Builds TuringCheck, then writes in dist/ the portable package (zip) and the installer (needs Inno Setup 6).
+# Usage: powershell -ExecutionPolicy Bypass -File tools/package.ps1 [-SkipBuild]
+param([switch]$SkipBuild)
+
+$ErrorActionPreference = 'Stop'
+$root = Split-Path -Parent $PSScriptRoot
+Set-Location $root
+
+# The version is the one of the Cargo workspace.
+$match = Select-String -Path 'Cargo.toml' -Pattern '^version\s*=\s*"([^"]+)"' | Select-Object -First 1
+if (-not $match) { throw 'Version not found in Cargo.toml' }
+$version = $match.Matches[0].Groups[1].Value
+
+if (-not $SkipBuild) {
+    cargo build --release -p turingcheck -p turingcheck-mcp
+    if ($LASTEXITCODE -ne 0) { throw 'Build failed' }
+}
+
+$bin = if ($env:CARGO_TARGET_DIR) { Join-Path $env:CARGO_TARGET_DIR 'release' } else { 'target\release' }
+$name = "TuringCheck-$version-windows-x64"
+$stage = Join-Path $root "dist\$name"
+if (Test-Path $stage) { Remove-Item -Recurse -Force $stage }
+New-Item -ItemType Directory -Force $stage | Out-Null
+
+Copy-Item "$bin\turingcheck.exe" (Join-Path $stage 'TuringCheck.exe')
+Copy-Item "$bin\turingcheck-mcp.exe" (Join-Path $stage 'turingcheck-mcp.exe')
+foreach ($doc in 'README.md', 'README.fr.md', 'CHANGELOG.md', 'LICENSE', 'docs\MCP.md') {
+    if (Test-Path $doc) {
+        $target = Join-Path $stage $doc
+        New-Item -ItemType Directory -Force (Split-Path -Parent $target) | Out-Null
+        Copy-Item $doc $target
+    }
+}
+
+$zip = Join-Path $root "dist\$name.zip"
+if (Test-Path $zip) { Remove-Item -Force $zip }
+Compress-Archive -Path (Join-Path $stage '*') -DestinationPath $zip
+# Installer, from the same files as the portable package.
+$iscc = @(
+    "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe",
+    "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe",
+    "$env:ProgramFiles\Inno Setup 6\ISCC.exe"
+) | Where-Object { Test-Path $_ } | Select-Object -First 1
+if ($iscc) {
+    & $iscc /Qp "/DMyVersion=$version" "/DStage=$stage" 'installer\turingcheck.iss'
+    if ($LASTEXITCODE -ne 0) { throw 'Installer build failed' }
+    $setup = "TuringCheck-$version-setup.exe"
+    $setupHash = (Get-FileHash (Join-Path $root "dist\$setup") -Algorithm SHA256).Hash
+    "$setupHash  $setup" | Out-File -Encoding ascii (Join-Path $root "dist\$setup.sha256")
+    Write-Output "Installer: $(Join-Path $root "dist\$setup")"
+} else {
+    Write-Warning 'Inno Setup 6 not found: the installer was not built.'
+}
+
+Remove-Item -Recurse -Force $stage
+
+$hash = (Get-FileHash $zip -Algorithm SHA256).Hash
+"$hash  $name.zip" | Out-File -Encoding ascii (Join-Path $root "dist\$name.zip.sha256")
+Write-Output "Package: $zip"
+Write-Output "SHA-256: $hash"

@@ -1,0 +1,212 @@
+//! TuringCheck tools for AI assistants: a small Model Context Protocol server.
+//! It reads JSON-RPC messages, one per line, on standard input and answers on standard output.
+//! Everything goes through the same engine commands as the window, on local files only.
+//!
+//! An assistant starts this program once and keeps it for the whole conversation. So that the work is always
+//! done by the newest version on the disk, the long-lived program is only a relay: for each request it starts
+//! `turingcheck-mcp.exe --worker` (the file beside it, read again each time), which does the job and exits.
+
+use turingcheck_core::api::{default_data_dir, dispatch, Ctx};
+use serde_json::{json, Value};
+use std::io::{BufRead, Write};
+use std::path::{Path, PathBuf};
+
+/// Returns the project folder: the `project` argument, else the folder the assistant works in
+/// (or the closest parent that already has a `turingcheck` folder).
+fn project_path(args: &Value) -> String {
+    if let Some(p) = args.get("project").and_then(Value::as_str).filter(|p| !p.trim().is_empty()) {
+        return p.to_string();
+    }
+    let start = std::env::var("CLAUDE_PROJECT_DIR").map(PathBuf::from).or_else(|_| std::env::current_dir()).unwrap_or_default();
+    let mut dir: Option<&Path> = Some(&start);
+    while let Some(d) = dir {
+        if ["turingcheck", "checkdeck"].iter().any(|n| d.join(n).join("checklists").is_dir()) || d.join(".turingcheck").is_dir() || d.join(".checkdeck").is_dir() {
+            return d.to_string_lossy().to_string();
+        }
+        dir = d.parent();
+    }
+    start.to_string_lossy().to_string()
+}
+
+/// Describes one tool: its name, what it does, its arguments and the required ones.
+fn tool(name: &str, description: &str, properties: Value, required: &[&str]) -> Value {
+    let mut props = properties;
+    props["project"] = json!({ "type": "string", "description": "Project folder. Leave empty to use the folder you are working in." });
+    json!({ "name": name, "description": description, "inputSchema": { "type": "object", "properties": props, "required": required } })
+}
+
+/// Returns the list of tools offered to the assistant.
+fn tools() -> Value {
+    let text = |d: &str| json!({ "type": "string", "description": d });
+    let items = json!({ "type": "array", "description": "Lines to add: one precise, observable check each.", "items": { "type": "object", "properties": {
+        "text": text("What to verify"), "steps": text("How to run the test"), "expected": text("What must be observed"), "section": text("Optional group name: lines of the same section are shown together"), "zone": text("The part of the product this line tests, one or two words in lower case (settings, capture, import…). Reuse a zone already listed by turingcheck_todo when one fits") }, "required": ["text"] } });
+    json!([
+        tool("turingcheck_todo", "Lists the checklist lines waiting for you (problems reported by the user, rework asked, remarks), most serious first, with the user's latest notes and the full paths of screenshots and embedded files. The answer starts with the project folder it read and ends with the other known projects that have lines waiting: pass `project` when the folder is not the one you work on. Call it at the start of a task and whenever the user says a test was done.", json!({}), &[]),
+        tool("turingcheck_add_checklist", "Creates a checklist of manual tests after an update that needs a human check. Use mode \"double\" when the user must confirm your work line by line.",
+            json!({ "title": text("Title, for example the version and the feature"), "context": text("What changed, in one or two sentences"), "mode": { "type": "string", "enum": ["simple", "double"] }, "version": text("Version the checklist belongs to (optional)"), "items": items.clone() }), &["title", "items"]),
+        tool("turingcheck_add_lines", "Adds lines to an existing checklist.", json!({ "checklist": text("Checklist id (the file name without .json)"), "items": items }), &["checklist", "items"]),
+        tool("turingcheck_line", "Returns one line with all its notes and embedded files.", json!({ "checklist": text("Checklist id"), "item": text("Line id") }), &["checklist", "item"]),
+        tool("turingcheck_note", "Adds a note written by you on a line, without closing it.", json!({ "checklist": text("Checklist id"), "item": text("Line id"), "text": text("Your note") }), &["checklist", "item", "text"]),
+        tool("turingcheck_highlight", "Highlights a line for the user with a short message from you (a question they missed, something they must read or decide). The line stays highlighted until the user confirms reading; the confirmation then appears as a note of the user on that line. Set important for something that blocks you.",
+            json!({ "checklist": text("Checklist id"), "item": text("Line id"), "text": text("What the user must read, one or two sentences"), "important": { "type": "boolean", "description": "Draw the highlight in red" } }), &["checklist", "item", "text"]),
+        tool("turingcheck_journal", "Writes an entry in the project journal, which the user reads in TuringCheck and which stays tied to the version and commit of the moment. Use it for every advice, warning, limit, risk or thing you could not verify that you would otherwise only say in the conversation, and for ideas. Fill `relevance`: what must be true for this to matter, and what would make it obsolete. `critical` for something that can cause a loss or a wrong result if ignored.",
+            json!({ "kind": text("`note` (default) or `idea`"), "title": text("Short title in the user's language"), "text": text("The full explanation, in simple words"), "relevance": text("When and how this matters; what would make it obsolete"), "importance": text("`info`, `important` or `critical`"), "checklist": text("Checklist id, if it is about one"), "item": text("Line id, if it is about one") }), &["title", "text"]),
+        tool("turingcheck_journal_reply", "Adds your reply to a journal entry: a simpler explanation when the user said it was not clear, or your opinion on an idea of the user.",
+            json!({ "entry": text("Journal entry id"), "reply": text("Your reply") }), &["entry", "reply"]),
+        tool("turingcheck_close", "Closes a line once you have read its notes and files and dealt with them. Depending on the checklist and the user's settings the line is archived, or sent back to the user to confirm or test again.",
+            json!({ "checklist": text("Checklist id"), "item": text("Line id"), "text": text("What you changed or tested") }), &["checklist", "item", "text"]),
+    ])
+}
+
+/// Runs one tool and returns its text result, or an error text.
+fn call_tool(ctx: &Ctx, name: &str, args: &Value) -> Result<String, String> {
+    // Conversations opened before the rename still call the tools by their former names.
+    let name = name.replacen("checkdeck_", "turingcheck_", 1);
+    let command = match name.as_str() {
+        "turingcheck_todo" => "ai_todo",
+        "turingcheck_add_checklist" => "ai_add_checklist",
+        "turingcheck_add_lines" => "ai_add_lines",
+        "turingcheck_line" => "ai_line",
+        "turingcheck_note" => "ai_note",
+        "turingcheck_close" => "ai_close",
+        "turingcheck_journal" => "ai_journal",
+        "turingcheck_journal_reply" => "ai_journal_reply",
+        "turingcheck_highlight" => "ai_highlight",
+        other => return Err(format!("Unknown tool: {other}")),
+    };
+    let mut input = args.clone();
+    if !input.is_object() {
+        input = json!({});
+    }
+    input["path"] = json!(project_path(args));
+    let out = dispatch(ctx, command, &input).map_err(|e| e.split('|').nth(1).unwrap_or(&e).to_string())?;
+    // Project commands return the whole state: only the result is useful to the assistant.
+    let value = out.get("result").filter(|_| out.get("state").is_some()).unwrap_or(&out);
+    Ok(match value {
+        Value::String(text) => text.clone(),
+        other => serde_json::to_string_pretty(other).unwrap_or_default(),
+    })
+}
+
+/// Answers one JSON-RPC message; notifications get no answer.
+fn handle(ctx: &Ctx, message: &Value) -> Option<Value> {
+    let id = message.get("id").cloned()?;
+    let params = message.get("params").cloned().unwrap_or(Value::Null);
+    let result = match message["method"].as_str().unwrap_or("") {
+        "initialize" => json!({
+            "protocolVersion": params["protocolVersion"].as_str().unwrap_or("2024-11-05"),
+            "capabilities": { "tools": {} },
+            "serverInfo": { "name": "turingcheck", "version": env!("CARGO_PKG_VERSION") },
+            "instructions": "Manual test checklists shared with the user. Call turingcheck_todo before working; create a checklist after every update that needs a human check."
+        }),
+        "ping" => json!({}),
+        "tools/list" | "tools/call" => relay(message).unwrap_or_else(|| answer(ctx, message)),
+        _ => return Some(json!({ "jsonrpc": "2.0", "id": id, "error": { "code": -32601, "message": "Method not found" } })),
+    };
+    Some(json!({ "jsonrpc": "2.0", "id": id, "result": result }))
+}
+
+/// Does the work of one request (list of tools, or call of a tool) inside this program.
+fn answer(ctx: &Ctx, message: &Value) -> Value {
+    let params = message.get("params").cloned().unwrap_or(Value::Null);
+    if message["method"] == "tools/list" {
+        return json!({ "tools": tools() });
+    }
+    let args = params.get("arguments").cloned().unwrap_or(Value::Null);
+    let mut outcome = call_tool(ctx, params["name"].as_str().unwrap_or(""), &args);
+    if let Some(notice) = restart_notice(ctx, &args) {
+        outcome = outcome.map(|text| format!("{text}\n\n{notice}")).map_err(|text| format!("{text}\n\n{notice}"));
+    }
+    let failed = outcome.is_err();
+    json!({ "content": [{ "type": "text", "text": outcome.unwrap_or_else(|e| e) }], "isError": failed })
+}
+
+/// Title of the journal entry that asks the user to restart the assistant.
+const RESTART_TITLE: &str = "Redémarrez votre assistant IA (Claude…) — Restart your AI assistant";
+
+/// When the conversation that started the relay does not see every tool of this version, writes one critical
+/// entry in the project journal (once per version) and returns a sentence for the assistant; `None` otherwise.
+fn restart_notice(ctx: &Ctx, args: &Value) -> Option<String> {
+    let known = std::env::var("TURINGCHECK_MCP_KNOWN").ok()?;
+    let known: Vec<&str> = known.split(',').collect();
+    let all = tools();
+    let missing: Vec<&str> = all.as_array()?.iter().filter_map(|t| t["name"].as_str()).filter(|n| !known.contains(n)).collect();
+    if missing.is_empty() {
+        return None;
+    }
+    let path = project_path(args);
+    let version = env!("CARGO_PKG_VERSION");
+    // The version of TuringCheck is part of the title: one entry per update, whatever the version of the project.
+    let title = format!("{RESTART_TITLE} (TuringCheck {version})");
+    let journal = dispatch(ctx, "journal", &json!({ "path": path })).ok()?;
+    let entries = journal.get("result").and_then(Value::as_array).cloned().unwrap_or_default();
+    if !entries.iter().any(|e| e["title"] == title.as_str()) {
+        let text = format!(
+            "TuringCheck {version} a de nouveaux outils pour l'IA ({list}). Une conversation ouverte avant la mise à jour ne les voit pas : elle garde la liste d'outils de son démarrage. Le reste fonctionne normalement et rien n'est effacé. Pour que l'IA voie les nouveaux outils : fermez puis rouvrez votre assistant (Claude, etc.).\n\nTuringCheck {version} has new AI tools. A conversation opened before the update cannot see them. Close and reopen your assistant.",
+            list = missing.join(", ")
+        );
+        let relevance = "Seulement pour les conversations ouvertes avant la mise à jour de TuringCheck. Périmé dès que l'assistant a été redémarré : vous pouvez alors marquer cette note comme lue.";
+        let _ = dispatch(ctx, "ai_journal", &json!({ "path": path, "title": title, "text": text, "relevance": relevance, "importance": "critical" }));
+    }
+    Some(format!("TuringCheck note: this conversation started before an update and cannot see these newer tools: {}. Tell the user to restart the assistant to get them (a critical entry was written in the TuringCheck journal).", missing.join(", ")))
+}
+
+/// Path of the newest program on the disk: `turingcheck-mcp` in the folder this program was started from.
+fn worker_path() -> Option<PathBuf> {
+    let dir = std::env::current_exe().ok()?.parent()?.to_path_buf();
+    let file = dir.join(if cfg!(windows) { "turingcheck-mcp.exe" } else { "turingcheck-mcp" });
+    file.is_file().then_some(file)
+}
+
+/// Hands one request to a fresh worker and returns its answer; `None` when no worker could do it (the request is
+/// then done by this program itself). `TURINGCHECK_MCP_RELAY=0` turns the relay off.
+fn relay(message: &Value) -> Option<Value> {
+    if std::env::var("TURINGCHECK_MCP_RELAY").map(|v| v == "0").unwrap_or(false) {
+        return None;
+    }
+    let mut command = std::process::Command::new(worker_path()?);
+    // The worker learns which tools this conversation can see, to tell the user when newer ones exist.
+    let known: Vec<String> = tools().as_array().map(|l| l.iter().filter_map(|t| t["name"].as_str().map(String::from)).collect()).unwrap_or_default();
+    command.env("TURINGCHECK_MCP_KNOWN", known.join(","));
+    command.arg("--worker").stdin(std::process::Stdio::piped()).stdout(std::process::Stdio::piped()).stderr(std::process::Stdio::null());
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        // No console window appears for the worker.
+        command.creation_flags(0x0800_0000);
+    }
+    let mut child = command.spawn().ok()?;
+    child.stdin.take()?.write_all(message.to_string().as_bytes()).ok()?;
+    let out = child.wait_with_output().ok()?;
+    if !out.status.success() {
+        return None;
+    }
+    serde_json::from_slice::<Value>(&out.stdout).ok().filter(|v| v.is_object())
+}
+
+/// Worker mode: reads one request on standard input, does it, prints the answer and exits.
+fn worker(ctx: &Ctx) {
+    let mut text = String::new();
+    let _ = std::io::Read::read_to_string(&mut std::io::stdin(), &mut text);
+    match serde_json::from_str::<Value>(text.trim()) {
+        Ok(message) => print!("{}", answer(ctx, &message)),
+        Err(_) => std::process::exit(2),
+    }
+}
+
+/// Reads messages until standard input closes.
+fn main() {
+    let ctx = Ctx { data_dir: default_data_dir() };
+    if std::env::args().any(|a| a == "--worker") {
+        return worker(&ctx);
+    }
+    let mut out = std::io::stdout();
+    for line in std::io::stdin().lock().lines() {
+        let Ok(line) = line else { break };
+        let Ok(message) = serde_json::from_str::<Value>(line.trim()) else { continue };
+        if let Some(answer) = handle(&ctx, &message) {
+            let _ = writeln!(out, "{answer}");
+            let _ = out.flush();
+        }
+    }
+}

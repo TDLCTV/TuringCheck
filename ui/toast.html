@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>TuringCheck</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #12131c; color: #eef0f7; font: 13px/1.4 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; user-select: none; cursor: pointer; }
+  .box { height: 100%; box-sizing: border-box; display: flex; gap: 12px; align-items: flex-start; padding: 14px 14px 14px 16px; border: 1px solid #2a2d42; border-radius: 10px; background: linear-gradient(135deg, #1a1c2b, #12131c); position: relative; animation: in .28s cubic-bezier(.2, .9, .3, 1.2); }
+  .box::before { content: ""; position: absolute; left: 0; top: 12px; bottom: 12px; width: 3px; border-radius: 3px; background: linear-gradient(#7c8cff, #4fd1c5); }
+  .ic { flex: none; width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center; background: rgba(124, 140, 255, .18); color: #9aa6ff; }
+  .txt { flex: 1; min-width: 0; }
+  b { display: block; font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  span { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; color: #a9aec4; white-space: pre-wrap; overflow-wrap: anywhere; }
+  button { flex: none; border: 0; background: none; color: #7d829a; font-size: 16px; line-height: 1; padding: 2px 4px; border-radius: 6px; cursor: pointer; }
+  button:hover { color: #fff; background: rgba(255, 255, 255, .08); }
+  @keyframes in { from { opacity: 0; transform: translateY(10px); } }
+</style>
+</head>
+<body>
+<div class="box">
+  <div class="ic"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
+  <div class="txt"><b id="title"></b><span id="body"></span></div>
+  <button id="close" title="Close">×</button>
+</div>
+<script>
+  /** Fills the notification and wires its two clicks: the card opens TuringCheck, the cross only closes. */
+  (function () {
+    const data = window.__TOAST__ || {};
+    document.getElementById('title').textContent = data.title || 'TuringCheck';
+    document.getElementById('body').textContent = data.body || '';
+    const send = (open) => window.__TAURI__ && window.__TAURI__.core.invoke('toast_click', { open }).catch(() => {});
+    document.getElementById('close').addEventListener('click', (e) => { e.stopPropagation(); send(false); });
+    document.body.addEventListener('click', () => send(true));
+  })();
+</script>
+</body>
+</html>

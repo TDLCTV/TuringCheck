@@ -1,0 +1,22 @@
+[package]
+name = "turingcheck"
+description = "TuringCheck: manual test checklists shared with AI assistants"
+version.workspace = true
+license.workspace = true
+edition.workspace = true
+
+[build-dependencies]
+tauri-build = "2"
+
+[dependencies]
+turingcheck-core = { path = "../core" }
+rfd = "0.15"
+serde_json = "1"
+tauri = { version = "2", features = ["custom-protocol"] }
+base64 = "0.22"
+tauri-plugin-global-shortcut = "2"
+tauri-plugin-notification = "2"
+xcap = "0.11"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging", "Win32_Graphics_Dwm", "Win32_System_LibraryLoader"] }

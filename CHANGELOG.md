@@ -1,0 +1,152 @@
+# Changelog
+
+## 0.9.0 — 2026-12-22
+
+- Checkdeck is now called **TuringCheck**: program (`TuringCheck.exe`, `turingcheck-mcp.exe`), interface, data folders and AI tools (`turingcheck_*`).
+- Nothing to do by hand for your data: the `checkdeck/` folder of a project, the `CheckdeckData/` folder, the pointers in the AI files and the settings are taken over at the first opening. The former tool names and exports are still accepted.
+
+## 0.8.0 — 2026-12-22
+
+- Undo and redo: Ctrl+Z, Ctrl+Y (or Ctrl+Shift+Z) and two buttons beside the tabs. Every action on checklists, lines, notes, files, archive and journal can be taken back until Checkdeck closes; deleted files are only put aside until then. What an AI wrote in the meantime stays. The number of actions kept is a setting (0 turns it off).
+- Sections can be put in order with the mouse, or moved to another checklist with their lines. The menu of a section also pins it: a pinned section stays when it is empty. "New section" in the menu of a checklist.
+- Drag and drop: something dropped on what follows it now lands after it (before, nothing moved).
+- "To do now": a filter by project, and the lines shown under their project, checklist and section.
+- Projects no longer mix: the branch and version filter could list those of the project shown before, folded sections and lines being typed were shared between checklists of the same name, and a late answer could replace the project just opened.
+- The data of Checkdeck can leave the folder of the program: Windows account or any folder (Settings › Data and files).
+- Export and import in one .zip file: one project or all of them, with or without the files and the settings. An import only adds what is missing.
+
+## 0.7.4 — 2026-12-22
+
+- Drag and drop works in the real window: the window no longer keeps the drags for itself (lines, checklists). Files dropped from the file explorer are still attached, now read by the page.
+- Each screen (Tests, Archive, Journal…) keeps its scroll position and the field being typed in when you come back to it. "I have read" in the Journal no longer moves the page.
+- A new checklist appears on top with the caret in its first line, whatever the filters (which are no longer reset); it becomes an ordinary checklist after five minutes without a new line.
+- The section of a new line is chosen beside the field, "no section" by default, and remembered for each checklist. Lines without a section are drawn before the sections.
+- A double click on one of your notes edits it in place, the caret where you clicked (Ctrl+Enter or a click outside saves, Esc cancels).
+- Answering a journal entry marks it as read. The "To do now" button no longer disappears, and the screen says how it is ordered: lines the AI marked as important, its other messages not read, then the oldest lines.
+
+## 0.7.3 — 2026-12-22
+
+- The AI tool no longer depends on a restart of the assistant: the program kept by a conversation is now a relay that, for each request, starts the newest `checkdeck-mcp` on the disk to do the work. An update of Checkdeck is used at once by the conversations already open (those started with 0.7.3 or later). Only a brand-new tool still needs a restart to be listed.
+- When a conversation cannot see a tool of the installed version, Checkdeck writes one critical entry in the journal asking to restart the assistant, and tells the assistant too.
+- A critical journal entry that is not read is announced once by a notification.
+
+## 0.7.2 — 2026-12-22
+
+- A checklist, a line, a note, an archived line or a journal entry keeps the fields it does not know: a program older than the file (for example the AI tool of a conversation opened before an update) no longer erases what a newer version wrote.
+
+## 0.7.1 — 2026-12-22
+
+- The number on the taskbar icon (and in the window title) counts the open project only; a setting brings back the total of every known project.
+
+## 0.7.0 — 2026-12-22
+
+- Fragile zones: each line has a zone, the part of the product it tests in one or two words. The AI sets it on the lines it creates and reuses the zones that exist (they are listed at the end of `AI_TODO.md`); the user can change it from the menu of a line.
+- Checkdeck counts the problems reported per zone, archived lines included, and shows them as bars at the top of the Archive screen: the zone that breaks most comes first.
+
+## 0.6.0 — 2026-12-22
+
+- Journal (new tab): the notes of the AI — advice, warnings, limits, things it could not verify — and the ideas, each kept with the version, the branch and the commit of the moment, and with "when this matters". Stored in `checkdeck/journal/journal.jsonl`, with a readable copy `checkdeck/JOURNAL.md`.
+  - "I have read it" and "I do not understand": the second sends the note back to the AI, which must explain it again.
+  - Importance: information, important, critical (red until read). Filters, search by word, version or commit.
+  - Idea box: the user and the AI write ideas; an idea kept becomes a checklist line.
+  - AI tools `checkdeck_journal` and `checkdeck_journal_reply`; the instructions ask the AI to write there what it would only say in the conversation.
+- "To do now" (left column): the lines waiting for the user in every known project, most serious first, then oldest.
+- Pinned checklists stay on top. Checklists can be put in the order you want by dragging their title.
+- Lines can be dragged with the mouse: before another line, into a section, or into another checklist.
+
+## 0.5.0 — 2026-12-22
+
+- Optional modules (Settings › Optional modules): a feature that relies on a tool outside Checkdeck is a module that can be turned off completely.
+- Git module, read only (the files of `.git` are read; nothing is written and git is never run):
+  - each validation or problem keeps the commit and the branch of the moment;
+  - a line validated on a commit that is no longer the current one is marked "Older commit";
+  - the Tests screen can show one branch or one version, kept per project.
+  - Off: no origin on new checklists, no commit on the lines, nothing read from `.git`.
+- A line can be moved, with its notes and files, to another checklist or to a new one (line menu).
+- Settings screen: search over every setting, one big button per category, a plain explanation under each setting, "On / Off" beside each switch, and a button back to the normal value.
+
+## 0.4.5 — 2026-12-22
+
+- The dot beside a project tells whether the AI instructions are in place: green when an instruction file points to Checkdeck, orange when none does, grey for a folder that is not a project yet.
+
+## 0.4.4 — 2026-12-22
+
+- Each project keeps its own filters and search: coming back to a project restores them, also after a restart.
+
+## 0.4.3 — 2026-12-22
+
+- Highlight of the AI: the message stays on the line after "I have read it"; the button then shows "Read" with a check and a second click takes the confirmation back. The message is also shown on archived lines.
+- Filters of the Tests screen: several can be chosen at once; "All" replaces the others.
+- The filter "All" loads the archived lines as soon as the project opens or the Tests screen comes back.
+- No notification for an action of the user (for example "Put back to confirm").
+- A late answer of the background refresh no longer brings back the state from before a click.
+
+## 0.4.2 — 2026-12-22
+
+- The AI can highlight a line with a message (`checkdeck_highlight`, or the `highlight` field): the line stays highlighted until the user clicks "I have read it"; the confirmation comes back to the AI as a note. An important highlight is drawn in light red.
+- Lines added by the AI carry a "New" mark until the user opens them or acts on them.
+- New category "Abandoned" (line menu), with its filter in Tests and in the Archive.
+- The filter "All" shows everything: lines to do and the archived ones (validated, ignored, abandoned).
+- Notifications: Checkdeck has its own small notification window, shown even when Windows is on "do not disturb" (setting: Windows, Checkdeck or both; duration).
+- Pinned widget: plain transparency is the default; the blurs need the Windows "Transparency effects" and the settings say so.
+- Self-test `CHECKDECK_WIDGET_TEST=<folder>`: saves a picture of the widget with each background and of the notification window.
+
+## 0.4.1 — 2026-12-22
+
+- Filters "Validated" and "Ignored" of the Tests screen draw the archived lines inside their checklist, like normal lines (green: validated, accent colour: closed by the AI, grey: ignored). New filter "To confirm". The Archive screen gets its own filters and a search.
+- The note being written is saved before an action that moves the line (validate, problem, rework, ignore; buttons and keys).
+- Keys on the line under the mouse need Shift by default.
+- A line of a double-validation checklist can be put back "to confirm" from its menu.
+- Pinned widget: the background effect is a choice (plain transparency, light blur, frosted glass, system glass), applied at once on the open widget.
+- Screen capture asked from the pinned widget opens its editor in the main window.
+- Notifications: the program declares its name to Windows at start, as an uninstalled program must do to show them.
+- A `checkdeck` folder that comes from a git clone (no empty `checklists` folder) is recognised; a leftover `.checkdeck` is merged into it.
+- The AI instructions ask for a `section` on every line of a long checklist.
+
+## 0.4.0 — 2026-12-22
+
+- Checklists: right-click menu (fold, rename, convert between simple and double validation, pin, show the file, copy its path, archive every line, delete). A pinned checklist stays when it is empty.
+- Sections: a line can belong to a named section (`section` in the JSON, "Section…" in the menu of a line); sections fold and show their progress. One line out of two is tinted (setting).
+- The toolbar of the Tests and Archive screens (counters, filters, search, buttons) stays visible while scrolling.
+- Filters "Validated" and "Ignored" list the archived lines under the checklists.
+- Mentions: typing `#` or `@` in a note, then clicking a line or a note, writes `#line` or `#line.note`; a mention is a link to that line.
+- Keys V, P, I, N act on the line under the mouse (setting: key alone, with Shift, Alt or Ctrl, or off).
+- Archived files: new default "keep until Checkdeck closes", and an age limit in hours or days.
+- The window reopens where it was left (screen, open lines, scroll, notes being written); closing waits for this to be saved.
+- Screen capture takes every screen, laid out like the desktop, before cropping.
+- Pinned widget: glass effect that stays see-through on an inactive window (Windows accent policy instead of the system backdrop).
+- `checkdeck_todo` says which project folder it read and lists the other known projects with lines waiting.
+
+## 0.3.2 — 2026-12-22
+- Notifications now come from every known project, not only the one on screen.
+- Fixed: no notification while the window was minimized.
+
+## 0.3.1 — 2026-12-22
+- The pinned window is now a widget: no frame, see-through with a glass effect, more opaque while it has the keyboard.
+- Its height follows its content and never exceeds the screen (the content scrolls instead); it stays inside the screen.
+- New settings: opacity, blur and width of the widget.
+- Fixed: the widget was opaque whenever another program was active (the system backdrop turns solid on an inactive window).
+- ChatGPT Codex: named in the settings, MCP command in the help screen and in docs/MCP.md.
+- Assistants in a web chat (ChatGPT in the browser): copy the request, paste the answer.
+
+## 0.3.0 — 2026-12-22
+Prepared for public use.
+- Licence: GNU GPL version 3 or later.
+- A project that already has its own `checkdeck` file or folder is never written: Checkdeck uses `.checkdeck/` there.
+- A folder that holds several projects, opened as a project, is offered as a workspace.
+- Fixed: a project named `checkdeck` hid the other projects of its workspace.
+- Settings and embedded files fall back to the user's application-data folder when the folder of the executable cannot be written.
+- Pointers for Gemini CLI (`GEMINI.md`), GitHub Copilot (`.github/copilot-instructions.md`) and Cursor (`.cursor/rules/checkdeck.mdc`), each with its setting.
+- Help screen: first steps, keys, MCP command ready to copy, data location.
+- English README, portable package script (`tools/package.ps1`).
+- Removed the unused "pinned window opacity" setting.
+
+## 0.2.0 — 2026-12-22
+- Visible `checkdeck/` folder; embedded files stored outside the project.
+- Question before adding pointers to `CLAUDE.md` / `AGENTS.md`.
+- Double validation, re-test option, severity, labels, git origin, models, acceptance report.
+- Quick test mode, pinned window, global shortcuts, screen capture, picture editor, line marker.
+- Counters, taskbar badge, notifications, MCP server.
+
+## 0.1.0 — 2026-12-22
+- First prototype: checklists, notes with embedded files, AI instruction, archive and cleaning.
