@@ -75,7 +75,10 @@ Never delete a line, a file or a note of the user, and never set `passed` or `hu
 
 ## Tell the user
 
-Every advice, limit, risk or thing you could not verify also goes in the journal (`turingcheck_journal`), in simple words.
+Before you end your answer, look for every advice, "good to know", warning, limit, risk or thing you could not verify in it:
+each one MUST also be in the journal (`turingcheck_journal`), one entry per point, in simple words, with `relevance` (when it
+matters, what makes it obsolete) and `importance` (`critical` if ignoring it can cause a loss or a wrong result). Ideas go
+there too (`kind: idea`). When a point is no longer true, reply to its entry (`turingcheck_journal_reply`).
 
 ## Details
 
@@ -221,7 +224,7 @@ you (add `"mode": "double"` next to `title`) when the user must confirm your wor
 - To make the user read something on a line (a question they missed, a decision you need), set
   `"highlight": "your message"` on that line, and `"highlight_important": true` when it blocks you. The line stays
   highlighted until the user confirms (`"highlight_read": true`); you then find a note `✔ Read by the user: …` on the line.
-- Journal: every advice, warning, limit, risk or thing you could not verify goes in the project journal (tool
+- Journal: every advice, "good to know", warning, limit, risk or thing you could not verify goes in the project journal (tool
   `turingcheck_journal`), not only in the conversation: the user finds it there later, tied to the version and the
   commit. Write it in simple words, fill `relevance` (when it matters, what would make it obsolete) and set
   `importance` to `critical` when ignoring it can cause a loss or a wrong result. Ideas go there too (`kind: idea`).
@@ -241,6 +244,7 @@ fn pointer_block(dir: &str, light: bool) -> String {
 The user tests by hand what you cannot prove:\n\
 - before working, read `{dir}/AI_TODO.md`: the lines waiting for you, with the user's notes and files;\n\
 - any change the user can see, hear or install, or that needs real hardware or a real account, even small or temporary, REQUIRES a checklist before you end your answer; your own tests or screenshots do not replace it. If you make none, say why;\n\
+- any advice, \"good to know\", limit, risk or thing you could not verify that you tell the user is ALSO written in the journal before you end your answer (tool `turingcheck_journal`), one entry per point: never only in the conversation;\n\
 - read `{dir}/AI_INSTRUCTIONS.md` only then: to create a checklist, or to deal with a line that waits for you.\n{END}"
         );
     }
@@ -249,6 +253,7 @@ The user tests by hand what you cannot prove:\n\
 The user tests by hand what you cannot prove. Read and follow `{dir}/AI_INSTRUCTIONS.md`:\n\
 - any change the user can see, hear or install, or that needs real hardware or a real account, even small or temporary, REQUIRES a checklist before you end your answer; your own tests or screenshots do not replace it. If you make none, say why;\n\
 - before working, read `{dir}/AI_TODO.md`: the lines waiting for you, with the user's notes, screenshots and embedded files;\n\
+- any advice, \"good to know\", limit, risk or thing you could not verify that you tell the user is ALSO written in the journal before you end your answer (tool `turingcheck_journal`), one entry per point: never only in the conversation;\n\
 - when a line is dealt with, set its status to `resolved`: TuringCheck archives it and cleans its files.\n{END}"
     )
 }

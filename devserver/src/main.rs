@@ -53,6 +53,11 @@ fn main() {
             continue;
         }
         let rel = if url == "/" { "index.html" } else { url.trim_start_matches('/') };
+        if rel == "flicker-test.js" {
+            // The flicker test of the interface is only known by this server, never by the program.
+            let _ = request.respond(Response::from_string(include_str!("../flicker-test.js")).with_header(header("Content-Type", "text/javascript")).with_header(header("Cache-Control", "no-store")));
+            continue;
+        }
         let safe = !rel.contains("..") && !rel.contains(':') && !rel.contains('\\');
         let path = ui.join(rel);
         match fs::read(&path) {

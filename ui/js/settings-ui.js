@@ -107,6 +107,19 @@ function dressRows(root) {
   });
 }
 
+/** Shows the new value of a switch changed outside the Settings screen, without drawing the screen again. */
+function syncSetting(key) {
+  const root = $('.settings'), field = root && $(`[data-set="${key}"]`, root);
+  if (!field) return;
+  const row = field.closest('.set');
+  field.checked = !!S.config.settings[key];
+  $$('.sw-state, .set-reset', row).forEach((el) => el.remove());
+  dressRows(root);
+  const count = $('.set-cat[data-cat="changed"] small', root);
+  if (count) setText(count, t('set_changed_d', { n: countChanged(root) }));
+  if (SET.cat === 'changed') filterSettings();
+}
+
 /** Shows the category chosen, or every setting that matches the words searched. */
 function filterSettings() {
   const root = $('.settings');

@@ -4,10 +4,15 @@
 
 /* ---------- Screens ---------- */
 
+/** What the left column showed last: an animation there only plays for a change. */
+const SIDE = { active: '', badges: new Map() };
+
 /** Draws the left column: actions, projects and workspaces. */
 function renderSidebar() {
   const cur = S.project ? S.project.path.toLowerCase() : '';
-  const row = (p, removable) => `<button class="proj ${p.hidden ? 'masked' : ''} ${p.path.toLowerCase() === cur ? 'active' : ''} ${p.exists === false ? 'gone' : ''}" data-act="select-project" data-path="${esc(p.path)}" title="${esc(p.path)}${p.exists === false ? ` (${t('missing')})` : ''}">
+  const moved = cur !== SIDE.active;
+  SIDE.active = cur;
+  const row = (p, removable) => `<button class="proj ${p.hidden ? 'masked' : ''} ${p.path.toLowerCase() === cur ? `active ${moved ? 'fresh' : ''}` : ''} ${p.exists === false ? 'gone' : ''}" data-act="select-project" data-path="${esc(p.path)}" title="${esc(p.path)}${p.exists === false ? ` (${t('missing')})` : ''}">
       <i class="dot ${p.linked ? 'on' : p.initialized || removable ? 'half' : ''}" title="${esc(t(p.linked ? 'dot_linked' : p.initialized || removable ? 'dot_unlinked' : 'dot_none'))}"></i><span class="n">${esc(p.name)}</span>${tagsHtml(p.tags)}${badgeHtml(p.path)}
       ${p.hidden ? `<span class="icon-btn x" data-act="unhide-project" title="${esc(t('proj_unhide'))}">${ICON.eye}</span>` : ''}${removable ? `<span class="icon-btn x" data-act="remove-project" title="${esc(t('remove_from_list'))}">${ICON.x}</span>` : ''}</button>`;
   $('#sidebar').innerHTML = `
@@ -38,7 +43,7 @@ function attHtml(a) {
 
 /** Returns the preview of a loaded embedded file. */
 function attBody(data) {
-  if (data.kind === 'image') return `<img src="${data.data_url}" alt="" data-act="zoom">`;
+  if (data.kind === 'image') return `<img src="${data.data_url}" alt="" decoding="sync" data-act="zoom">`;
   if (data.kind === 'text') return `<blockquote>${esc(data.text.slice(0, 1500))}${data.truncated || data.text.length > 1500 ? '…' : ''}</blockquote>`;
   return '';
 }
@@ -89,6 +94,16 @@ function citation(note) {
   return names.length === 1 ? `(${names[0]})` : `{${names.map((n) => `[${n}]`).join(', ')}}`;
 }
 
+/** Citation shown last under each line: its animation only plays when the pasted files change. */
+const CITED = new Map();
+
+/** Returns the badge that quotes the files pasted under a line. */
+function citeHtml(itemId, note) {
+  const text = citation(note), fresh = CITED.get(itemId) !== text;
+  CITED.set(itemId, text);
+  return `<span class="cite ${fresh ? 'fresh' : ''}" title="${esc(t('cite_hint'))}">${ICON.paste}${esc(text)}</span>`;
+}
+
 /** Returns the HTML of the search field, with a cross that empties it when it holds text. */
 function searchHtml() {
   const clear = S.search ? `<button class="icon-btn search-clear" data-act="search-clear" title="${esc(t('search_clear'))}" aria-label="${esc(t('search_clear'))}">${ICON.x}</button>` : '';
@@ -117,7 +132,7 @@ function itemBodyHtml(item, c) {
       <div class="composer">
         <textarea class="field" rows="2" data-draft="note:${esc(item.id)}" data-enter="add-note" placeholder="${esc(t('note_placeholder'))}"></textarea>
         <div class="row"><button class="btn small primary" data-act="add-note">${ICON.note}${esc(t('add_note'))}<kbd>Ctrl+↵</kbd></button>
-          <button class="btn small" data-act="paste">${ICON.paste}${esc(t('paste_file'))}</button>${T ? `<button class="btn small" data-act="capture">${ICON.camera}${esc(t('capture'))}</button>` : ''}${pend ? `<span class="cite" title="${esc(t('cite_hint'))}">${ICON.paste}${esc(citation(pend))}</span>` : `<span class="hint">${esc(t('paste_hint'))}</span>`}</div>
+          <button class="btn small" data-act="paste">${ICON.paste}${esc(t('paste_file'))}</button>${T ? `<button class="btn small" data-act="capture">${ICON.camera}${esc(t('capture'))}</button>` : ''}${pend ? citeHtml(item.id, pend) : `<span class="hint">${esc(t('paste_hint'))}</span>`}</div>
       </div>
     </div>`;
 }

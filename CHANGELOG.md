@@ -6,6 +6,8 @@
 - **Long lists**: lines far from the screen are no longer drawn, and only the first lines are animated.
 - **Changed settings**: a category of the settings shows only what differs from the normal value.
 - **Updates** have their own category in the settings, with a button that opens the page of the versions; they are no longer presented as a module. Modules are sorted by group.
+- **No more flicker**: the update window changes in place during a download, the left column no longer plays its animations at each refresh, the mark of the current tab no longer slides at each redraw of the settings, hiding the left column does not draw the window again, the quick test card and the quote of pasted files only enter once, and a refresh during the entrance of a screen no longer cuts it.
+- **Rule of the journal for the AI**: also in the short block that is always read, and more precise in the light guide.
 - **Nightlies**: a test version looks for the next test versions and for the final ones. A final version is never offered a test version. A test version says so in red, and gives way to a newer final version.
 - **Mention of an archived line**: its `#` is copied with a button or a right click. When the AI adds a line that follows another one, the `#` of that line is written in it.
 - **Cross of the labels**: it takes the place of the dot, and no longer covers the name.

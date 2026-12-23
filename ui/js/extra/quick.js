@@ -46,9 +46,12 @@ function viewQuick() {
   const lastAi = [...item.notes].reverse().find((n) => n.author === 'ai');
   const mine = item.notes.filter((n) => n.author !== 'ai');
   const pend = pendingNote(c.id, item.id);
+  // The card only enters for another line, not when the same line is drawn again.
+  const fresh = X.quick.drawn !== item.id;
+  X.quick.drawn = item.id;
   const noting = X.quick.note || item.id === X.quick.pin || !!pend;
   return `<div class="quick"><div class="quick-top"><span class="badge">${esc(t('quick_of', { i: X.quick.i + 1, n: queue.length }))}</span><span class="from">${esc(c.title)}</span>${originHtml(c)}<span class="spacer"></span>${exit}</div>
-    <div class="card quick-card s-${item.status}" data-cl="${esc(c.id)}" data-item="${esc(item.id)}">
+    <div class="card quick-card ${fresh ? 'fresh' : ''} s-${item.status}" data-cl="${esc(c.id)}" data-item="${esc(item.id)}">
       <div class="item-sub">${item.status === 'review' ? `<span class="badge warn">${esc(t('to_confirm'))}</span>` : ''}${item.status === 'failed' ? `<span class="badge bad">${esc(t('waiting_ai'))}</span>` : ''}${metaHtml(item)}${tagAddHtml()}</div>
       <h2>${rich(item.text)}</h2>
       ${item.steps || item.expected ? `<div class="kv">${item.steps ? `<div><div class="label">${esc(t('steps'))}</div><div class="pre">${esc(item.steps)}</div></div>` : ''}${item.expected ? `<div><div class="label">${esc(t('expected'))}</div><div class="pre">${esc(item.expected)}</div></div>` : ''}</div>` : ''}
@@ -56,7 +59,7 @@ function viewQuick() {
       ${noting ? `${mine.length ? `<div class="notes">${mine.map((n) => noteHtml(n, false, pend && pend.id === n.id)).join('')}</div>` : ''}${item.status === 'failed' ? severityHtml(item) : ''}
         <div class="composer"><textarea class="field" rows="2" data-draft="note:${esc(item.id)}" data-enter="add-note" placeholder="${esc(t('note_placeholder'))}"></textarea>
         <div class="row"><button class="btn small primary" data-act="add-note">${ICON.note}${esc(t('add_note'))}</button><button class="btn small" data-act="paste">${ICON.paste}${esc(t('paste_file'))}</button>
-        ${pend ? `<span class="cite">${ICON.paste}${esc(citation(pend))}</span>` : ''}</div></div>` : (mine.length ? `<span class="chip">${ICON.note}${mine.length}</span>` : '')}
+        ${pend ? citeHtml(item.id, pend) : ''}</div></div>` : (mine.length ? `<span class="chip">${ICON.note}${mine.length}</span>` : '')}
     </div>
     <div class="quick-keys">${key('V', item.status === 'review' ? 'confirm' : 'k_validate', 'validate', 'ok')}${key('P', c.mode === 'double' ? 'rework' : 'k_fail', 'fail', 'bad')}${key('S', 'k_skip', 'skip')}${key('B', 'k_back', 'back')}${key('I', 'k_ignore', 'ignore')}${key('N', 'k_note', 'note')}${T ? key('C', 'k_capture', 'capture') : ''}</div></div>`;
 }

@@ -5,7 +5,8 @@
 .val { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 7px; border: 1px dashed var(--line); color: var(--faint); transition: background .3s, color .3s, border-color .3s; }
 .val.on { border-style: solid; border-color: transparent; background: color-mix(in srgb, var(--ok), transparent 82%); color: var(--ok); }
 .s-review .check { border-color: var(--warn, #f5b74a); }
-.cite { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 4px 10px; border-radius: 9px; font-size: 12.5px; font-weight: 600; background: color-mix(in srgb, var(--accent), transparent 84%); color: color-mix(in srgb, var(--accent), var(--text) 45%); overflow-wrap: anywhere; animation: cite-in .25s var(--ease); }
+.cite { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 4px 10px; border-radius: 9px; font-size: 12.5px; font-weight: 600; background: color-mix(in srgb, var(--accent), transparent 84%); color: color-mix(in srgb, var(--accent), var(--text) 45%); overflow-wrap: anywhere; }
+.cite.fresh { animation: cite-in .25s var(--ease); }
 .note.pending { outline: 1px dashed color-mix(in srgb, var(--accent), transparent 40%); outline-offset: 2px; }
 @keyframes cite-in { from { transform: scale(.9); opacity: 0; } }
 
@@ -29,13 +30,15 @@ button.tag.add:hover { color: var(--text); border-color: var(--accent); }
 .sev.on.annoying { background: var(--warn); border-color: transparent; color: #1a1300; }
 .sev.on.cosmetic { background: var(--panel-3); border-color: var(--line-2); color: var(--text); }
 .pb { display: inline-flex; gap: 4px; margin-left: auto; }
-.pb b { min-width: 20px; height: 18px; padding: 0 6px; border-radius: 9px; display: inline-grid; place-items: center; font-size: 11px; font-weight: 800; color: #fff; background: linear-gradient(135deg, var(--accent), var(--accent-2)); animation: cite-in .3s var(--ease); }
+.pb b { min-width: 20px; height: 18px; padding: 0 6px; border-radius: 9px; display: inline-grid; place-items: center; font-size: 11px; font-weight: 800; color: #fff; background: linear-gradient(135deg, var(--accent), var(--accent-2)); }
+.pb.fresh b { animation: cite-in .3s var(--ease); }
 .pb b.f { background: var(--bad); }
 
 /* Quick test mode and pinned window */
 .quick { max-width: 860px; margin: 0 auto; display: grid; gap: 16px; }
 .quick-top { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; color: var(--muted); font-size: 13px; }
-.quick-card { padding: 26px 28px; display: grid; gap: 16px; animation: modal-in .35s var(--spring) both; transition: transform .22s var(--ease), opacity .22s; }
+.quick-card { padding: 26px 28px; display: grid; gap: 16px; transition: transform .22s var(--ease), opacity .22s; }
+.quick-card.fresh { animation: modal-in .35s var(--spring) both; }
 .quick-card h2 { margin: 0; font-size: 24px; line-height: 1.3; overflow-wrap: anywhere; }
 .quick-card.done { transform: translateX(40px) scale(.98); opacity: 0; }
 .quick-card.s-review { border-color: color-mix(in srgb, var(--warn), transparent 55%); }

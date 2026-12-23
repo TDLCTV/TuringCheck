@@ -74,7 +74,8 @@ html[data-theme="light"] .aurora i { opacity: .16; }
 .proj { position: relative; display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 10px; border-radius: 10px; text-align: left; color: var(--muted); transition: background .15s, color .15s, transform .2s var(--ease); }
 .proj:hover { background: var(--panel-2); color: var(--text); transform: translateX(2px); }
 .proj.active { background: color-mix(in srgb, var(--accent), transparent 84%); color: var(--text); }
-.proj.active::before { content: ""; position: absolute; left: -6px; top: 9px; bottom: 9px; width: 3px; border-radius: 3px; background: linear-gradient(var(--accent), var(--accent-2)); animation: grow .35s var(--spring); }
+.proj.active::before { content: ""; position: absolute; left: -6px; top: 9px; bottom: 9px; width: 3px; border-radius: 3px; background: linear-gradient(var(--accent), var(--accent-2)); }
+.proj.active.fresh::before { animation: grow .35s var(--spring); }
 @keyframes grow { from { transform: scaleY(0); } }
 .proj .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--faint); flex: none; }
 .proj .dot.half { background: var(--warn); box-shadow: 0 0 0 3px color-mix(in srgb, var(--warn), transparent 82%); }

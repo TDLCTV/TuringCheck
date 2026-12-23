@@ -94,7 +94,9 @@ async function exportReport() {
 function badgeHtml(path) {
   const b = X.badges.projects[path] || X.badges.projects[Object.keys(X.badges.projects).find((k) => k.toLowerCase() === path.toLowerCase())];
   if (!b || (!b.waiting && !b.failed)) return '';
-  return `<span class="pb">${b.waiting ? `<b title="${esc(t('stat_todo'))}">${b.waiting}</b>` : ''}${b.failed ? `<b class="f" title="${esc(t('stat_failed'))}">${b.failed}</b>` : ''}</span>`;
+  const now = `${b.waiting}|${b.failed}`, fresh = SIDE.badges.get(path) !== now;
+  SIDE.badges.set(path, now);
+  return `<span class="pb ${fresh ? 'fresh' : ''}">${b.waiting ? `<b title="${esc(t('stat_todo'))}">${b.waiting}</b>` : ''}${b.failed ? `<b class="f" title="${esc(t('stat_failed'))}">${b.failed}</b>` : ''}</span>`;
 }
 
 /** Counts the lines to test in every project, then updates the left column, the title and the taskbar icon. */

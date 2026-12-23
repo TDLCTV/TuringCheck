@@ -124,6 +124,18 @@ async function loadArchive() {
   if (rows && S.project && S.project.path === path) S.archive = rows;
 }
 
+/** Writes a text in an element only when it changed. */
+function setText(el, value) {
+  if (el.textContent !== String(value)) el.textContent = value;
+}
+
+/** Writes HTML in an element only when it changed: otherwise its elements, their focus and their animations are kept. */
+function setHtml(el, html) {
+  if (el._html === html) return;
+  el._html = html;
+  el.innerHTML = html;
+}
+
 /** Shows a short message at the bottom right, with an optional action button. */
 function toast(text, { type = 'ok', action = null, id = '' } = {}) {
   const box = $('#toasts');

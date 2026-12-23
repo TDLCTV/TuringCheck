@@ -2,8 +2,7 @@
 
 /* Empty and welcome screens */
 .empty { text-align: center; padding: 56px 20px; color: var(--muted); max-width: 520px; margin: 0 auto; }
-.empty .orb { width: 84px; height: 84px; margin: 0 auto 18px; border-radius: 26px; display: grid; place-items: center; font-size: 38px; color: #fff; background: linear-gradient(135deg, var(--accent), var(--accent-2)); box-shadow: 0 22px 50px -18px var(--accent); animation: float 5s ease-in-out infinite; }
-@keyframes float { 50% { transform: translateY(-8px) rotate(3deg); } }
+.empty .orb { width: 84px; height: 84px; margin: 0 auto 18px; border-radius: 26px; display: grid; place-items: center; font-size: 38px; color: #fff; background: linear-gradient(135deg, var(--accent), var(--accent-2)); box-shadow: 0 22px 50px -18px var(--accent); }
 .empty h2 { color: var(--text); margin: 0 0 6px; font-size: 19px; }
 .empty .btn { margin-top: 18px; }
 .welcome { max-width: 900px; margin: 6vh auto 0; text-align: center; }

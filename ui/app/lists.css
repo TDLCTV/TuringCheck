@@ -13,7 +13,7 @@
 .tab .count { font-size: 11px; padding: 0 6px; border-radius: 8px; background: rgba(255, 255, 255, .18); line-height: 17px; }
 .tab:not(.on) .count { background: var(--panel-3); }
 .view { flex: 1; min-height: 0; overflow: auto; padding: 22px 32px 60px; }
-.view.swap > * { animation: rise .5s var(--ease) both; animation-delay: calc(var(--i, 0) * 45ms); }
+.view.swap > * { animation: rise .5s var(--ease) both; animation-delay: calc(var(--i, 0) * 45ms - var(--in, 0ms)); }
 @keyframes rise { from { opacity: 0; transform: translateY(14px); } }
 
 .toolbar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 18px; }
@@ -61,7 +61,7 @@ textarea.field { height: auto; padding: 10px 12px; resize: vertical; min-height:
 /* Line. The browser skips the lines far from the screen; their last known height keeps the scroll bar right (`keepSizes`). */
 .item, .entry { content-visibility: auto; contain-intrinsic-height: auto 58px; }
 .item { border-top: 1px solid var(--line); transition: background .2s; position: relative; }
-.item.enter { animation: rise .45s var(--ease) both; animation-delay: calc(var(--i, 0) * 35ms); }
+.item.enter { animation: rise .45s var(--ease) both; animation-delay: calc(var(--i, 0) * 35ms - var(--in, 0ms)); }
 .item.open, .item.active { background: var(--panel); }
 .item.active::after { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 2px; background: linear-gradient(var(--accent), var(--accent-2)); }
 .item-row { display: flex; align-items: center; gap: 12px; padding: 10px 14px 10px 16px; cursor: pointer; }

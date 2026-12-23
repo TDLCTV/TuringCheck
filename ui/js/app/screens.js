@@ -154,8 +154,14 @@ function restoreSizes(main) {
   });
 }
 
+/** Last screen that made its entrance, and when: a redraw during the entrance goes on with it instead of cutting it. */
+const ENTRANCE = { view: '', at: -1e9, ms: 700 };
+
 /** Redraws the whole window; `swap` plays the entrance animation of a new screen. */
 function render({ swap = false } = {}) {
+  const now = performance.now(), going = !swap && ENTRANCE.view === S.view && now - ENTRANCE.at < ENTRANCE.ms;
+  if (swap) Object.assign(ENTRANCE, { view: S.view, at: now });
+  document.documentElement.style.setProperty('--in', `${going ? Math.round(now - ENTRANCE.at) : 0}ms`);
   const main = $('#main');
   const focus = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.draft : null;
   const caret = focus ? [document.activeElement.selectionStart, document.activeElement.selectionEnd] : null;
@@ -166,13 +172,13 @@ function render({ swap = false } = {}) {
   if (S.view === 'help') body = viewHelp();
   else if (settings) body = viewSettings();
   else if (!S.project) body = viewWelcome();
-  else body = S.view === 'quick' ? viewQuick() : S.view === 'archive' ? viewArchive() : S.view === 'ai' ? viewAi() : viewTests(swap);
+  else body = S.view === 'quick' ? viewQuick() : S.view === 'archive' ? viewArchive() : S.view === 'ai' ? viewAi() : viewTests(swap || going);
   const tab = (view, icon, label, count) => `<button class="tab ${S.view === view ? 'on' : ''}" data-act="view" data-view="${view}">${ICON[icon]}${esc(t(label))}${count ? `<span class="count">${count}</span>` : ''}</button>`;
   const p = S.project;
   keepSizes(main);
   main.innerHTML = `<div class="topbar"><button class="icon-btn side-btn" data-act="side-toggle" title="${esc(t(S.config.settings.sidebar_hidden ? 'side_show' : 'side_hide'))} (Ctrl+B)">${ICON.side}</button><div class="who" style="min-width:0"><h1>${esc(settings && !p ? t(S.view === 'help' ? 'help' : 'settings') : p ? p.name : 'TuringCheck')}</h1>${p ? `<div class="path">${esc(p.path)}</div>` : ''}</div>
     ${p ? `${historyHtml()}<div class="tabs"><i class="tab-pill"></i>${tab('tests', 'list', 'tab_tests', p.waiting + p.counts.failed)}${tab('archive', 'archive', 'tab_archive', p.archive_count)}${tab('ai', 'bot', 'tab_ai')}${tab('settings', 'gear', 'settings')}</div>` : ''}</div>
-    <div class="view ${swap ? 'swap' : ''}">${body}</div>`;
+    <div class="view ${swap || going ? 'swap' : ''}">${body}</div>`;
   $$('[data-draft]', main).forEach((el) => { el.value = el.dataset.draft === 'search' ? S.search : (S.drafts[el.dataset.draft] || ''); });
   restoreSizes(main);
   if (!swap) $('.view', main).scrollTop = scroll;
@@ -187,7 +193,8 @@ function render({ swap = false } = {}) {
 /** Slides the highlighted pill under the active tab. */
 function movePill() {
   const pill = $('.tab-pill'), on = $('.tab.on');
-  if (!pill || !on) return;
+  // While the screen is being drawn, the tab of the journal is still missing: the pill would slide at each redraw.
+  if (!pill || !on || DRAWING) return;
   const next = { x: on.offsetLeft, w: on.offsetWidth };
   const from = S.pill || next;
   pill.style.transition = 'none';

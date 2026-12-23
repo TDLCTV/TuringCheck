@@ -89,6 +89,7 @@ function updateWindow() {
   if ($('.upd-veil') || !UPD.state || !UPD.state.latest) return;
   const veil = document.createElement('div');
   veil.className = 'veil upd-veil';
+  veil.innerHTML = '<div class="modal"><h3></h3><div class="hint" data-p="from"></div><div class="upd-notes pre"></div><div class="hint" data-p="text"></div><div class="upd-bar"><i></i></div><div class="actions"></div></div>';
   let timer = 0, installing = false;
   const close = () => { clearInterval(timer); veil.remove(); };
   const draw = () => {
@@ -98,9 +99,15 @@ function updateWindow() {
     const text = installing ? t('upd_installing') : u.busy ? t('upd_loading', { p }) : u.ready ? t(u.kind === 'portable' ? 'upd_ready_portable' : 'upd_ready') : manual ? t('upd_notify') : file ? '' : t('upd_nofile');
     const main = installing || u.busy ? '' : u.ready ? `<button class="btn primary" data-u="install">${ICON.check}${esc(t('upd_install'))}</button>`
       : file && !manual ? `<button class="btn primary" data-u="get">${ICON.download}${esc(t('upd_get', { s: bytes(file.size) }))}</button>` : `<button class="btn primary" data-u="page">${esc(t('upd_page'))}</button>`;
-    veil.innerHTML = `<div class="modal"><h3>${esc(t('upd_new', { v: v.version }))}</h3><div class="hint">${esc(t('upd_from', { v: u.current }))}</div>
-      <div class="upd-notes pre">${esc(v.notes)}</div>${text ? `<div class="hint">${esc(text)}</div>` : ''}${u.busy ? `<div class="upd-bar"><i style="width:${p}%"></i></div>` : ''}
-      <div class="actions">${installing || u.busy || u.ready ? '' : `<button class="btn ghost" data-u="skip">${esc(t('upd_skip'))}</button>`}${file && !manual && !u.busy && !u.ready ? `<button class="btn ghost" data-u="page">${esc(t('upd_page'))}</button>` : ''}${installing ? '' : `<button class="btn" data-u="later">${esc(t('upd_later'))}</button>`}${main}</div></div>`;
+    // Drawing the whole window again would play its entrance again at each step of the download.
+    setText($('h3', veil), t('upd_new', { v: v.version }));
+    setText($('[data-p="from"]', veil), t('upd_from', { v: u.current }));
+    setText($('.upd-notes', veil), v.notes);
+    setText($('[data-p="text"]', veil), text);
+    $('[data-p="text"]', veil).hidden = !text;
+    $('.upd-bar', veil).hidden = !u.busy;
+    $('.upd-bar i', veil).style.width = `${p}%`;
+    setHtml($('.actions', veil), `${installing || u.busy || u.ready ? '' : `<button class="btn ghost" data-u="skip">${esc(t('upd_skip'))}</button>`}${file && !manual && !u.busy && !u.ready ? `<button class="btn ghost" data-u="page">${esc(t('upd_page'))}</button>` : ''}${installing ? '' : `<button class="btn" data-u="later">${esc(t('upd_later'))}</button>`}${main}`);
   };
   veil.addEventListener('click', async (e) => {
     const b = e.target.closest('[data-u]');
