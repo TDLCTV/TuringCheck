@@ -351,6 +351,46 @@ fn data_written_under_the_former_name_is_taken_over() {
     fs::remove_dir_all(root).unwrap();
 }
 
+/// The custom list turns each part on or off, tells its cost, and never presents as finished what it does not show.
+#[test]
+fn the_custom_list_holds_what_the_user_chose() {
+    let env = Env::new();
+    let read = || fs::read_to_string(env.data("AI_TODO.md")).unwrap();
+    let (cl, item) = env.line("Export");
+    env.call("update_item", json!({ "checklist": cl, "item": item, "text": "Export", "steps": "Click Export." }));
+    env.call("add_note", json!({ "checklist": cl, "item": item, "text": "Still wrong with the accents" }));
+    env.call("set_status", json!({ "checklist": cl, "item": item, "status": "failed" }));
+    env.call("journal_add", json!({ "kind": "idea", "title": "Mail", "text": "Every month." }));
+    let complete = read();
+
+    // Everything on: the same text as the complete list, and each part tells what it costs.
+    let all = env.call("inbox_preview", json!({ "options": {} }));
+    assert_eq!(all["text"].as_str().unwrap(), complete);
+    let parts = all["parts"].as_array().unwrap();
+    let cost = |id: &str| parts.iter().find(|p| p["id"] == id).unwrap()["now"].as_i64().unwrap();
+    assert!(cost("steps") > 3 && cost("notes") > 5 && cost("ideas") > 5 && cost("severity") == 0);
+    assert!(parts.iter().all(|p| p["on"] == true && (p["example"].as_i64() > Some(0) || ["sort", "quick_rank", "hidden"].contains(&p["id"].as_str().unwrap()))), "{parts:?}");
+
+    // The choice is saved for the project, wrong values are replaced, and what is hidden is said.
+    env.call("set_inbox_custom", json!({ "options": { "off": ["steps", "ideas", "generated", "nothing"], "note_cut": 5, "cut": -4, "max_lines": "x" } }));
+    let text = read();
+    assert!(!text.contains("Click Export.") && !text.contains("Mail") && !text.contains("do not edit") && text.contains("note: Still…") && text.contains("1 more waiting"), "{text}");
+    let shown = env.call("get_instructions", json!({}));
+    assert_eq!((&shown["inboxes"]["used"], &shown["inboxes"]["custom"]), (&json!("custom"), &json!({ "off": ["generated", "steps", "ideas"], "cut": 20, "note_cut": 5, "mention_cut": 200, "max_lines": 0 })));
+    env.call("set_inbox_custom", json!({ "options": { "off": ["problems", "ideas", "hidden"] } }));
+    assert!(!read().contains("Nothing is waiting for you") && read().contains("choices of the user"));
+
+    // Kept while another list is used; as the general list, it serves the projects without a choice.
+    env.call("set_inbox", json!({ "style": "complete" }));
+    assert_eq!(read(), complete);
+    env.call("set_inbox", json!({ "style": "custom" }));
+    assert!(read().contains("choices of the user"));
+    env.call("set_inbox_custom", json!({ "options": { "off": ["notes"] }, "general": true }));
+    let config = env.call("get_config", json!({}));
+    assert_eq!((&config["settings"]["inbox_style"], &config["settings"]["inbox_custom"]["off"]), (&json!("custom"), &json!(["notes"])));
+    assert!(!read().contains("Still wrong") && read().contains("Click Export."));
+}
+
 /// Each project chooses the version of `AI_TODO.md`; the newest is the default, and the older ones keep writing what they wrote.
 #[test]
 fn the_list_for_the_ai_is_chosen_for_each_project() {
@@ -384,7 +424,7 @@ fn the_list_for_the_ai_is_chosen_for_each_project() {
     assert_eq!(read(), old);
     let shown = env.call("get_instructions", json!({}));
     let all = shown["inboxes"]["all"].as_array().unwrap();
-    assert_eq!((&shown["inbox"], &shown["inboxes"]["used"], all.len()), (&json!("essential"), &json!("essential"), 7));
+    assert_eq!((&shown["inbox"], &shown["inboxes"]["used"], all.len()), (&json!("essential"), &json!("essential"), 8));
     assert_eq!((&all[0]["id"], &all[6]["commit"]), (&json!("complete"), &json!("83b0e3f")));
     for key in ["now", "example"] {
         assert!(all[0][key].as_u64() > all[1][key].as_u64() && all[1][key].as_u64() > all[6][key].as_u64() && all[6][key].as_u64() > Some(0), "{key}");

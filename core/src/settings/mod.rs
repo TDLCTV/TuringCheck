@@ -66,6 +66,8 @@ pub struct Settings {
     pub guide_style: String,
     /// Version of `AI_TODO.md` in the projects without a choice of their own: `latest`, or the name of a version.
     pub inbox_style: String,
+    /// Content of the custom list, for the projects without one of their own.
+    pub inbox_custom: crate::store::InboxOptions,
     /// Longest text (steps, answers, context) copied in full in `AI_TODO.md`, in characters.
     pub inbox_cut: f64,
     /// What happens when the AI closes a line: `archive` or `retest` (back to the user first).
@@ -188,6 +190,7 @@ impl Default for Settings {
             pointer_mode: "ask".into(),
             guide_style: "full".into(),
             inbox_style: "latest".into(),
+            inbox_custom: Default::default(),
             inbox_cut: 1200.0,
             resolved_action: "archive".into(),
             group_by: "version_branch".into(),

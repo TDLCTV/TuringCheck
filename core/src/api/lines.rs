@@ -113,6 +113,22 @@ pub(super) fn run(job: &mut Job) -> Res<Option<Out>> {
             cfg.save(&ctx.data_dir)?;
             **project = open(ctx, cfg, path)?;
         }
+        "set_inbox_custom" => {
+            // Saves the custom list of the project, or the general one, which this project then follows.
+            let options = crate::store::InboxOptions::from_value(&args["options"]);
+            let key = path_key(&path);
+            if args.get("general").and_then(Value::as_bool).unwrap_or(false) {
+                cfg.settings.inbox_custom = options;
+                cfg.settings.inbox_style = "custom".into();
+                cfg.inbox_custom.remove(&key);
+                cfg.inbox_choice.remove(&key);
+            } else {
+                cfg.inbox_custom.insert(key.clone(), options);
+                cfg.inbox_choice.insert(key, "custom".into());
+            }
+            cfg.save(&ctx.data_dir)?;
+            **project = open(ctx, cfg, path)?;
+        }
         "set_severity" => project.set_severity(cl, item, opt(args, "severity"))?,
         "set_tags" => bulk::set_tags(&project, args, args)?,
         "batch" => result = bulk::run(&project, args, &settings, "user")?,

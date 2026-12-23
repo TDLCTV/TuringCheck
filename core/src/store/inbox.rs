@@ -1,9 +1,11 @@
 //! `AI_TODO.md`, the list of what waits for the assistants, in each of its versions.
 //!
-//! A new version of the list is a new line of `INBOXES` and what it adds, written under `level >= N`:
-//! the older versions stay available and keep writing what they wrote.
+//! What a list can hold is cut into parts (`PARTS`), each with the version of the list that brought it. A version of the list
+//! turns on every part known at its time; the custom list turns on what the user chose. A new version is a new line of
+//! `INBOXES` and its new parts: the older versions stay available and keep writing what they wrote.
 
 use super::*;
+use serde::Serialize;
 
 /// One version of the list, with where it comes from.
 pub struct Inbox {
@@ -25,14 +27,114 @@ pub const INBOXES: [Inbox; 7] = [
     Inbox { id: "complete", version: "0.11.2", branch: "dev", commit: "4166b83" },
 ];
 
+/// The list whose parts are chosen by the user.
+pub const CUSTOM: Inbox = Inbox { id: "custom", version: "0.11.2", branch: "dev", commit: "" };
+
+/// Every part of a list: its name, its group in the interface, and the level of the first list that holds it (8: the custom one only).
+pub const PARTS: [(&str, &str, usize); 34] = [
+    ("generated", "guide", 1),
+    ("read_first", "guide", 1),
+    ("order_note", "guide", 2),
+    ("why", "guide", 1),
+    ("hidden", "guide", 8),
+    ("problems", "lines", 1),
+    ("reworks", "lines", 1),
+    ("tasks", "lines", 1),
+    ("remarks", "lines", 1),
+    ("confirmed", "lines", 1),
+    ("sort", "lines", 2),
+    ("quick_rank", "lines", 6),
+    ("severity", "details", 2),
+    ("tags", "details", 2),
+    ("section", "details", 3),
+    ("round", "details", 1),
+    ("steps", "details", 7),
+    ("expected", "details", 7),
+    ("answer", "details", 7),
+    ("notes", "details", 1),
+    ("note_tags", "details", 6),
+    ("files", "details", 1),
+    ("mentions", "details", 7),
+    ("mode", "checklist", 1),
+    ("list_file", "checklist", 1),
+    ("origin", "checklist", 2),
+    ("list_tags", "checklist", 6),
+    ("context", "checklist", 7),
+    ("unclear", "journal", 4),
+    ("ideas", "journal", 4),
+    ("journal_text", "journal", 7),
+    ("journal_file", "journal", 4),
+    ("zones", "journal", 5),
+    ("journal_how", "journal", 4),
+];
+
+/// What a list holds: the parts turned off, and its limits in characters or lines.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct InboxOptions {
+    /// Names of the parts turned off; a part unknown here is on.
+    pub off: Vec<String>,
+    /// Longest step, answer or context.
+    pub cut: usize,
+    /// Longest note of the user (0: never cut).
+    pub note_cut: usize,
+    /// Longest text shown for a `#` mention.
+    pub mention_cut: usize,
+    /// How many lines the list shows (0: all).
+    pub max_lines: usize,
+}
+
+impl Default for InboxOptions {
+    /// Gives a list that holds everything.
+    fn default() -> Self {
+        InboxOptions { off: Vec::new(), cut: 1200, note_cut: 0, mention_cut: 200, max_lines: 0 }
+    }
+}
+
+impl InboxOptions {
+    /// Reads the choices of the user; what is missing or wrong takes its default value.
+    pub fn from_value(v: &Value) -> InboxOptions {
+        let d = InboxOptions::default();
+        let num = |key: &str, default: usize, min: f64| v.get(key).and_then(Value::as_f64).filter(|n| n.is_finite()).map(|n| n.round().clamp(min, 100_000.0) as usize).unwrap_or(default);
+        let wanted: Vec<&str> = v.get("off").and_then(Value::as_array).map(|a| a.iter().filter_map(Value::as_str).collect()).unwrap_or_default();
+        InboxOptions {
+            off: PARTS.iter().filter(|p| wanted.contains(&p.0)).map(|p| p.0.to_string()).collect(),
+            cut: num("cut", d.cut, 20.0),
+            note_cut: num("note_cut", d.note_cut, 0.0),
+            mention_cut: num("mention_cut", d.mention_cut, 20.0),
+            max_lines: num("max_lines", d.max_lines, 0.0),
+        }
+    }
+
+    /// Gives what a version of the list holds.
+    fn of_level(level: usize, cut: usize) -> InboxOptions {
+        let off = PARTS.iter().filter(|p| p.2 > level && p.2 <= INBOXES.len()).map(|p| p.0.to_string()).collect();
+        InboxOptions { off, cut, ..InboxOptions::default() }
+    }
+
+    /// Returns true when a part is on.
+    fn on(&self, part: &str) -> bool {
+        !self.off.iter().any(|p| p == part)
+    }
+
+    /// Returns the same choices with one part on or off.
+    fn with(&self, part: &str, on: bool) -> InboxOptions {
+        let mut out = self.clone();
+        out.off.retain(|p| p != part);
+        if !on {
+            out.off.push(part.to_string());
+        }
+        out
+    }
+}
+
 /// Returns the level (1 for the oldest) of a version of the list; an unknown name, such as `latest`, gives the newest.
 pub fn inbox_level(id: &str) -> usize {
     INBOXES.iter().position(|b| b.id == id).map(|p| p + 1).unwrap_or(INBOXES.len())
 }
 
-/// Returns true for the name of a version of the list, or `latest`.
+/// Returns true for the name of a version of the list, `custom` or `latest`.
 pub fn is_inbox(id: &str) -> bool {
-    id == "latest" || INBOXES.iter().any(|b| b.id == id)
+    id == "latest" || id == CUSTOM.id || INBOXES.iter().any(|b| b.id == id)
 }
 
 /// Estimates the tokens a text costs to the recent Claude models: about three characters each. Only the API of Claude gives the exact number.
@@ -48,9 +150,7 @@ struct Source<'a> {
     journal: Vec<JournalEntry>,
     zones: Vec<String>,
     /// Says in a few words what a `#` mention points at.
-    find: &'a dyn Fn(&str) -> Option<String>,
-    /// Longest text written in full.
-    cut: usize,
+    find: &'a dyn Fn(&str, usize) -> Option<String>,
 }
 
 /// Puts a text on one line and cuts it past `max` characters, saying so.
@@ -72,26 +172,26 @@ fn mentions(text: &str, out: &mut Vec<String>) {
     }
 }
 
-/// Returns why a line waits for the AI and the place of the first note it has not answered, or nothing when it does not wait.
-fn waiting(it: &Item, double: bool) -> Option<(&'static str, usize)> {
+/// Returns the part that shows a line, why it waits for the AI and the place of the first note not answered; nothing when it does not wait.
+fn waiting(it: &Item, double: bool) -> Option<(&'static str, &'static str, usize)> {
     // Only what the user said since the last answer of the AI.
     let from = it.notes.iter().rposition(|n| n.author == "ai").map(|p| p + 1).unwrap_or(0);
-    let why = match it.status {
-        Status::Failed if double && it.rework > 0 => "rework asked by the user",
-        Status::Failed => "problem reported by the user",
-        Status::Todo if double => "to do, then set `review`",
-        Status::Todo if from < it.notes.len() => "not tested yet, but the user left a remark",
-        Status::Passed if double => "confirmed by the user, waiting for your `review`",
+    let (part, why) = match it.status {
+        Status::Failed if double && it.rework > 0 => ("reworks", "rework asked by the user"),
+        Status::Failed => ("problems", "problem reported by the user"),
+        Status::Todo if double => ("tasks", "to do, then set `review`"),
+        Status::Todo if from < it.notes.len() => ("remarks", "not tested yet, but the user left a remark"),
+        Status::Passed if double => ("confirmed", "confirmed by the user, waiting for your `review`"),
         _ => return None,
     };
-    Some((why, from))
+    Some((part, why, from))
 }
 
-/// Returns the place of a line in its checklist: the severity decides; without one, the quick labels do (since the list `labels`).
-fn rank(it: &Item, level: usize) -> u8 {
-    let tag = |name: &str| level >= 6 && it.tags.iter().any(|t| t.eq_ignore_ascii_case(name));
+/// Returns the place of a line in its checklist: the severity decides; without one, the quick labels do when that part is on.
+fn rank(it: &Item, opt: &InboxOptions) -> u8 {
+    let tag = |name: &str| opt.on("quick_rank") && it.tags.iter().any(|t| t.eq_ignore_ascii_case(name));
     match it.severity.as_str() {
-        _ if level < 2 => 0,
+        _ if !opt.on("sort") => 0,
         "blocking" => 0,
         "annoying" => 1,
         "cosmetic" => 3,
@@ -101,58 +201,76 @@ fn rank(it: &Item, level: usize) -> u8 {
     }
 }
 
-/// Writes one line that waits for the AI.
-fn line_text(src: &Source, it: &Item, double: bool, why: &str, from: usize, level: usize) -> String {
-    let mut block = format!("\n- `{}` — {} — **{}**", it.id, it.text.replace('\n', " "), why);
-    if level >= 2 && !it.severity.is_empty() {
+/// Writes one line that waits for the AI. Its identifier and its text are always there.
+fn line_text(src: &Source, it: &Item, double: bool, why: &str, from: usize, opt: &InboxOptions) -> String {
+    let mut block = format!("\n- `{}` — {}", it.id, it.text.replace('\n', " "));
+    if opt.on("why") {
+        block.push_str(&format!(" — **{why}**"));
+    }
+    if opt.on("severity") && !it.severity.is_empty() {
         block.push_str(&format!(" — severity: **{}**", it.severity));
     }
-    if level >= 2 && !it.tags.is_empty() {
+    if opt.on("tags") && !it.tags.is_empty() {
         block.push_str(&format!(" — tags: {}", it.tags.join(", ")));
     }
-    if level >= 3 && !it.section.is_empty() {
+    if opt.on("section") && !it.section.is_empty() {
         block.push_str(&format!(" — section: {}", it.section));
     }
-    if double {
+    if double && opt.on("round") {
         block.push_str(&format!(" (round {})", it.rework + 1));
     }
     block.push('\n');
+    let answer = from.checked_sub(1).map(|p| it.notes[p].text.as_str()).unwrap_or("");
+    for (part, name, text) in [("steps", "steps", it.steps.as_str()), ("expected", "expected", it.expected.as_str()), ("answer", "your last answer", answer)] {
+        if opt.on(part) && !text.trim().is_empty() {
+            block.push_str(&format!("  - {name}: {}\n", short(text, opt.cut)));
+        }
+    }
     let mut seen = Vec::new();
-    if level >= 7 {
-        let answer = from.checked_sub(1).map(|p| it.notes[p].text.as_str()).unwrap_or("");
-        for (name, text) in [("steps", it.steps.as_str()), ("expected", it.expected.as_str()), ("your last answer", answer)] {
-            if !text.trim().is_empty() {
-                block.push_str(&format!("  - {name}: {}\n", short(text, src.cut)));
+    mentions(&it.text, &mut seen);
+    for n in &it.notes[from..] {
+        if opt.on("notes") && !n.text.is_empty() {
+            let tags = if !opt.on("note_tags") || n.tags.is_empty() { String::new() } else { format!(" (tags: {})", n.tags.join(", ")) };
+            let text = if opt.note_cut == 0 { n.text.replace('\n', " / ") } else { short(&n.text, opt.note_cut) };
+            block.push_str(&format!("  - note{tags}: {text}\n"));
+            mentions(&n.text, &mut seen);
+        }
+        if opt.on("files") {
+            for a in n.attachments.iter().filter(|a| a.kept) {
+                block.push_str(&format!("  - {}: `{}/{}`\n", a.kind, src.files, a.file));
             }
         }
-        mentions(&it.text, &mut seen);
     }
-    for n in &it.notes[from..] {
-        let tags = if level < 6 || n.tags.is_empty() { String::new() } else { format!(" (tags: {})", n.tags.join(", ")) };
-        if !n.text.is_empty() {
-            block.push_str(&format!("  - note{}: {}\n", tags, n.text.replace('\n', " / ")));
-        }
-        for a in n.attachments.iter().filter(|a| a.kept) {
-            block.push_str(&format!("  - {}: `{}/{}`\n", a.kind, src.files, a.file));
-        }
-        mentions(&n.text, &mut seen);
-    }
-    if level >= 7 {
-        seen.iter().filter_map(|id| Some((id, (src.find)(id)?))).for_each(|(id, text)| block.push_str(&format!("  - `#{id}` is: {text}\n")));
+    if opt.on("mentions") {
+        seen.iter().filter_map(|id| Some((id, (src.find)(id, opt.mention_cut)?))).for_each(|(id, text)| block.push_str(&format!("  - `#{id}` is: {text}\n")));
     }
     block
 }
 
 /// Writes the part of the journal: what the user did not understand, and the ideas he wrote that nobody answered yet.
-fn journal_text(src: &Source, level: usize) -> String {
-    let unclear: Vec<&JournalEntry> = src.journal.iter().filter(|e| e.unclear).collect();
-    let ideas: Vec<&JournalEntry> = src.journal.iter().filter(|e| e.kind == "idea" && e.author == "user" && e.state == "open" && !e.replies.iter().any(|r| r.author == "ai")).collect();
+/// Counts in `hidden` what waits but is turned off.
+fn journal_text(src: &Source, opt: &InboxOptions, hidden: &mut usize) -> String {
+    let mut unclear: Vec<&JournalEntry> = src.journal.iter().filter(|e| e.unclear).collect();
+    let mut ideas: Vec<&JournalEntry> = src.journal.iter().filter(|e| e.kind == "idea" && e.author == "user" && e.state == "open" && !e.replies.iter().any(|r| r.author == "ai")).collect();
+    for (part, list) in [("unclear", &mut unclear), ("ideas", &mut ideas)] {
+        if !opt.on(part) {
+            *hidden += list.len();
+            list.clear();
+        }
+    }
     if unclear.is_empty() && ideas.is_empty() {
         return String::new();
     }
-    let mut out = format!("\n## Journal\n\nFile: `{}/journal/journal.jsonl` (use the journal tool or command to answer, never edit by hand).\n", src.dir);
+    let mut out = String::from("\n## Journal\n");
+    let how = "use the journal tool or command to answer, never edit by hand";
+    match (opt.on("journal_file"), opt.on("journal_how")) {
+        (true, true) => out.push_str(&format!("\nFile: `{}/journal/journal.jsonl` ({how}).\n", src.dir)),
+        (true, false) => out.push_str(&format!("\nFile: `{}/journal/journal.jsonl`\n", src.dir)),
+        (false, true) => out.push_str(&format!("\nTo answer: {how}.\n")),
+        (false, false) => {}
+    }
     // The text itself, when the title alone was shown.
-    let full = |e: &JournalEntry| if level >= 7 && !e.title.is_empty() && !e.text.trim().is_empty() { format!("  - text: {}\n", short(&e.text, src.cut)) } else { String::new() };
+    let full = |e: &JournalEntry| if opt.on("journal_text") && !e.title.is_empty() && !e.text.trim().is_empty() { format!("  - text: {}\n", short(&e.text, opt.cut)) } else { String::new() };
     for e in &unclear {
         let last = e.replies.iter().rev().find(|r| r.author == "user").map(|r| format!(" — user: {}", r.text.replace('\n', " "))).unwrap_or_default();
         out.push_str(&format!("\n- `{}` — note \"{}\" — **the user did not understand it: explain it again in simpler words (reply)**{}\n{}", e.id, e.title, last, full(e)));
@@ -164,47 +282,76 @@ fn journal_text(src: &Source, level: usize) -> String {
     out
 }
 
-/// Writes the whole list as the version `level` does.
-fn list_text(src: &Source, level: usize) -> String {
-    let mut out = String::from("# TuringCheck — lines waiting for the AI\n\nGenerated by TuringCheck: do not edit. Read this file first; open a checklist file only to change a line.\n");
-    if level >= 2 {
-        out.push_str("In each checklist the most serious problems come first.\n");
+/// Writes the whole list with the parts chosen. `notice` says at the end how much waits without being shown (custom list).
+fn list_text(src: &Source, opt: &InboxOptions, notice: bool) -> String {
+    let mut out = String::from("# TuringCheck — lines waiting for the AI\n");
+    let intro: Vec<&str> = [("generated", "Generated by TuringCheck: do not edit."), ("read_first", "Read this file first; open a checklist file only to change a line.")].iter().filter(|p| opt.on(p.0)).map(|p| p.1).collect();
+    if !intro.is_empty() {
+        out.push_str(&format!("\n{}\n", intro.join(" ")));
     }
-    let mut empty = true;
+    if opt.on("order_note") {
+        out.push_str(&format!("{}In each checklist the most serious problems come first.\n", if intro.is_empty() { "\n" } else { "" }));
+    }
+    let (mut shown, mut hidden) = (0, 0);
     for c in &src.lists {
         let double = c.mode == "double";
-        let mut rows: Vec<(u8, String)> = c.items.iter().filter_map(|it| waiting(it, double).map(|(why, from)| (rank(it, level), line_text(src, it, double, why, from, level)))).collect();
+        let mut rows: Vec<(u8, String)> = Vec::new();
+        for it in &c.items {
+            let Some((part, why, from)) = waiting(it, double) else { continue };
+            if opt.on(part) { rows.push((rank(it, opt), line_text(src, it, double, why, from, opt))) } else { hidden += 1 }
+        }
+        rows.sort_by_key(|r| r.0);
+        if opt.max_lines > 0 && shown + rows.len() > opt.max_lines {
+            let kept = opt.max_lines - shown;
+            hidden += rows.len() - kept;
+            rows.truncate(kept);
+        }
         if rows.is_empty() {
             continue;
         }
-        empty = false;
-        rows.sort_by_key(|r| r.0);
-        let kind = if double { "double validation" } else { "simple" };
-        let origin = if level >= 2 { origin_text(&c.version, &c.branch, &c.commit) } else { String::new() };
-        out.push_str(&format!("\n## {} ({})\n\nFile: `{}/checklists/{}.json`{}\n", c.title, kind, src.dir, c.id, origin));
-        if level >= 6 && !c.tags.is_empty() {
-            out.push_str(&format!("Tags: {}\n", c.tags.join(", ")));
+        shown += rows.len();
+        out.push_str(&format!("\n## {}", c.title));
+        if opt.on("mode") {
+            out.push_str(if double { " (double validation)" } else { " (simple)" });
         }
-        if level >= 7 && !c.context.trim().is_empty() {
-            out.push_str(&format!("Context: {}\n", short(&c.context, src.cut)));
+        out.push('\n');
+        let origin = if opt.on("origin") { origin_text(&c.version, &c.branch, &c.commit) } else { String::new() };
+        let file = if opt.on("list_file") { format!("File: `{}/checklists/{}.json`", src.dir, c.id) } else { String::new() };
+        let mut head = Vec::new();
+        if !file.is_empty() || !origin.is_empty() {
+            head.push(format!("{file}{origin}").trim().to_string());
+        }
+        if opt.on("list_tags") && !c.tags.is_empty() {
+            head.push(format!("Tags: {}", c.tags.join(", ")));
+        }
+        if opt.on("context") && !c.context.trim().is_empty() {
+            head.push(format!("Context: {}", short(&c.context, opt.cut)));
+        }
+        if !head.is_empty() {
+            out.push_str(&format!("\n{}\n", head.join("\n")));
         }
         rows.iter().for_each(|r| out.push_str(&r.1));
     }
-    if level >= 4 {
-        let journal = journal_text(src, level);
-        empty &= journal.is_empty();
-        out.push_str(&journal);
-    }
-    if empty {
+    let journal = journal_text(src, opt, &mut hidden);
+    out.push_str(&journal);
+    let nothing = shown == 0 && journal.is_empty();
+    if notice && hidden > 0 {
+        // What the user turned off is never presented as finished.
+        if opt.on("hidden") {
+            out.push_str(&format!("\n{hidden} more waiting for you, not shown here by choice of the user: see the checklists or the journal.\n"));
+        } else if nothing {
+            out.push_str("\nNothing to show with the choices of the user.\n");
+        }
+    } else if nothing {
         out.push_str("\nNothing is waiting for you.\n");
     }
-    if level >= 5 && !src.zones.is_empty() {
+    if opt.on("zones") && !src.zones.is_empty() {
         out.push_str(&format!("\n## Zones already used\n\nReuse one of these for the `zone` of a new line when it fits: {}.\n", src.zones.join(", ")));
     }
     out
 }
 
-/// An invented project with five lines and two journal entries, to compare the versions when nothing waits in the real one.
+/// An invented project with nine lines in three checklists and two journal entries, to compare the versions when nothing waits in the real one.
 fn example() -> (Vec<Checklist>, Vec<JournalEntry>) {
     let line = |n: usize, more: Value| {
         let mut v = json!({
@@ -213,7 +360,7 @@ fn example() -> (Vec<Checklist>, Vec<JournalEntry>) {
             "expected": "Every accent is readable, and the file has one row for each client.",
             "notes": [
                 { "id": "a", "author": "ai", "text": "The file is now written in UTF-8 with its mark, so that a spreadsheet recognises it. Checked with 40 names." },
-                { "id": "b", "author": "user", "text": "Still wrong with the first column, the other ones are fine. See the picture.", "attachments": [{ "kind": "image", "file": "attachments/example.png", "kept": true }] }
+                { "id": "b", "author": "user", "tags": ["question"], "text": "Still wrong with the first column, the other ones are fine. See the picture.", "attachments": [{ "kind": "image", "file": "attachments/example.png", "kept": true }] }
             ]
         });
         more.as_object().into_iter().flatten().for_each(|(k, x)| v[k.as_str()] = x.clone());
@@ -223,6 +370,16 @@ fn example() -> (Vec<Checklist>, Vec<JournalEntry>) {
         "id": "example", "title": "Version 1.0: export", "mode": "simple", "version": "1.0.0", "branch": "main", "commit": "abc1234", "tags": ["to-test"],
         "context": "The export of the clients was written again: new format, choice of the columns, and a message when it ends.",
         "items": [line(1, json!({ "severity": "blocking" })), line(2, json!({})), line(3, json!({ "severity": "cosmetic" })), line(4, json!({ "tags": [] })), line(5, json!({ "severity": "annoying" }))]
+    }, {
+        "id": "example2", "title": "Version 1.0: to do", "mode": "double", "version": "1.0.0", "branch": "main", "commit": "abc1234", "context": "Asked by the user.",
+        "items": [
+            line(6, json!({ "status": "failed", "rework": 1 })),
+            line(7, json!({ "status": "todo", "notes": [], "text": "Add a button that prints the list" })),
+            line(8, json!({ "status": "passed", "notes": [], "text": "The search ignores the accents" }))
+        ]
+    }, {
+        "id": "example3", "title": "Version 1.0: settings", "mode": "simple", "version": "1.0.0", "branch": "main", "commit": "abc1234",
+        "items": [line(9, json!({ "status": "todo", "text": "The settings are kept after a restart, see #example00001" }))]
     }]);
     let journal = json!([
         { "id": "examplej1", "kind": "idea", "author": "user", "state": "open", "title": "Export by e-mail", "text": "The file could be sent by e-mail at the end of the month, to the people chosen in the settings, with a short summary of what changed." },
@@ -233,8 +390,7 @@ fn example() -> (Vec<Checklist>, Vec<JournalEntry>) {
 
 impl Project {
     /// Says in a few words what a `#` mention points at: a line, an archived line or a journal entry.
-    fn mention_text(&self, id: &str, lists: &[Checklist], journal: &[JournalEntry]) -> Option<String> {
-        let max = 200;
+    fn mention_text(id: &str, max: usize, lists: &[Checklist], journal: &[JournalEntry], archive: &[ArchiveEntry]) -> Option<String> {
         if let Some((c, it)) = lists.iter().find_map(|c| c.items.iter().find(|i| i.id == id).map(|i| (c, i))) {
             return Some(format!("line \"{}\" of the checklist \"{}\"", short(&it.text, max), c.title));
         }
@@ -242,20 +398,31 @@ impl Project {
             let title = if e.title.is_empty() { String::new() } else { format!("\"{}\": ", e.title) };
             return Some(format!("journal entry {title}{}", short(&e.text, max)));
         }
-        self.archive().into_iter().find(|e| e.item.id == id).map(|e| format!("archived line \"{}\"", short(&e.item.text, max)))
+        archive.iter().find(|e| e.item.id == id).map(|e| format!("archived line \"{}\"", short(&e.item.text, max)))
     }
 
     /// Gives what the list of this project is written from to `use_it`.
     fn with_source<T>(&self, use_it: impl FnOnce(&Source) -> T) -> T {
         let (lists, journal) = (self.load_checklists().0, self.journal());
-        let find = |id: &str| self.mention_text(id, &lists, &journal);
+        // The archive is read once, and only when a mention needs it.
+        let archive = std::cell::OnceCell::new();
+        let find = |id: &str, max: usize| Self::mention_text(id, max, &lists, &journal, &[]).or_else(|| Self::mention_text(id, max, &[], &[], archive.get_or_init(|| self.archive())));
         let zones = self.zones().iter().filter_map(|z| z["zone"].as_str().filter(|s| !s.is_empty()).map(|s| format!("`{s}`"))).collect();
-        use_it(&Source { dir: self.dir, files: self.files_label(), lists: lists.clone(), journal: journal.clone(), zones, find: &find, cut: self.inbox_cut })
+        use_it(&Source { dir: self.dir, files: self.files_label(), lists: lists.clone(), journal: journal.clone(), zones, find: &find })
+    }
+
+    /// Gives the invented example to `use_it`.
+    fn with_example<T>(&self, use_it: impl FnOnce(&Source) -> T) -> T {
+        let (lists, journal) = example();
+        let find = |id: &str, max: usize| Self::mention_text(id, max, &lists, &journal, &[]);
+        use_it(&Source { dir: self.dir, files: self.files_label(), lists: lists.clone(), journal: journal.clone(), zones: vec!["`export`".into(), "`settings`".into()], find: &find })
     }
 
     /// Writes `AI_TODO.md`: the short list of what waits for the AI, so it never has to read every checklist.
     pub fn write_inbox(&self) -> Res<()> {
-        let out = self.with_source(|src| list_text(src, self.inbox));
+        let custom = self.inbox == CUSTOM.id;
+        let opt = if custom { self.inbox_custom.clone() } else { InboxOptions::of_level(inbox_level(&self.inbox), self.inbox_cut) };
+        let out = self.with_source(|src| list_text(src, &opt, custom));
         let path = self.base().join("AI_TODO.md");
         if fs::read_to_string(&path).map(|old| old == out).unwrap_or(false) {
             return Ok(());
@@ -263,18 +430,33 @@ impl Project {
         io("init", write_atomic(&path, out.as_bytes()))
     }
 
-    /// Describes every version of the list, the newest first, with the estimated tokens of each: now, and for the invented example.
+    /// Describes every version of the list, the newest first and the custom one last, with the estimated tokens of each: now, and for the invented example.
     pub fn inbox_versions(&self) -> Value {
-        let (lists, journal) = example();
-        let sample = Source { dir: self.dir, files: self.files_label(), lists, journal, zones: vec!["`export`".into(), "`settings`".into()], find: &|_| None, cut: self.inbox_cut };
+        let cost = |src: &Source| -> Vec<usize> {
+            (1..=INBOXES.len()).rev().map(|n| tokens(&list_text(src, &InboxOptions::of_level(n, self.inbox_cut), false))).chain([tokens(&list_text(src, &self.inbox_custom, true))]).collect()
+        };
+        let example = self.with_example(cost);
         self.with_source(|src| {
             // What the AI pays on top when it must open the checklists of the waiting lines.
             let open: usize = src.lists.iter().filter(|c| c.items.iter().any(|it| waiting(it, c.mode == "double").is_some())).map(|c| tokens(&serde_json::to_string_pretty(c).unwrap_or_default())).sum();
-            let all: Vec<Value> = INBOXES.iter().enumerate().rev().map(|(i, b)| json!({
-                "id": b.id, "version": b.version, "branch": b.branch, "commit": b.commit,
-                "now": tokens(&list_text(src, i + 1)), "example": tokens(&list_text(&sample, i + 1)),
+            let all: Vec<Value> = INBOXES.iter().rev().chain([&CUSTOM]).zip(cost(src)).zip(example).map(|((b, now), example)| json!({
+                "id": b.id, "version": b.version, "branch": b.branch, "commit": b.commit, "now": now, "example": example,
             })).collect();
-            json!({ "all": all, "used": INBOXES[self.inbox - 1].id, "open": open })
+            let used = if self.inbox == CUSTOM.id { CUSTOM.id } else { INBOXES[inbox_level(&self.inbox) - 1].id };
+            json!({ "all": all, "used": used, "open": open, "custom": self.inbox_custom })
         })
+    }
+
+    /// Shows what a custom list would write, with its estimated tokens and those that each part adds to it.
+    pub fn inbox_preview(&self, opt: &InboxOptions) -> Value {
+        // The cost of a part is the difference it makes with the other choices as they are.
+        let cost = |src: &Source| -> (String, usize, Vec<i64>) {
+            let size = |o: &InboxOptions| tokens(&list_text(src, o, true)) as i64;
+            let text = list_text(src, opt, true);
+            (text.clone(), tokens(&text), PARTS.iter().map(|p| size(&opt.with(p.0, true)) - size(&opt.with(p.0, false))).collect())
+        };
+        let (example, now) = (self.with_example(cost), self.with_source(cost));
+        let parts: Vec<Value> = PARTS.iter().enumerate().map(|(i, p)| json!({ "id": p.0, "group": p.1, "since": p.2, "on": opt.on(p.0), "now": now.2[i], "example": example.2[i] })).collect();
+        json!({ "options": opt, "parts": parts, "text": now.0, "now": now.1, "example": example.1, "example_text": example.0 })
     }
 }

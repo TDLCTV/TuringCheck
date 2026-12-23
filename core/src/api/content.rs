@@ -122,6 +122,7 @@ pub(super) fn run(job: &mut Job) -> Res<Option<Out>> {
         "restore_entry" => project.restore(arg(args, "entry")?)?,
         "delete_entry" => project.delete_entry(arg(args, "entry")?)?,
         "clear_archive" => project.clear_archive()?,
+        "inbox_preview" => return Ok(Some(Out::Plain(project.inbox_preview(&crate::store::InboxOptions::from_value(&args["options"]))))),
         "get_instructions" => {
             let pointers: Vec<Value> = instructions::targets(&settings)
                 .iter()

@@ -81,6 +81,7 @@ impl Settings {
             pointer_mode: pick_choice(v, "pointer_mode", &d.pointer_mode, &["ask", "auto", "never"]),
             guide_style: pick_choice(v, "guide_style", &d.guide_style, &["full", "light"]),
             inbox_style: v.get("inbox_style").and_then(Value::as_str).filter(|s| crate::store::is_inbox(s)).unwrap_or(&d.inbox_style).to_string(),
+            inbox_custom: crate::store::InboxOptions::from_value(v.get("inbox_custom").unwrap_or(&Value::Null)),
             inbox_cut: pick_num(v, "inbox_cut", d.inbox_cut, 100.0, 100_000.0).round(),
             resolved_action: pick_choice(v, "resolved_action", &d.resolved_action, &["archive", "retest"]),
             group_by: pick_choice(v, "group_by", &d.group_by, &["none", "version", "branch", "version_branch"]),

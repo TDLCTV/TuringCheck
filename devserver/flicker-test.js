@@ -77,6 +77,10 @@ async function flickerWindows() {
   compareInboxes();
   out.lists = await flickerTest('.ib-modal', behind, { still: true });
   document.querySelectorAll('#modal-root .veil').forEach((el) => el.remove());
+  editInbox();
+  await flickerWait(700);
+  out.custom = await flickerTest('.ibc-modal', () => document.querySelector('.ibc-modal [data-part="steps"]').click(), { times: 4 });
+  document.querySelectorAll('#modal-root .veil').forEach((el) => el.remove());
   await showView('tests');
   toast('Flicker', { type: 'info', id: 'flicker' });
   out.toast = await flickerTest('#toasts', behind, { times: 3, still: true });

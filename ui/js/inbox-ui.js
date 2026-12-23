@@ -4,8 +4,8 @@
 
 Object.assign(window.I18N.en, {
   ib_title: 'List for the AI (AI_TODO.md)', ib_general: 'General setting ({name})', ib_latest: 'Always the newest', ib_compare: 'Compare the lists', ib_done: 'List changed for this project', ib_use: 'Use this list', ib_newest: 'newest',
-  ib_ref: 'Version {v} · branch {b}{c}', ib_commit: ' · commit {c}', ib_now: '≈ {n} tokens now', ib_example: '≈ {n} tokens for the example', ib_open: 'If the AI must also open the checklists that wait: about {n} tokens more.',
-  ib_note: 'Estimated for the recent Claude models (about 3 characters per token), at each reading. The example is always the same: 5 lines with notes and 2 journal entries. The older lists show less: the AI then has to open the checklists to know the rest.',
+  ib_ref: 'Version {v} · branch {b}{c}', ib_commit: ' · commit {c}', ib_now: '≈ {n} Claude tokens now', ib_example: '≈ {n} Claude tokens for the example', ib_open: 'If the AI must also open the checklists that wait: about {n} tokens more.',
+  ib_note: 'Estimated for the recent Claude models (about 3 characters per token), at each reading. The example is always the same: 9 lines and 2 journal entries. The older lists show less: the AI then has to open the checklists to know the rest.',
   ib_essential: 'Essential', ib_essential_d: 'The waiting lines, why they wait, your notes and your files. Without severity, order or journal.',
   ib_sorted: 'Sorted by severity', ib_sorted_d: 'Adds the severity, the labels and the origin of the checklist; the most serious problems come first.',
   ib_sections: 'With sections', ib_sections_d: 'Adds the section each line belongs to.',
@@ -18,8 +18,8 @@ Object.assign(window.I18N.en, {
 });
 Object.assign(window.I18N.fr, {
   ib_title: 'Liste pour l\'IA (AI_TODO.md)', ib_general: 'Réglage général ({name})', ib_latest: 'Toujours la plus récente', ib_compare: 'Comparer les listes', ib_done: 'Liste changée pour ce projet', ib_use: 'Utiliser cette liste', ib_newest: 'la plus récente',
-  ib_ref: 'Version {v} · branche {b}{c}', ib_commit: ' · commit {c}', ib_now: '≈ {n} tokens maintenant', ib_example: '≈ {n} tokens pour l\'exemple', ib_open: 'Si l\'IA doit aussi ouvrir les checklists en attente : environ {n} tokens de plus.',
-  ib_note: 'Estimation pour les modèles Claude récents (environ 3 caractères par token), à chaque lecture. L\'exemple est toujours le même : 5 lignes avec des notes et 2 entrées du journal. Les anciennes listes en montrent moins : l\'IA doit alors ouvrir les checklists pour savoir le reste.',
+  ib_ref: 'Version {v} · branche {b}{c}', ib_commit: ' · commit {c}', ib_now: '≈ {n} tokens Claude maintenant', ib_example: '≈ {n} tokens Claude pour l\'exemple', ib_open: 'Si l\'IA doit aussi ouvrir les checklists en attente : environ {n} tokens de plus.',
+  ib_note: 'Estimation pour les modèles Claude récents (environ 3 caractères par token), à chaque lecture. L\'exemple est toujours le même : 9 lignes et 2 entrées du journal. Les anciennes listes en montrent moins : l\'IA doit alors ouvrir les checklists pour savoir le reste.',
   ib_essential: 'Essentielle', ib_essential_d: 'Les lignes en attente, pourquoi elles attendent, vos notes et vos fichiers. Sans gravité, ni ordre, ni journal.',
   ib_sorted: 'Triée par gravité', ib_sorted_d: 'Ajoute la gravité, les étiquettes et l\'origine de la checklist ; les problèmes les plus graves viennent en premier.',
   ib_sections: 'Avec catégories', ib_sections_d: 'Ajoute la catégorie de chaque ligne.',
@@ -31,8 +31,8 @@ Object.assign(window.I18N.fr, {
   inbox_cut: 'Texte le plus long dans la liste (caractères)', h_inbox_cut: 'Liste complète seulement : les étapes, réponses et contextes plus longs sont coupés. Vos notes ne le sont jamais.',
 });
 
-/** Names of the versions of the list, the newest first (same names as in `core/src/store/inbox.rs`). */
-const INBOX_IDS = ['complete', 'labels', 'zones', 'journal', 'sections', 'sorted', 'essential'];
+/** Names of the versions of the list, the newest first and the custom one last (same names as in `core/src/store/inbox.rs`). */
+const INBOX_IDS = ['complete', 'labels', 'zones', 'journal', 'sections', 'sorted', 'essential', 'custom'];
 
 /** Returns an estimated number of tokens, rounded and written for the user. */
 const roundTokens = (n) => (Math.round((n || 0) / 10) * 10).toLocaleString(S.lang);
@@ -57,7 +57,8 @@ function inboxCard(a) {
     <select class="field guide-sel" data-inbox>${projectInboxChoices().map(([v, l]) => `<option value="${v}" ${(a.inbox || '') === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>
     <span class="hint"><b>${esc(t(`ib_${used.id}`))}</b> — ${esc(t(`ib_${used.id}_d`))}</span>
     <span class="hint">${esc(inboxRef(used))}<br>${esc(t('ib_now', { n: roundTokens(used.now) }))}</span>
-    <button class="btn" data-inbox-compare>${ICON.eye}${esc(t('ib_compare'))}</button></div>`;
+    <button class="btn" data-inbox-compare>${ICON.eye}${esc(t('ib_compare'))}</button>
+    <button class="btn" data-inbox-edit>${ICON.gear}${esc(t('ib_custom_edit'))}</button></div>`;
 }
 
 /** Saves the list chosen for the project and shows the screen again. */
