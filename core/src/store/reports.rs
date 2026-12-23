@@ -95,7 +95,7 @@ impl Project {
             "git": { "branch": git_head(&self.root).0, "commit": git_head(&self.root).1 },
             "checklists": lists,
             "errors": errors,
-            "counts": { "todo": count(Status::Todo), "failed": count(Status::Failed), "passed": count(Status::Passed), "resolved": count(Status::Resolved), "review": count(Status::Review) },
+            "counts": { "todo": count(Status::Todo), "failed": for_ai(&lists), "passed": count(Status::Passed), "resolved": count(Status::Resolved), "review": count(Status::Review) },
             "archive_count": archive.len(),
             "journal_unread": self.journal().iter().filter(|e| !e.read && e.state != "obsolete").count(),
             "archive_bytes": dir_size(&self.files.join("archive").join("files")),

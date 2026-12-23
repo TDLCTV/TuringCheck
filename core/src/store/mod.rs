@@ -69,7 +69,10 @@ pub fn clean_tags(tags: &[String]) -> Vec<String> {
     out
 }
 
-/// Counts the lines waiting for the user: to test, to test again, or to confirm.
+/// The kinds of checklist: one validation, validation by the AI and the user, or ideas the user approves or declines.
+pub const MODES: [&str; 3] = ["simple", "double", "ideas"];
+
+/// Counts the lines waiting for the user: to test, to test again, to confirm, or to decide (ideas).
 pub fn waiting(lists: &[Checklist]) -> usize {
     lists
         .iter()
@@ -78,6 +81,11 @@ pub fn waiting(lists: &[Checklist]) -> usize {
             c.items.iter().filter(|i| (i.status == Status::Todo && !double) || (i.status == Status::Review && !i.human_ok)).count()
         })
         .sum()
+}
+
+/// Counts the lines waiting for the AI in the eyes of the user: the problems reported, and the ideas approved.
+pub fn for_ai(lists: &[Checklist]) -> usize {
+    lists.iter().map(|c| c.items.iter().filter(|i| i.status == Status::Failed || (c.mode == "ideas" && i.status == Status::Passed)).count()).sum()
 }
 
 /// Returns " Version x · branch y · commit z" for the parts that are known, or an empty text.
@@ -138,7 +146,7 @@ fn normalize(c: &mut Checklist) -> bool {
         c.title = c.id.clone();
         changed = true;
     }
-    if c.mode != "simple" && c.mode != "double" {
+    if !MODES.contains(&c.mode.as_str()) {
         c.mode = "simple".into();
         changed = true;
     }

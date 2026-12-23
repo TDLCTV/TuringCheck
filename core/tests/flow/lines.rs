@@ -254,3 +254,66 @@ fn a_mention_leads_to_a_line_an_archived_line_or_a_journal_entry() {
     assert_eq!(env.call("ai_line", json!({ "item": format!("#{leaves}.abc123") }))["archived"]["item"]["text"], "Leaves");
     assert_eq!(env.call("ai_line", json!({ "item": entry }))["journal"]["title"], "Limit");
 }
+
+#[test]
+fn an_approved_idea_waits_for_the_ai_and_a_declined_one_is_archived() {
+    let env = Env::new();
+    // The AI proposes three ideas: none waits for it before the user answers.
+    let made = env.call("ai_add_checklist", json!({ "title": "Ideas to decide", "mode": "ideas", "items": ["Dark theme", "Export to PDF", "Sound on error"] }));
+    let cl = made["result"]["checklist"].as_str().unwrap().to_string();
+    let id = |n: usize| made["result"]["lines"][n].as_str().unwrap().to_string();
+    let (yes, no, later) = (id(0), id(1), id(2));
+    assert!(!env.call("ai_todo", json!({})).as_str().unwrap().contains("Dark theme"));
+    assert_eq!(env.call("open_project", json!({}))["state"]["waiting"], 3);
+    assert!(env.fail("ai_close", json!({ "checklist": cl, "item": later, "text": "Done" })).starts_with("idea_not_approved"));
+    assert_eq!(env.call("ai_line", json!({ "checklist": cl, "item": later }))["notes"].as_array().unwrap().len(), 0);
+
+    // "To do": the line stays, even though validated lines are archived, and the AI is told to build it.
+    let out = env.call("set_status", json!({ "checklist": cl, "item": yes, "status": "passed" }));
+    assert!(out["result"]["archived"].is_null());
+    // Opening the project archives what was left validated in the files: not an approved idea.
+    let state = env.call("open_project", json!({}));
+    assert_eq!((state["result"]["archived"].as_array().unwrap().len(), state["state"]["waiting"].as_i64(), state["state"]["counts"]["failed"].as_i64()), (0, Some(2), Some(1)));
+    let todo = env.call("ai_todo", json!({})).as_str().unwrap().to_string();
+    assert!(todo.contains("Dark theme") && todo.contains("idea approved by the user") && todo.contains("(ideas"));
+    assert!(!todo.contains("Export to PDF") && !todo.contains("Sound on error"));
+    assert!(fs::read_to_string(env.project.join("turingcheck/AI_TODO.md")).unwrap().contains("idea approved by the user"));
+
+    // "No thanks": archived as abandoned, nothing asked from the AI.
+    let out = env.call("set_status", json!({ "checklist": cl, "item": no, "status": "failed" }));
+    assert_eq!(out["result"]["archived"]["reason"], "abandoned");
+    assert!(!env.call("ai_todo", json!({})).as_str().unwrap().contains("Export to PDF"));
+
+    // The AI builds the idea, adds the line that tests it, then closes the idea: archived even when closed lines go back to the user.
+    env.settings(json!({ "resolved_action": "retest" }));
+    let test = env.call("ai_add_checklist", json!({ "title": "Dark theme", "items": [{ "text": "The dark theme applies", "follows": yes }] }));
+    let test_cl = test["result"]["checklist"].as_str().unwrap().to_string();
+    let line = env.call("ai_line", json!({ "checklist": test_cl, "item": test["result"]["lines"][0] }));
+    assert!(line["text"].as_str().unwrap().contains(&format!("#{yes}")));
+    assert_eq!(env.call("ai_close", json!({ "checklist": cl, "item": yes, "text": "Built" }))["result"]["outcome"], "archived");
+    assert!(!env.call("ai_todo", json!({})).as_str().unwrap().contains("idea approved"));
+    let state = env.call("open_project", json!({}));
+    let list = state["state"]["checklists"].as_array().unwrap().iter().find(|c| c["id"] == cl.as_str()).unwrap().clone();
+    assert_eq!((list["mode"].as_str(), list["items"].as_array().unwrap().len(), list["items"][0]["status"].as_str()), (Some("ideas"), 1, Some("todo")));
+}
+
+#[test]
+fn a_test_checklist_turned_into_ideas_gives_back_what_the_user_validated() {
+    let env = Env::new();
+    // Ideas written in a simple checklist: the validated one is archived and the AI never sees it.
+    let made = env.call("ai_add_checklist", json!({ "title": "Ideas not built", "items": ["Tabs", "Search", "Themes"] }));
+    let cl = made["result"]["checklist"].as_str().unwrap().to_string();
+    let id = |n: usize| made["result"]["lines"][n].as_str().unwrap().to_string();
+    assert_eq!(env.call("set_status", json!({ "checklist": cl, "item": id(0), "status": "passed" }))["result"]["archived"]["reason"], "user_validated");
+    env.call("ignore_item", json!({ "checklist": cl, "item": id(1) }));
+    assert!(!env.call("ai_todo", json!({})).as_str().unwrap().contains("Tabs"));
+
+    // Converted: the validated line comes back as an approved idea; the ignored one stays archived.
+    let out = env.call("ai_convert", json!({ "checklist": cl, "mode": "ideas" }));
+    assert_eq!(out["result"]["approved_ideas_back_from_archive"], 1);
+    let todo = env.call("ai_todo", json!({})).as_str().unwrap().to_string();
+    assert!(todo.contains("Tabs") && todo.contains("idea approved by the user") && !todo.contains("Search") && !todo.contains("Themes"));
+    assert!(env.fail("ai_convert", json!({ "checklist": cl, "mode": "banana" })).starts_with("bad_argument"));
+    // Converting again brings nothing more, and the interface gets the same count.
+    assert_eq!(env.call("update_checklist", json!({ "checklist": cl, "title": "Ideas not built", "mode": "ideas" }))["result"]["revived"], 0);
+}

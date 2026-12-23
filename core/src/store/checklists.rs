@@ -54,7 +54,7 @@ impl Project {
         let name = format!("{}-{}.json", today(), slugify(&title));
         let path = unique_path(&dir, &name);
         let id = path.file_stem().and_then(|s| s.to_str()).unwrap_or("checklist").to_string();
-        let mode = if mode == "double" { "double" } else { "simple" };
+        let mode = if MODES.contains(&mode) { mode } else { "simple" };
         let mut c = Checklist { id, title, context: clean(context), created: now_iso(), source: if source == "ai" { "ai".into() } else { "user".into() }, mode: mode.into(), ..Checklist::default() };
         self.fill_origin(&mut c);
         self.save_checklist(&c)?;
@@ -62,21 +62,25 @@ impl Project {
     }
 
     /// Changes the title, the context and (when given) the kind of a checklist.
-    pub fn update_checklist(&self, id: &str, title: &str, context: &str, mode: &str, origin: Option<(&str, &str)>) -> Res<()> {
+    /// A checklist that becomes a list of ideas gets back the lines the user had validated: they wait for the AI as
+    /// approved ideas. Returns how many lines came back from the archive.
+    pub fn update_checklist(&self, id: &str, title: &str, context: &str, mode: &str, origin: Option<(&str, &str)>) -> Res<usize> {
         let mut c = self.load_checklist(id)?;
         if clean(title).is_empty() {
             return err("empty_text", "The title is empty");
         }
         c.title = clean(title);
         c.context = clean(context);
-        if mode == "simple" || mode == "double" {
+        let to_ideas = mode == "ideas" && c.mode != "ideas";
+        if MODES.contains(&mode) {
             c.mode = mode.into();
         }
         if let Some((version, branch)) = origin {
             c.version = clean(version).chars().take(60).collect();
             c.branch = clean(branch).chars().take(120).collect();
         }
-        self.save_checklist(&c)
+        self.save_checklist(&c)?;
+        if to_ideas { self.revive_approved(id) } else { Ok(0) }
     }
 
     /// Pins or unpins a checklist: a pinned one stays when it is empty.

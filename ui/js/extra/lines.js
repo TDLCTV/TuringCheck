@@ -82,6 +82,12 @@ async function reloadArchive() {
   render();
 }
 
+/** Returns true when a checklist is a list of ideas the user approves or declines. */
+function isIdeas(id) {
+  const c = S.project && S.project.checklists.find((x) => x.id === id);
+  return !!c && c.mode === 'ideas';
+}
+
 /** Returns true when a checklist asks for a double validation. */
 function isDouble(id) {
   const c = S.project.checklists.find((x) => x.id === id);

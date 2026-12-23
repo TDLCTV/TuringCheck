@@ -159,6 +159,18 @@ impl Project {
                 }
                 continue;
             }
+            if c.mode == "ideas" {
+                // Ideas: an approved line (`passed`) stays for the AI; a declined one leaves, a built one too.
+                for it in &c.items {
+                    let reason = match it.status {
+                        Status::Resolved if settings.archive_on_resolved => "ai_resolved",
+                        Status::Failed => "abandoned",
+                        _ => continue,
+                    };
+                    done.push(self.archive_item(&c.id, &it.id, reason, settings)?);
+                }
+                continue;
+            }
             if settings.resolved_action == "retest" && c.items.iter().any(|i| i.status == Status::Resolved) {
                 for it in c.items.iter_mut().filter(|i| i.status == Status::Resolved) {
                     it.status = Status::Todo;
@@ -187,13 +199,28 @@ impl Project {
 
     /// Puts an archived line back in its checklist, as a line to test again.
     pub fn restore(&self, entry_id: &str) -> Res<()> {
+        self.restore_as(entry_id, Status::Todo)
+    }
+
+    /// Puts back in a checklist of ideas the lines the user had validated before it was one: they are approved ideas
+    /// the AI never saw. Returns how many came back.
+    pub(super) fn revive_approved(&self, cl: &str) -> Res<usize> {
+        let ids: Vec<String> = self.archive().into_iter().filter(|e| e.checklist_id == cl && e.reason == "user_validated").map(|e| e.id).collect();
+        for id in &ids {
+            self.restore_as(id, Status::Passed)?;
+        }
+        Ok(ids.len())
+    }
+
+    /// Puts an archived line back in its checklist with the status given.
+    fn restore_as(&self, entry_id: &str, status: Status) -> Res<()> {
         let mut entries = self.archive();
         let Some(pos) = entries.iter().position(|e| e.id == entry_id) else {
             return err("entry_missing", "This archived line no longer exists");
         };
         let entry = entries.remove(pos);
         let mut item = entry.item.clone();
-        item.status = Status::Todo;
+        item.status = status;
         item.updated = now_iso();
         if !is_safe_id(&item.id) {
             item.id = new_id();

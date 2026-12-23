@@ -96,15 +96,31 @@ pub(super) fn run(job: &mut Job) -> Res<Option<Out>> {
             group["action"] = json!(if opt(args, "to").is_empty() && opt(args, "new_title").trim().is_empty() { "section" } else { "move" });
             result = bulk::run(&project, &group, &settings, "ai")?;
         }
+        "ai_convert" => {
+            // Changes the kind of a checklist; one that becomes a list of ideas gets its validated lines back.
+            let mode = arg(args, "mode")?;
+            if !crate::store::MODES.contains(&mode) {
+                return err("bad_argument", "Unknown kind: use simple, double or ideas");
+            }
+            let c = project.load_checklist(cl)?;
+            let revived = project.update_checklist(cl, &c.title, &c.context, mode, None)?;
+            result = json!({ "checklist": c.id, "mode": mode, "approved_ideas_back_from_archive": revived });
+        }
         "ai_note" => result = json!(project.add_note(cl, item, arg(args, "text")?, "ai")?.id),
         "ai_close" => {
+            let list = project.load_checklist(cl)?;
+            let double = list.mode == "double";
+            if list.mode == "ideas" && list.items.iter().any(|i| i.id == item && i.status != Status::Passed) {
+                // The decision belongs to the user: an idea is closed only once approved, then built.
+                return err("idea_not_approved", "The user has not approved this idea: leave it. Only an approved idea, listed by turingcheck_todo, is built then closed");
+            }
             if !opt(args, "text").trim().is_empty() {
                 project.add_note(cl, item, opt(args, "text"), "ai")?;
             }
-            let double = project.load_checklist(cl)?.mode == "double";
             let archived = project.set_status(cl, item, if double { Status::Review } else { Status::Resolved }, &settings)?;
             let outcome = match (&archived, double) {
                 (Some(_), _) => "archived",
+                (None, _) if list.mode == "ideas" => "closed: the idea is done",
                 (None, true) => "waiting for the user to confirm",
                 (None, false) => "sent back to the user to test again",
             };

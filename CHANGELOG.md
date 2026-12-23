@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.11.4 — 2026-12-23
+
+- **Lists of ideas**: a third kind of checklist, for ideas, options or decisions. Each line has two buttons, "To do" and "No thanks". An approved idea stays in the checklist and is given to the AI in `AI_TODO.md` and `turingcheck_todo` as an idea to build; the AI builds it, adds the lines that test it, then closes it. A declined idea is archived as abandoned. An idea without answer waits, and the AI cannot close it.
+- **Converting a checklist**: the menu of a checklist, the selection bar and the new tool `turingcheck_convert` turn a checklist into a list of ideas (or back). The lines the user had already validated come back from the archive as approved ideas, so the AI finally sees them.
+- **Counter "waiting for the AI"**: it also counts the approved ideas.
+
 ## 0.11.3 — 2026-12-23
 
 - **Search**: a cross in the search field (tests and archive) empties it in one click, and the text typed is no longer grey.

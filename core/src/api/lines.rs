@@ -46,7 +46,8 @@ pub(super) fn run(job: &mut Job) -> Res<Option<Out>> {
         "create_checklist" => result = json!(project.create_checklist(arg(args, "title")?, opt(args, "context"), opt(args, "mode"), "user")?.id),
         "update_checklist" => {
             let origin = if args.get("version").is_some() || args.get("branch").is_some() { Some((opt(args, "version"), opt(args, "branch"))) } else { None };
-            project.update_checklist(cl, arg(args, "title")?, opt(args, "context"), opt(args, "mode"), origin)?
+            // How many validated lines came back as approved ideas (a checklist turned into a list of ideas).
+            result = json!({ "revived": project.update_checklist(cl, arg(args, "title")?, opt(args, "context"), opt(args, "mode"), origin)? });
         },
         "delete_checklist" => project.delete_checklist(cl)?,
         "set_pinned" => project.set_pinned(cl, args.get("pinned").and_then(Value::as_bool).unwrap_or(false))?,

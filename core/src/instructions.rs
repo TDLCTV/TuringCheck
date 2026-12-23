@@ -58,6 +58,8 @@ Tool `turingcheck_add_checklist`, or one file per update, `{dir}/checklists/<yyy
 - `section`: group name, for more than about five lines. `zone`: the part of the product, one or two words in lower case;
   reuse one listed at the end of `AI_TODO.md`.
 - To extend a checklist, append to `items` and leave the other lines as they are. Keep the JSON valid.
+- Ideas, options or decisions the user must choose from NEVER go in a test checklist (a validated test is archived
+  without reaching you): create the checklist with `"mode": "ideas"`, one idea per line.
 
 ## Deal with the lines of `{dir}/AI_TODO.md`
 
@@ -68,6 +70,8 @@ only to change a line, found by its `id`.
 2. Fix, then add a note: `turingcheck_note`, or `{{ "author": "ai", "text": "…" }}` in `notes`.
 3. Close it: `turingcheck_close`, or `"status": "resolved"` — {closing}.
    In a **double validation** checklist, set `"status": "review"` instead: the user confirms.
+   A line marked **idea approved** (checklist of ideas) is an order to build: build it, add the lines that test it
+   (`follows`), then close it. Never close an idea the user has not approved.
 4. A new line that follows another one, closed or not, MUST show its number: `follows` (tool) or `(#<old line id>)` at the end
    of its text. Write the `#` of the new line in the note that closes the old one, and both numbers in your answer to the user.
 
@@ -84,7 +88,7 @@ there too (`kind: idea`). When a point is no longer true, reply to its entry (`t
 
 ## Details
 
-Read `{dir}/{DETAILS}` only for: the fields of a line, tags, the rounds of a double validation, highlighting a line,
+Read `{dir}/{DETAILS}` only for: the fields of a line, tags, the rounds of a double validation, checklists of ideas, highlighting a line,
 mentions, or the rules of the journal.
 "#
     ) + &custom_rules(settings, "## Rules added by the user");
@@ -192,7 +196,8 @@ on that line. Do **not** delete the line, its notes or its files yourself: Turin
 line with its notes in `{dir}/archive/archive.jsonl`, and {cleaning}.
 
 {retest}
-Lines validated by the user (`passed`) are archived the same way; you do not handle them.
+Lines validated by the user (`passed`) are archived the same way; you do not handle them — except in a checklist
+of ideas (section 4), where a validated line is an idea to build.
 
 A new line that follows another one, closed or not, MUST show its number: `follows` (tool) or `(#<old line id>)` at the end
 of its text. Write the `#` of the new line in the note that closes the old one, and both numbers in your answer to the user.
@@ -211,12 +216,29 @@ you (add `"mode": "double"` next to `title`) when the user must confirm your wor
 - A line the user confirmed first (`"human_ok": true`) is archived as soon as you set `review`.
 - Never set `passed` or `human_ok` yourself: they belong to the user.
 
+### Checklists of ideas (`"mode": "ideas"`)
+
+Use `"mode": "ideas"` (next to `title`) every time the lines are ideas, options or decisions the user must choose
+from, and not tests: one idea per line, with enough text to decide. Never put them in a simple checklist, where a
+validated line is archived without reaching you.
+
+- The user answers each line: "To do" (`"status": "passed"`) or "No thanks" (the line is archived, nothing to do).
+  A line without answer stays `todo`: leave it, the decision belongs to the user.
+- An approved idea stays in the checklist and is listed in `AI_TODO.md` as **idea approved**. It is an order to
+  build: build it, then create the lines that test what you built, in a test checklist, each one with `follows` set
+  to the id of the idea (or `(#<idea id>)` at the end of its text), then close the idea (`turingcheck_close`, or
+  `"status": "resolved"`) with a note that says what was done and gives the `#` of the test lines.
+- Never set `passed` yourself, and never close an idea that is still `todo`.
+- A checklist of ideas that was created as a simple one: convert it (`turingcheck_convert` with mode `ideas`, or the
+  menu of the checklist in TuringCheck). The lines the user had already validated come back from the archive as
+  approved ideas.
+
 ## 5. Origin, tools and rules
 
 - TuringCheck fills `version`, `branch` and `commit` of a new checklist from the project; you may set
   `"version"` yourself when you know the release the checklist belongs to.
 - If the `turingcheck` MCP tools are available in your session, prefer them to editing JSON by hand
-  (`turingcheck_todo`, `turingcheck_add_checklist`, `turingcheck_add_lines`, `turingcheck_note`, `turingcheck_tags`, `turingcheck_organize`, `turingcheck_close`).
+  (`turingcheck_todo`, `turingcheck_add_checklist`, `turingcheck_add_lines`, `turingcheck_note`, `turingcheck_tags`, `turingcheck_organize`, `turingcheck_convert`, `turingcheck_close`).
 - Give every line a `"section": "name"` as soon as a checklist has more than about five lines: lines with the
   same section are shown together under that title (one section per feature or screen, two to four words).
 - `"sections"` in a checklist file holds the order and the pins of the sections: it belongs to the user, leave it as it is.

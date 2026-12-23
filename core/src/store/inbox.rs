@@ -31,7 +31,7 @@ pub const INBOXES: [Inbox; 7] = [
 pub const CUSTOM: Inbox = Inbox { id: "custom", version: "0.11.2", branch: "dev", commit: "02fcad5" };
 
 /// Every part of a list: its name, its group in the interface, and the level of the first list that holds it (8: the custom one only).
-pub const PARTS: [(&str, &str, usize); 34] = [
+pub const PARTS: [(&str, &str, usize); 35] = [
     ("generated", "guide", 1),
     ("read_first", "guide", 1),
     ("order_note", "guide", 2),
@@ -42,6 +42,7 @@ pub const PARTS: [(&str, &str, usize); 34] = [
     ("tasks", "lines", 1),
     ("remarks", "lines", 1),
     ("confirmed", "lines", 1),
+    ("approved", "lines", 1),
     ("sort", "lines", 2),
     ("quick_rank", "lines", 6),
     ("severity", "details", 2),
@@ -173,10 +174,12 @@ fn mentions(text: &str, out: &mut Vec<String>) {
 }
 
 /// Returns the part that shows a line, why it waits for the AI and the place of the first note not answered; nothing when it does not wait.
-fn waiting(it: &Item, double: bool) -> Option<(&'static str, &'static str, usize)> {
+fn waiting(it: &Item, mode: &str) -> Option<(&'static str, &'static str, usize)> {
+    let double = mode == "double";
     // Only what the user said since the last answer of the AI.
     let from = it.notes.iter().rposition(|n| n.author == "ai").map(|p| p + 1).unwrap_or(0);
     let (part, why) = match it.status {
+        Status::Passed if mode == "ideas" => ("approved", "idea approved by the user: build it, add the lines that test it (`follows`), then close this line"),
         Status::Failed if double && it.rework > 0 => ("reworks", "rework asked by the user"),
         Status::Failed => ("problems", "problem reported by the user"),
         Status::Todo if double => ("tasks", "to do, then set `review`"),
@@ -297,7 +300,7 @@ fn list_text(src: &Source, opt: &InboxOptions, notice: bool) -> String {
         let double = c.mode == "double";
         let mut rows: Vec<(u8, String)> = Vec::new();
         for it in &c.items {
-            let Some((part, why, from)) = waiting(it, double) else { continue };
+            let Some((part, why, from)) = waiting(it, &c.mode) else { continue };
             if opt.on(part) { rows.push((rank(it, opt), line_text(src, it, double, why, from, opt))) } else { hidden += 1 }
         }
         rows.sort_by_key(|r| r.0);
@@ -312,7 +315,7 @@ fn list_text(src: &Source, opt: &InboxOptions, notice: bool) -> String {
         shown += rows.len();
         out.push_str(&format!("\n## {}", c.title));
         if opt.on("mode") {
-            out.push_str(if double { " (double validation)" } else { " (simple)" });
+            out.push_str(match c.mode.as_str() { "double" => " (double validation)", "ideas" => " (ideas: only the approved ones are listed)", _ => " (simple)" });
         }
         out.push('\n');
         let origin = if opt.on("origin") { origin_text(&c.version, &c.branch, &c.commit) } else { String::new() };
@@ -380,6 +383,9 @@ fn example() -> (Vec<Checklist>, Vec<JournalEntry>) {
     }, {
         "id": "example3", "title": "Version 1.0: settings", "mode": "simple", "version": "1.0.0", "branch": "main", "commit": "abc1234",
         "items": [line(9, json!({ "status": "todo", "text": "The settings are kept after a restart, see #example00001" }))]
+    }, {
+        "id": "example4", "title": "Version 1.1: ideas", "mode": "ideas", "version": "1.0.0", "branch": "main", "commit": "abc1234",
+        "items": [line(10, json!({ "status": "passed", "notes": [], "text": "A dark theme for the export window" }))]
     }]);
     let journal = json!([
         { "id": "examplej1", "kind": "idea", "author": "user", "state": "open", "title": "Export by e-mail", "text": "The file could be sent by e-mail at the end of the month, to the people chosen in the settings, with a short summary of what changed." },
@@ -438,7 +444,7 @@ impl Project {
         let example = self.with_example(cost);
         self.with_source(|src| {
             // What the AI pays on top when it must open the checklists of the waiting lines.
-            let open: usize = src.lists.iter().filter(|c| c.items.iter().any(|it| waiting(it, c.mode == "double").is_some())).map(|c| tokens(&serde_json::to_string_pretty(c).unwrap_or_default())).sum();
+            let open: usize = src.lists.iter().filter(|c| c.items.iter().any(|it| waiting(it, &c.mode).is_some())).map(|c| tokens(&serde_json::to_string_pretty(c).unwrap_or_default())).sum();
             let all: Vec<Value> = INBOXES.iter().rev().chain([&CUSTOM]).zip(cost(src)).zip(example).map(|((b, now), example)| json!({
                 "id": b.id, "version": b.version, "branch": b.branch, "commit": b.commit, "now": now, "example": example,
             })).collect();

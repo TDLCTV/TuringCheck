@@ -191,7 +191,7 @@ pub(super) fn run(ctx: &Ctx, cfg: &mut Config, settings: &Settings, cmd: &str, a
                 }
                 let (lists, _) = project.load_checklists();
                 let todo = waiting(&lists);
-                let failed = lists.iter().flat_map(|c| &c.items).filter(|i| i.status == Status::Failed).count();
+                let failed = crate::store::for_ai(&lists);
                 total += if counted.contains(&path_key(&p)) { todo } else { 0 };
                 out.insert(p, json!({ "waiting": todo, "failed": failed }));
             }

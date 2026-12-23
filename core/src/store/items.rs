@@ -74,23 +74,28 @@ impl Project {
 
     /// Sets the status of a line; a validated line is archived at once when the settings say so.
     /// In a double-validation checklist, a line is archived only once the AI and the user both validated it.
+    /// In a checklist of ideas, a validated line is an approved idea: it stays and waits for the AI, which closes it
+    /// once built; a refused one is archived as abandoned.
     pub fn set_status(&self, cl: &str, item: &str, status: Status, settings: &Settings) -> Res<Option<ArchiveEntry>> {
         if status == Status::Unknown {
             return err("bad_status", "Unknown status");
         }
         let mut c = self.load_checklist(cl)?;
         let double = c.mode == "double";
+        let ideas = c.mode == "ideas";
         let Some(it) = c.items.iter_mut().find(|i| i.id == item) else {
             return err("item_missing", "This line no longer exists");
         };
         let before = it.status;
-        if status == Status::Failed && before != Status::Failed {
+        if status == Status::Failed && before != Status::Failed && !ideas {
             // Fragile zones: one more problem reported on this line.
             it.fails = it.fails.saturating_add(1);
         }
-        let retest = settings.resolved_action == "retest";
+        // An idea the AI built is never sent back as an idea to decide: its tests are other lines.
+        let retest = settings.resolved_action == "retest" && !ideas;
         let mut reason = match status {
-            Status::Passed if !double && settings.archive_on_pass => Some("user_validated"),
+            Status::Failed if ideas => Some("abandoned"),
+            Status::Passed if !double && !ideas && settings.archive_on_pass => Some("user_validated"),
             Status::Resolved if !double && !retest && settings.archive_on_resolved => Some("ai_resolved"),
             _ => None,
         };

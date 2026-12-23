@@ -87,11 +87,12 @@ async function passItem(ctx) {
   await flushNote(ctx);
   const list = S.project.checklists.find((x) => x.id === ctx.checklist);
   const double = !!list && list.mode === 'double';
+  const ideas = !!list && list.mode === 'ideas';
   if (item.status === 'passed' || (!double && item.status === 'resolved')) {
     await act('set_status', { checklist: ctx.checklist, item: ctx.item, status: 'todo' });
     return render();
   }
-  const leaves = S.config.settings.archive_on_pass && (!double || item.status === 'review');
+  const leaves = !ideas && S.config.settings.archive_on_pass && (!double || item.status === 'review');
   const el = ctx.el;
   if (el) {
     el.classList.add('passing');
@@ -106,16 +107,23 @@ async function passItem(ctx) {
   S.open.delete(ctx.item);
   render();
   if (double && !leaves && out) toast(t('confirmed_toast'), { type: 'info', id: 'hint' });
+  if (ideas && out) toast(t('idea_toast'), { type: 'info', id: 'hint' });
   const entry = out && out.result && out.result.archived;
   if (entry) {
     toast(t('archived_toast'), { action: { label: t('undo'), fn: async () => { if (await act('restore_entry', { entry: entry.id })) { S.seen.delete(ctx.item); render(); toast(t('restored')); } } } });
   }
 }
 
-/** Marks a line as a problem and opens it so the user can describe what happened. */
+/** Marks a line as a problem and opens it so the user can describe what happened; an idea is declined and archived, with a way back. */
 async function failItem(ctx) {
   await flushNote(ctx);
-  if (!(await act('set_status', { checklist: ctx.checklist, item: ctx.item, status: 'failed' }))) return;
+  const out = await act('set_status', { checklist: ctx.checklist, item: ctx.item, status: 'failed' });
+  if (!out) return;
+  if (isIdeas(ctx.checklist)) {
+    const entry = out.result && out.result.archived;
+    render();
+    return toast(t('idea_declined_toast'), entry ? { action: { label: t('undo'), fn: async () => { if (await act('restore_entry', { entry: entry.id })) { S.seen.delete(ctx.item); if (archFilter()) await loadArchive(); render(); } } } } : {});
+  }
   openItem(ctx);
   toast(t('failed_hint'), { type: 'info', id: 'hint' });
 }

@@ -12,7 +12,7 @@ function itemMenu(ctx) {
     ...(T ? [{ label: t('capture'), icon: 'camera', fn: () => { S.active = { checklist: ctx.checklist, item: ctx.item }; startCapture(false); } }] : []),
     '-',
     { label: t('validate'), icon: 'check', fn: () => passItem({ ...ctx, el: $$('[data-item]').find((e) => e.dataset.item === ctx.item) }) },
-    ...(item.status !== 'failed' ? [{ label: t('problem'), icon: 'alert', fn: () => failItem(ctx) }] : []),
+    ...(item.status !== 'failed' ? [{ label: t(isIdeas(ctx.checklist) ? 'idea_no' : 'problem'), icon: isIdeas(ctx.checklist) ? 'x' : 'alert', fn: () => failItem(ctx) }] : []),
     ...(item.status !== 'todo' ? [{ label: t('reset'), icon: 'undo', fn: async () => { await act('set_status', { checklist: ctx.checklist, item: ctx.item, status: 'todo' }); render(); } }] : []),
     ...(isDouble(ctx.checklist) && item.status !== 'review' ? [{ label: t('back_review'), icon: 'bot', fn: async () => { if (await act('set_status', { checklist: ctx.checklist, item: ctx.item, status: 'review' })) render(); } }] : []),
     { label: t('ignore'), icon: 'skip', fn: () => ignoreItem(ctx) },
@@ -60,7 +60,14 @@ function checklistMenu(ctx) {
   const c = S.project.checklists.find((x) => x.id === ctx.checklist);
   if (!c) return [];
   const closed = S.closed.has(c.id);
-  const change = async (cmd, args) => { if (await act(cmd, { checklist: c.id, ...args })) render(); };
+  const change = async (cmd, args) => {
+    const out = await act(cmd, { checklist: c.id, ...args });
+    if (!out) return;
+    render();
+    // A checklist turned into a list of ideas: say how many validated lines came back for the AI.
+    const n = out.result && out.result.revived;
+    if (n) toast(t('ideas_back', { n }), { type: 'info' });
+  };
   return [
     { label: t(closed ? 'cl_open' : 'cl_close'), icon: 'chev', cls: 'strong', fn: () => { closed ? S.closed.delete(c.id) : S.closed.add(c.id); render(); } },
     { label: t('rename'), icon: 'edit', fn: async () => {
@@ -68,7 +75,7 @@ function checklistMenu(ctx) {
         { key: 'version', label: t('version'), value: c.version }, { key: 'branch', label: t('branch'), value: c.branch }] });
       if (out) change('update_checklist', out);
     } },
-    { label: t(c.mode === 'double' ? 'to_simple' : 'to_double'), icon: 'layers', fn: () => change('update_checklist', { title: c.title, context: c.context, mode: c.mode === 'double' ? 'simple' : 'double' }) },
+    ...['simple', 'double', 'ideas'].filter((m) => m !== c.mode).map((m) => ({ label: t(`to_${m}`), icon: 'layers', fn: () => change('update_checklist', { title: c.title, context: c.context, mode: m }) })),
     { label: t(c.pinned ? 'unpin_cl' : 'pin_cl'), icon: 'pin', fn: () => change('set_pinned', { pinned: !c.pinned }) },
     tagEntry({ kind: 'checklist', checklist: c.id }),
     { label: t('sec_new'), icon: 'plus', fn: () => newSection(c.id) },

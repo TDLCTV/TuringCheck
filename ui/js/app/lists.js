@@ -85,7 +85,7 @@ function noteHtml(n, readonly, pending) {
 
 /** Returns the dialog field that chooses the kind of a checklist. */
 function modeField(value) {
-  return { key: 'mode', label: t('mode'), value, options: [['simple', t('mode_simple')], ['double', t('mode_double')]] };
+  return { key: 'mode', label: t('mode'), value, options: [['simple', t('mode_simple')], ['double', t('mode_double')], ['ideas', t('mode_ideas')]] };
 }
 
 /** Returns the note that collects the files pasted while the user writes, if it still exists and has no text. */
@@ -159,10 +159,11 @@ function fillItem(el, ctx) {
 /** Returns the HTML of one checklist line. */
 function itemHtml(item, index, fresh, c) {
   const double = c.mode === 'double';
+  const ideas = c.mode === 'ideas';
   const files = item.notes.reduce((n, x) => n + x.attachments.length, 0);
   const open = S.open.has(item.id);
   const active = S.active && S.active.item === item.id;
-  let tag = { failed: `<span class="badge bad">${esc(t(double && item.rework ? 'rework_asked' : 'waiting_ai'))}</span>`, passed: `<span class="badge ok">${esc(t(double ? 'confirmed_wait_ai' : 'validated'))}</span>`,
+  let tag = { failed: `<span class="badge bad">${esc(t(double && item.rework ? 'rework_asked' : 'waiting_ai'))}</span>`, passed: `<span class="badge ok">${esc(t(double ? 'confirmed_wait_ai' : ideas ? 'idea_approved' : 'validated'))}</span>`,
     resolved: `<span class="badge ai">${esc(t('resolved'))}</span>`, review: `<span class="badge warn">${esc(t('to_confirm'))}</span>` }[item.status] || '';
   if (item.unseen) tag = `<button class="badge new" data-act="seen" title="${esc(t('new_hint'))}">${esc(t('new_line'))}</button>` + tag;
   if (double) {
@@ -172,11 +173,12 @@ function itemHtml(item, index, fresh, c) {
   const sub = `${tag}${metaHtml(item)}${item.notes.length ? `<span class="chip">${ICON.note}${item.notes.length}</span>` : ''}${files ? `<span class="chip">${ICON.paste}${files}</span>` : ''}`;
   return `<div class="item s-${item.status} ${open ? 'open' : ''} ${active ? 'active' : ''} ${fresh ? 'enter' : ''} ${index % 2 ? 'alt' : ''} ${item.highlight && !item.highlight_read ? (item.highlight_important ? 'hl hl-imp' : 'hl') : ''} ${item.unseen ? 'new' : ''}" data-item="${esc(item.id)}" style="--i:${Math.min(index, 14)}">
     <div class="item-row" data-act="toggle-item">
-      <button class="check" data-act="pass" title="${esc(t(double ? (item.status === 'passed' ? 'reset' : 'confirm') : item.status === 'todo' || item.status === 'failed' ? 'validate' : 'reset'))}">${ICON.check}</button>
+      <button class="check" data-act="pass" title="${esc(t(double ? (item.status === 'passed' ? 'reset' : 'confirm') : item.status === 'todo' || item.status === 'failed' ? (ideas ? 'idea_yes' : 'validate') : 'reset'))}">${ICON.check}</button>
       <div class="item-main ${sub ? '' : 'bare'}"><div class="item-text">${rich(item.text)}</div>
         <div class="item-sub">${sub}${tagAddHtml()}</div></div>
       <div class="item-tools">
-        ${item.status === 'failed' ? '' : `<button class="btn small danger" data-act="fail">${ICON.x}${esc(t(double ? 'rework' : 'problem'))}</button>`}
+        ${ideas && item.status === 'todo' ? `<button class="btn small primary" data-act="pass">${ICON.check}${esc(t('idea_yes'))}</button>` : ''}
+        ${item.status === 'failed' ? '' : `<button class="btn small danger" data-act="fail">${ICON.x}${esc(t(double ? 'rework' : ideas ? 'idea_no' : 'problem'))}</button>`}
         <button class="icon-btn" data-act="tag-menu" title="${esc(t('tag_quick'))}">${ICON.tag}</button>
         <button class="icon-btn" data-act="paste" title="${esc(t('paste_file'))}">${ICON.paste}</button>
         <button class="icon-btn" data-act="item-menu">${ICON.dots}</button>
@@ -223,7 +225,7 @@ function viewTests(swap) {
     html += `<section class="card cl ${S.closed.has(c.id) ? 'closed' : ''} ${S.config.settings.zebra ? 'zebra' : ''}" data-cl="${esc(c.id)}" style="--i:${Math.min(shown, 14)}">
       <header class="cl-head" data-act="toggle-cl"><span class="chev">${ICON.chev}</span>
         <div class="grow"><h3>${esc(c.title)}</h3>${c.context ? `<p>${esc(c.context)}</p>` : ''}</div>
-        ${tagsHtml(c.tags)}${tagAddHtml()}${c.pinned ? `<span class="chip pinned" title="${esc(t('pinned'))}">${ICON.pin}</span>` : ''}${originHtml(c)}${c.mode === 'double' ? `<span class="badge warn" title="${esc(t('mode_double_hint'))}">${esc(t('double_badge'))}</span>` : ''}
+        ${tagsHtml(c.tags)}${tagAddHtml()}${c.pinned ? `<span class="chip pinned" title="${esc(t('pinned'))}">${ICON.pin}</span>` : ''}${originHtml(c)}${c.mode === 'double' ? `<span class="badge warn" title="${esc(t('mode_double_hint'))}">${esc(t('double_badge'))}</span>` : c.mode === 'ideas' ? `<span class="badge ai" title="${esc(t('mode_ideas_hint'))}">${esc(t('ideas_badge'))}</span>` : ''}
         <span class="badge ${c.source === 'ai' ? 'ai' : ''}">${esc(t(c.source === 'ai' ? 'by_ai' : 'by_user'))}</span>
         <span class="chip">${todo} ${esc(t('stat_todo'))}</span>${failed ? `<span class="badge bad">${failed} ${esc(t('f_failed').toLowerCase())}</span>` : ''}
         <button class="icon-btn" data-act="cl-menu">${ICON.dots}</button></header>

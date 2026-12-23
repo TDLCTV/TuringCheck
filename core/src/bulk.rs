@@ -203,7 +203,7 @@ pub fn run(project: &Project, args: &Value, settings: &Settings, source: &str) -
             "list_delete" => project.delete_checklist(cl),
             "list_archive" => project.archive_checklist(cl, settings).map(|_| ()),
             "list_pin" => project.set_pinned(cl, flag("pinned")),
-            "list_mode" => project.load_checklist(cl).and_then(|c| project.update_checklist(cl, &c.title, &c.context, get("mode"), None)),
+            "list_mode" => project.load_checklist(cl).and_then(|c| project.update_checklist(cl, &c.title, &c.context, get("mode"), None).map(|_| ())),
             "restore" => project.restore(entry),
             "entry_delete" => project.delete_entry(entry),
             "journal_read" => project.journal_update(entry, &json!({ "read": flag("read") }), "user"),

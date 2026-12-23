@@ -63,7 +63,7 @@ function viewQuick() {
         ${pinned && !asking ? `<button class="btn small" data-act="quick" data-q="nonote">${ICON.check}${esc(t('nn_btn'))}</button>` : ''}${pend ? citeHtml(item.id, pend) : ''}</div>
         ${asking ? `<div class="row nn-ask" role="alert"><b>${esc(t('nn_ask'))}</b><button class="btn small danger solid" data-act="quick" data-q="nonote-yes">${esc(t('nn_yes'))}</button><button class="btn small" data-act="quick" data-q="nonote-never">${esc(t('nn_never'))}</button><button class="btn small ghost" data-act="quick" data-q="nonote-no">${esc(t('cancel'))}</button></div>` : ''}</div>` : (mine.length ? `<span class="chip">${ICON.note}${mine.length}</span>` : '')}
     </div>
-    <div class="quick-keys">${key('V', item.status === 'review' ? 'confirm' : 'k_validate', 'validate', 'ok')}${key('P', c.mode === 'double' ? 'rework' : 'k_fail', 'fail', 'bad')}${key('S', 'k_skip', 'skip')}${key('B', 'k_back', 'back')}${key('I', 'k_ignore', 'ignore')}${key('N', 'k_note', 'note')}${T ? key('C', 'k_capture', 'capture') : ''}</div></div>`;
+    <div class="quick-keys">${key('V', item.status === 'review' ? 'confirm' : c.mode === 'ideas' ? 'idea_yes' : 'k_validate', 'validate', 'ok')}${key('P', c.mode === 'double' ? 'rework' : c.mode === 'ideas' ? 'idea_no' : 'k_fail', 'fail', 'bad')}${key('S', 'k_skip', 'skip')}${key('B', 'k_back', 'back')}${key('I', 'k_ignore', 'ignore')}${key('N', 'k_note', 'note')}${T ? key('C', 'k_capture', 'capture') : ''}</div></div>`;
 }
 
 /** Puts the cursor in the note field of the quick screen. */
@@ -114,6 +114,7 @@ async function quickDo(name, silent = false) {
   if (name === 'validate') { X.quick.note = false; X.quick.pin = ''; const card = $('.quick-card'); if (card) card.classList.add('done'); await sleep(S.config.settings.animations ? 220 : 0); return passItem(ctx); }
   if (name === 'ignore') { X.quick.pin = ''; return ignoreItem(ctx); }
   if (name === 'capture') return startCapture(silent);
+  if (name === 'fail' && isIdeas(ctx.checklist)) { X.quick.pin = ''; return failItem(ctx); }
   if (name === 'fail') {
     await flushNote(ctx);
     if (!(await act('set_status', { checklist: ctx.checklist, item: ctx.item, status: 'failed' }))) return;
