@@ -3,7 +3,7 @@
 'use strict';
 
 Object.assign(window.I18N.en, {
-  tag_bug: 'Bug', tag_critical: 'Critical', 'tag_to-test': 'To Test', 'tag_in-progress': 'In Progress', tag_done: 'Done', tag_cosmetic: 'Cosmetic', tag_question: 'Question',
+  tag_bug: 'Bug', tag_critical: 'Critical', 'tag_to-test': 'To test', 'tag_in-progress': 'In progress', tag_done: 'Done', tag_cosmetic: 'Cosmetic', tag_question: 'Question',
   tag_remove: 'Remove this label', tag_quick: 'Put a label', tag_other: 'Other labels…', tag_manage: 'Manage the labels…', tag_all: 'All labels', tag_filter: 'Only show what carries this label',
   s_tags: 'Labels', cat_tags_d: 'Names and colours of your labels', tm_hint: 'Labels can be put on everything: lines, checklists, sections, notes, files, journal, projects. The AI can use them too.',
   tm_quick: 'In the quick menu', tm_uses: '{n} use(s)', tm_new: 'New label', tm_add: 'Add', tm_unlisted: 'Used but not in the list', tm_color: 'Colour', tm_up: 'Move up',
@@ -12,7 +12,7 @@ Object.assign(window.I18N.en, {
   err_section_missing: 'This section no longer exists.', err_entry_missing: 'This entry no longer exists.', err_note_missing: 'This note no longer exists.',
 });
 Object.assign(window.I18N.fr, {
-  tag_bug: 'Bug', tag_critical: 'Critique', 'tag_to-test': 'À Tester', 'tag_in-progress': 'En Cours', tag_done: 'Terminé', tag_cosmetic: 'Cosmétique', tag_question: 'Question',
+  tag_bug: 'Bug', tag_critical: 'Critique', 'tag_to-test': 'À tester', 'tag_in-progress': 'En cours', tag_done: 'Terminé', tag_cosmetic: 'Cosmétique', tag_question: 'Question',
   tag_remove: 'Retirer cette étiquette', tag_quick: 'Poser une étiquette', tag_other: 'Autres étiquettes…', tag_manage: 'Gérer les étiquettes…', tag_all: 'Toutes les étiquettes', tag_filter: 'Ne montrer que ce qui porte cette étiquette',
   s_tags: 'Étiquettes', cat_tags_d: 'Noms et couleurs de vos étiquettes', tm_hint: 'Une étiquette se pose partout : lignes, checklists, catégories, notes, fichiers, journal, projets. L\'IA peut aussi s\'en servir.',
   tm_quick: 'Dans le menu rapide', tm_uses: '{n} utilisation(s)', tm_new: 'Nouvelle étiquette', tm_add: 'Ajouter', tm_unlisted: 'Utilisées mais absentes de la liste', tm_color: 'Couleur', tm_up: 'Monter',
@@ -31,6 +31,8 @@ function tagDef(name) {
 
 /** Returns the name shown for a label: the ones TuringCheck comes with are translated. */
 function tagName(name) {
+  const own = tagDef(name)?.label;
+  if (own) return own;
   const key = `tag_${String(name).toLowerCase()}`;
   return Object.hasOwn(window.I18N.en, key) && TAG_FIRST.includes(key.slice(4)) ? t(key) : name;
 }
@@ -274,6 +276,9 @@ document.addEventListener('change', async (e) => {
   if (e.target.matches('[data-tm-quick]')) { d.quick = e.target.checked; await saveCatalog(list); }
   if (e.target.matches('[data-tm-name]')) {
     const next = tagFromText(e.target.value);
+    const typed = e.target.value.trim();
+    // Typing a built-in label another way (capitals...) only changes how it is shown.
+    if (next === d.name && TAG_FIRST.includes(d.name) && typed && typed !== tagName(d.name)) { d.label = typed; await saveCatalog(list); return; }
     if (!next || next === d.name) { render(); return; }
     if (tagDef(next) && next.toLowerCase() !== d.name.toLowerCase()) { toast(t('tm_exists'), { type: 'bad' }); render(); return; }
     await replaceTag(d.name, next);

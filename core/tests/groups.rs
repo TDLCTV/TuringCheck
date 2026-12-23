@@ -185,5 +185,7 @@ fn new_settings_are_checked() {
     assert_eq!((&s["lists_scale"], &s["sidebar_width"], &s["zoom_step"], &s["update_skip"]), (&json!(2.5), &json!(272.0), &json!(0.05), &json!("")));
     assert_eq!(s["tag_catalog"].as_array().unwrap().len(), 2);
     assert_eq!(s["tag_catalog"][1]["color"], "#7c6cff");
+    let kept = env.global("set_settings", json!({ "settings": { "tag_catalog": [{ "name": "in-progress", "label": " en cours " }] } }))["settings"].clone();
+    assert_eq!(kept["tag_catalog"][0]["label"], "en cours");
     assert_eq!(s["module_update"], false);
 }
