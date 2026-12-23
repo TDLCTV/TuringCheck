@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.10.0 — 2026-12-23
+
+- TuringCheck runs on **Linux** (x86_64): a `.deb` package for Debian and Ubuntu, and a portable `.tar.gz`. `build.sh` and `tools/package.sh` build them.
+- On Linux, two folders whose names differ only by the case are two projects, the settings go to `~/.config/TuringCheck` when the folder of the program cannot be written, and "Show the file" selects it in the file manager when the desktop allows it.
+- The settings no longer speak of Windows on other systems, and hide the background effects that only exist there.
+- Once installed, TuringCheck keeps its data (settings, files of the notes) in the folder of the user account, no longer in the folder of the program; data already there is moved at the first start. The portable version does not change.
+- The uninstaller closes TuringCheck and its AI tool, leaves no folder behind, and asks whether to delete the data (no by default).
+- A pinned section, or a pinned checklist, stays on the screen when it is empty, also with the filter "To test". A new section is shown at once, with the caret in the field that adds its first line.
+- The page scrolls when a line, a section or a checklist is held near its top or its bottom. The speed is a setting.
+- "To do now" tints one line out of two, like the checklists.
+- Help: how to remove a tool from the assistant.
+
 ## 0.9.0 — 2026-12-22
 
 - Checkdeck is now called **TuringCheck**: program (`TuringCheck.exe`, `turingcheck-mcp.exe`), interface, data folders and AI tools (`turingcheck_*`).

@@ -10,22 +10,39 @@ L'assistant liste ce que seul un humain peut vérifier. Vous testez, puis vous v
 
 - Fonctionne hors ligne : ni compte ni télémétrie.
 - Interface en anglais et en français.
-- Installeur Windows ou version portable.
+- Windows et Linux, installé ou portable.
 
 ## Installation
+
+### Windows
 
 - **Installeur :** lancez `TuringCheck-<version>-setup.exe`.
 - **Portable :** décompressez `TuringCheck-<version>-windows-x64.zip` où vous voulez et lancez `TuringCheck.exe`.
 
 Windows 10 ou 11 (64 bits) avec le composant Microsoft WebView2. Les programmes ne sont pas signés : Windows SmartScreen peut afficher un avertissement la première fois.
 
+### Linux
+
+- **Debian, Ubuntu et dérivés :** `sudo apt install ./TuringCheck-<version>-linux-x64.deb`.
+- **Portable :** décompressez `TuringCheck-<version>-linux-x64.tar.gz` où vous voulez et lancez `./turingcheck`. WebKitGTK 4.1 est nécessaire (`libwebkit2gtk-4.1-0`, `webkit2gtk-4.1` ou `webkit2gtk4.1` selon la distribution).
+
+PC 64 bits (x86_64), Ubuntu 22.04 ou plus récent, ou une autre distribution du même âge. Sur un bureau Wayland :
+
+- TuringCheck passe par XWayland, pour que le widget épinglé puisse rester au premier plan. Lancez-le avec `GDK_BACKEND=wayland` pour changer cela.
+- Les raccourcis globaux peuvent ne répondre que si une fenêtre X11 est active : c'est une limite de Wayland.
+- Le système peut demander votre accord avant une capture d'écran.
+
+Le flou derrière le widget épinglé n'existe que sous Windows.
+
 ## Utilisation
 
-Ouvrez le dossier d'un projet. TuringCheck y garde ses checklists dans un dossier `turingcheck/`. Les réglages et les fichiers joints restent à côté du programme, ou dans votre dossier utilisateur.
+Ouvrez le dossier d'un projet. TuringCheck y garde ses checklists dans un dossier `turingcheck/`. Les réglages et les fichiers joints restent dans votre dossier utilisateur, ou à côté du programme pour la version portable.
 
-Les assistants compatibles avec le Model Context Protocol peuvent utiliser `turingcheck-mcp.exe` : voir [docs/MCP.md](docs/MCP.md).
+Les assistants compatibles avec le Model Context Protocol peuvent utiliser `turingcheck-mcp` : voir [docs/MCP.md](docs/MCP.md).
 
 ## Compilation
+
+### Windows
 
 Prérequis :
 
@@ -44,7 +61,22 @@ Version portable et installeur, écrits dans `dist/` :
 powershell -ExecutionPolicy Bypass -File tools/package.ps1
 ```
 
-Tests :
+### Linux
+
+Prérequis : [Rust](https://rustup.rs) (stable) et, sous Debian ou Ubuntu :
+
+```bash
+sudo apt install build-essential pkg-config libwebkit2gtk-4.1-dev libdbus-1-dev libwayland-dev
+```
+
+Programmes, écrits dans `release/`, puis paquets, écrits dans `dist/` (Debian ou Ubuntu seulement) :
+
+```bash
+./build.sh
+tools/package.sh
+```
+
+### Tests
 
 ```powershell
 cargo test --workspace

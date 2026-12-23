@@ -39,3 +39,30 @@ pub fn encode_png(width: usize, height: usize, rgba: &[u8]) -> Res<Vec<u8>> {
     }
     Ok(out)
 }
+
+/// Decodes a PNG file into its width, its height and its 8-bit RGBA pixels.
+pub fn decode_png(bytes: &[u8]) -> Res<(usize, usize, Vec<u8>)> {
+    let bad = |e: png::DecodingError| format!("bad_image|{e}");
+    let mut decoder = png::Decoder::new(std::io::Cursor::new(bytes));
+    decoder.set_transformations(png::Transformations::normalize_to_color8() | png::Transformations::ALPHA);
+    let mut reader = decoder.read_info().map_err(bad)?;
+    let mut out = vec![0; reader.output_buffer_size().ok_or("bad_image|Picture too large")?];
+    let info = reader.next_frame(&mut out).map_err(bad)?;
+    if info.color_type != png::ColorType::Rgba {
+        return err("bad_image", "Unexpected picture format");
+    }
+    out.truncate(info.buffer_size());
+    Ok((info.width as usize, info.height as usize, out))
+}
+
+#[cfg(test)]
+mod tests {
+    /// A picture is the same after being written and read again.
+    #[test]
+    fn png_round_trip() {
+        let rgba = [1, 2, 3, 255, 40, 50, 60, 128];
+        let file = super::encode_png(2, 1, &rgba).unwrap();
+        assert_eq!(super::decode_png(&file).unwrap(), (2, 1, rgba.to_vec()));
+        assert!(super::decode_png(b"not a picture").is_err());
+    }
+}

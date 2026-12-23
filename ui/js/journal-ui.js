@@ -244,8 +244,8 @@ function groupRows(rows, key) {
 }
 
 /** Returns the HTML of one waiting line of the "To do now" screen. */
-function nowRowHtml({ p, i }) {
-  return `<div class="item now-row" data-now="${esc(p.path)}" data-now-item="${esc(i.id)}" title="${esc(t('now_open'))}">
+function nowRowHtml({ p, i }, index) {
+  return `<div class="item now-row ${index % 2 ? 'alt' : ''}" data-now="${esc(p.path)}" data-now-item="${esc(i.id)}" title="${esc(t('now_open'))}">
     <div class="item-row"><span class="check"></span><div class="item-main"><div class="item-text">${esc(i.text)}</div>
       <div class="item-sub">${metaHtml({ ...i, tested_commit: '' })}${i.highlight && !i.highlight_read ? `<span class="badge ${i.highlight_important ? 'bad' : 'ai'}">${esc(t('hl_title'))}</span>` : ''}<span class="chip">${esc(when(i.created))}</span></div></div></div></div>`;
 }
@@ -262,8 +262,9 @@ function viewNow() {
   return head + shown.map((rows) => `<div class="origin-sep"><span>${ICON.folder}${esc(rows[0].p.name)}</span></div>${groupRows(rows, (r) => r.c.id).map((list) => {
     const c = list[0].c;
     const names = ['', ...sectionNames(c)];
-    return `<section class="card cl"><header class="cl-head now-head"><div class="grow"><h3>${esc(c.title)}</h3></div><span class="chip">${list.length}</span></header>
-      ${names.map((name) => { const part = list.filter((r) => (r.i.section || '') === name); return part.length ? `${name ? `<div class="sec"><div class="sec-head now-head"><b>${esc(name)}</b><span class="chip">${part.length}</span></div>` : ''}${part.map(nowRowHtml).join('')}${name ? '</div>' : ''}` : ''; }).join('')}</section>`;
+    let index = 0;
+    return `<section class="card cl ${S.config.settings.zebra ? 'zebra' : ''}"><header class="cl-head now-head"><div class="grow"><h3>${esc(c.title)}</h3></div><span class="chip">${list.length}</span></header>
+      ${names.map((name) => { const part = list.filter((r) => (r.i.section || '') === name); return part.length ? `${name ? `<div class="sec"><div class="sec-head now-head"><b>${esc(name)}</b><span class="chip">${part.length}</span></div>` : ''}${part.map((r) => nowRowHtml(r, index++)).join('')}${name ? '</div>' : ''}` : ''; }).join('')}</section>`;
   }).join('')}`).join('');
 }
 
@@ -339,6 +340,14 @@ function addSec(id) {
   return list && sectionNames(list).includes(name) ? name : '';
 }
 
+/** Remembers the section of the next lines of a checklist. */
+function setAddSec(id, name) {
+  let all = {};
+  try { all = JSON.parse(localStorage.getItem('turingcheck.addsec') || '{}'); } catch { all = {}; }
+  all[`${S.project.path}|${id}`] = name;
+  localStorage.setItem('turingcheck.addsec', JSON.stringify(all));
+}
+
 /** Returns the small list that chooses the section of the next line; nothing when the checklist has no section. */
 function addSecHtml(c) {
   const names = sectionNames(c);
@@ -350,10 +359,7 @@ function addSecHtml(c) {
 document.addEventListener('change', (e) => {
   const id = e.target.dataset && e.target.dataset.addSec;
   if (!id) return;
-  let all = {};
-  try { all = JSON.parse(localStorage.getItem('turingcheck.addsec') || '{}'); } catch { all = {}; }
-  all[`${S.project.path}|${id}`] = e.target.value;
-  localStorage.setItem('turingcheck.addsec', JSON.stringify(all));
+  setAddSec(id, e.target.value);
   const input = $$('[data-draft]').find((x) => x.dataset.draft === `line:${id}`);
   if (input) input.focus();
 });
@@ -604,6 +610,36 @@ document.addEventListener('dragstart', (e) => {
   else return;
   e.dataTransfer.effectAllowed = 'move';
   e.dataTransfer.setData('text/plain', DRAG.id);
+});
+
+/** Height, in pixels, of the zones at the top and the bottom of the page that make it scroll during a drag. */
+const DRAG_EDGE = 90;
+
+/** Place of the mouse during a drag, and the timer of the scrolling (0: not running). */
+const DRAG_MOVE = { y: 0, timer: 0 };
+
+/** Returns how far the page moves at each step for a mouse at this height: nothing in the middle, faster near the edges. */
+function dragStep(y, top, bottom) {
+  const edge = Math.min(DRAG_EDGE, (bottom - top) / 3);
+  const near = y < top + edge ? (y - top - edge) / edge : y > bottom - edge ? (y - bottom + edge) / edge : 0;
+  return Math.max(-1.5, Math.min(1.5, near)) * 18 * S.config.settings.drag_scroll;
+}
+
+/** Scrolls the page while something is held near its top or its bottom; the mouse wheel is silent during a drag. */
+function dragScroll() {
+  const view = $('#main .view');
+  if (!DRAG || !view) { clearInterval(DRAG_MOVE.timer); DRAG_MOVE.timer = 0; return; }
+  const box = view.getBoundingClientRect();
+  // The fixed bar covers the top of the page.
+  const bar = $('.toolbar.stick', view);
+  const step = dragStep(DRAG_MOVE.y, box.top + (bar ? bar.offsetHeight : 0), box.bottom);
+  if (step) view.scrollTop += step;
+}
+
+document.addEventListener('dragover', (e) => {
+  if (!DRAG) return;
+  DRAG_MOVE.y = e.clientY;
+  if (!DRAG_MOVE.timer && S.config.settings.drag_scroll) DRAG_MOVE.timer = setInterval(dragScroll, 16);
 });
 
 document.addEventListener('dragover', (e) => {

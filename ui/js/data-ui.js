@@ -11,7 +11,7 @@ Object.assign(window.I18N.en, {
   u_attach_png: 'file added', u_attach_quote: 'file added', u_attach_files: 'file added', u_attach_data: 'file added', u_paste: 'file added', u_delete_attachment: 'file deleted', u_add_note: 'note added', u_update_note: 'note changed', u_delete_note: 'note deleted',
   u_restore_entry: 'line restored', u_delete_entry: 'archived line deleted', u_clear_archive: 'archive emptied', u_create_from_template: 'new checklist', u_pin_section: 'section pin', u_move_section: 'section moved', u_import_data: 'import',
   sec_new: 'New section', sec_name: 'Name of the section', sec_pin: 'Pin (keep it when empty)', sec_unpin: 'Unpin', sec_pinned: 'Pinned: stays when it is empty', sec_menu: 'Section', sec_up: 'Move up', sec_down: 'Move down', sec_to: 'Move to "{name}"', err_section_missing: 'This section no longer exists.',
-  data_where: 'Folder of the TuringCheck data', data_where_d: 'Settings, models and, by default, the files of the notes. The checklists stay in each project.', data_change: 'Change…', data_beside: 'Next to the program', data_user: 'In my Windows account', data_custom: 'In a folder I choose',
+  data_where: 'Folder of the TuringCheck data', data_where_d: 'Settings, models and, by default, the files of the notes. The checklists stay in each project.', data_change: 'Change…', data_beside: 'Next to the program', data_user: 'In my Windows account', data_user_unix: 'In my user account', data_custom: 'In a folder I choose',
   data_old: 'The data of the present folder', data_old_keep: 'Keep a copy there', data_old_remove: 'Delete it once the new folder is in use', data_restart: 'TuringCheck copies the data, then restarts.', data_done: 'Data folder changed. Restart TuringCheck to use it.',
   data_exists_q: 'This folder already holds TuringCheck data', data_exists_d: 'TuringCheck can use it as it is. The present settings are not copied, and the present folder stays where it is.', data_exists_ok: 'Use this folder',
   err_data_folder: 'This folder cannot be used: it must exist, accept files, and not be inside the present one.', err_data_forced: 'The variable TURINGCHECK_DATA already sets the folder.', err_data_copy: 'The copy failed. Nothing was changed.',
@@ -29,7 +29,7 @@ Object.assign(window.I18N.fr, {
   u_attach_png: 'fichier ajouté', u_attach_quote: 'fichier ajouté', u_attach_files: 'fichier ajouté', u_attach_data: 'fichier ajouté', u_paste: 'fichier ajouté', u_delete_attachment: 'fichier supprimé', u_add_note: 'note ajoutée', u_update_note: 'note modifiée', u_delete_note: 'note supprimée',
   u_restore_entry: 'ligne restaurée', u_delete_entry: 'ligne archivée supprimée', u_clear_archive: 'archive vidée', u_create_from_template: 'nouvelle checklist', u_pin_section: 'épingle d\'une catégorie', u_move_section: 'catégorie déplacée', u_import_data: 'import',
   sec_new: 'Nouvelle catégorie', sec_name: 'Nom de la catégorie', sec_pin: 'Épingler (garder même vide)', sec_unpin: 'Ne plus épingler', sec_pinned: 'Épinglée : reste même vide', sec_menu: 'Catégorie', sec_up: 'Monter', sec_down: 'Descendre', sec_to: 'Déplacer vers « {name} »', err_section_missing: 'Cette catégorie n\'existe plus.',
-  data_where: 'Dossier des données de TuringCheck', data_where_d: 'Les paramètres, les modèles et, par défaut, les fichiers des notes. Les checklists restent dans chaque projet.', data_change: 'Changer…', data_beside: 'À côté du programme', data_user: 'Dans mon compte Windows', data_custom: 'Dans un dossier que je choisis',
+  data_where: 'Dossier des données de TuringCheck', data_where_d: 'Les paramètres, les modèles et, par défaut, les fichiers des notes. Les checklists restent dans chaque projet.', data_change: 'Changer…', data_beside: 'À côté du programme', data_user: 'Dans mon compte Windows', data_user_unix: 'Dans mon compte utilisateur', data_custom: 'Dans un dossier que je choisis',
   data_old: 'Les données du dossier actuel', data_old_keep: 'En garder une copie sur place', data_old_remove: 'Les supprimer quand le nouveau dossier est utilisé', data_restart: 'TuringCheck copie les données, puis redémarre.', data_done: 'Dossier des données changé. Relancez TuringCheck pour l\'utiliser.',
   data_exists_q: 'Ce dossier contient déjà des données de TuringCheck', data_exists_d: 'TuringCheck peut les utiliser telles quelles. Les paramètres actuels ne sont pas copiés, et le dossier actuel reste en place.', data_exists_ok: 'Utiliser ce dossier',
   err_data_folder: 'Ce dossier ne convient pas : il doit exister, accepter des fichiers et ne pas être dans le dossier actuel.', err_data_forced: 'La variable TURINGCHECK_DATA impose déjà le dossier.', err_data_copy: 'La copie a échoué. Rien n\'a été changé.',
@@ -113,10 +113,35 @@ function sectionMenu(id, name) {
   ];
 }
 
-/** Creates an empty section, pinned so that it stays until lines are put in it. */
+/** The section just created, shown even during a search until another one is created: `{ id, name }`, or `null`. */
+let NEW_SEC = null;
+
+/** Returns true when this section is the one just created. */
+function isNewSection(c, name) {
+  return !!NEW_SEC && NEW_SEC.id === c.id && NEW_SEC.name === name;
+}
+
+/** Returns true when a checklist without any line to show stays on the screen: it is pinned, or one of its sections is. */
+function staysEmpty(c) {
+  return !S.search.trim() && (hasFilter('all') || hasFilter('todo')) && (c.pinned || (c.sections || []).some((s) => s.pinned));
+}
+
+/** Creates an empty section, pinned so that it stays, and puts the caret in the field that adds its first line. */
 async function newSection(id) {
   const out = await modal({ title: t('sec_new'), ok: t('create'), fields: [{ key: 'name', label: t('sec_name') }] });
-  if (out && out.name.trim() && (await act('pin_section', { checklist: id, section: out.name, pinned: true }))) render();
+  if (!out || !out.name.trim()) return;
+  const known = new Set(sectionNames(S.project.checklists.find((c) => c.id === id) || { items: [] }));
+  if (!(await act('pin_section', { checklist: id, section: out.name, pinned: true }))) return;
+  const list = S.project.checklists.find((c) => c.id === id);
+  // The engine may have tidied the name: the new one is the one that was not there.
+  const name = list && (sectionNames(list).find((n) => !known.has(n)) || out.name.trim());
+  NEW_SEC = { id, name };
+  S.closed.delete(id);
+  S.closedSecs.delete(`${id}|${name}`);
+  setAddSec(id, name);
+  render();
+  const field = $$('[data-draft]').find((x) => x.dataset.draft === `line:${id}`);
+  if (field) { field.scrollIntoView({ block: 'nearest' }); field.focus({ preventScroll: true }); }
 }
 
 /* ---------- Data folder, export and import ---------- */
@@ -157,7 +182,7 @@ async function changeDataFolder() {
 /** Asks for a file: with the window of the system, or with a field in a browser. */
 async function askFile(command, args, label) {
   if (T) return T.core.invoke(command, args);
-  const out = await modal({ title: label, fields: [{ key: 'path', label: t('folder_path'), placeholder: 'C:\\…\\turingcheck.zip' }], ok: 'OK' });
+  const out = await modal({ title: label, fields: [{ key: 'path', label: t('folder_path'), placeholder: onWindows() ? 'C:\\…\\turingcheck.zip' : '/home/…/turingcheck.zip' }], ok: 'OK' });
   return out ? out.path.trim() : '';
 }
 

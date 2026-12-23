@@ -3,6 +3,8 @@
 //! screen capture, notifications and the counter on the taskbar icon.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod capture;
+
 use base64::Engine;
 use turingcheck_core::api::{default_data_dir, dispatch, open, Ctx};
 use turingcheck_core::location::finish_change;
@@ -14,6 +16,7 @@ use std::process::Command;
 use std::sync::atomic::{AtomicBool, AtomicIsize, Ordering};
 use std::sync::Mutex;
 use std::time::Duration;
+#[cfg(windows)]
 use tauri::image::Image;
 use tauri::window::{Color, Effect, EffectsBuilder};
 use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, State, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent};
@@ -90,12 +93,66 @@ fn explore(target: &Path) -> Result<(), String> {
         }
         c
     } else {
-        let mut c = Command::new("xdg-open");
+        if target.is_file() && select_in_file_manager(target) {
+            return Ok(());
+        }
+        let mut c = Command::new(if cfg!(target_os = "macos") { "open" } else { "xdg-open" });
         c.arg(if target.is_file() { target.parent().unwrap_or(target) } else { target });
         c
     };
-    command.spawn().map(|_| ()).map_err(|e| format!("reveal|{e}"))
+    let mut child = command.spawn().map_err(|e| format!("reveal|{e}"))?;
+    // Waiting for its end keeps no dead process behind on Linux.
+    std::thread::spawn(move || child.wait());
+    Ok(())
 }
+
+/// Asks the file manager of a Linux desktop to open the folder of a file with that file selected; false when it cannot.
+fn select_in_file_manager(target: &Path) -> bool {
+    if !cfg!(target_os = "linux") {
+        return false;
+    }
+    let Ok(full) = std::fs::canonicalize(target) else { return false };
+    Command::new("dbus-send")
+        .args(["--session", "--print-reply", "--reply-timeout=3000", "--dest=org.freedesktop.FileManager1", "/org/freedesktop/FileManager1", "org.freedesktop.FileManager1.ShowItems"])
+        .arg(format!("array:string:{}", file_url(&full.to_string_lossy())))
+        .arg("string:")
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .status()
+        .map(|s| s.success())
+        .unwrap_or(false)
+}
+
+/// Writes a full path as a `file://` address, with every special character encoded.
+fn file_url(path: &str) -> String {
+    let mut out = String::from("file://");
+    for b in path.bytes() {
+        if b.is_ascii_alphanumeric() || b"/-_.~".contains(&b) {
+            out.push(b as char);
+        } else {
+            out.push_str(&format!("%{b:02X}"));
+        }
+    }
+    out
+}
+
+/// Prepares the display of a Linux desktop, before any window exists. A variable already set by the user always wins.
+#[cfg(target_os = "linux")]
+fn prepare_display() {
+    let set = |name: &str| std::env::var_os(name).is_some_and(|v| !v.is_empty());
+    // Wayland lets no program place a window, keep it on top or listen to global shortcuts: the pinned widget needs X11.
+    if set("WAYLAND_DISPLAY") && set("DISPLAY") && !set("GDK_BACKEND") {
+        std::env::set_var("GDK_BACKEND", "x11");
+    }
+    // With the NVIDIA driver, this drawing path of WebKitGTK often leaves the window blank.
+    if Path::new("/proc/driver/nvidia/version").exists() && !set("WEBKIT_DISABLE_DMABUF_RENDERER") {
+        std::env::set_var("WEBKIT_DISABLE_DMABUF_RENDERER", "1");
+    }
+}
+
+/// Other systems need no preparation.
+#[cfg(not(target_os = "linux"))]
+fn prepare_display() {}
 
 /// Shows the data folder of a project, or one of its embedded files, in the file explorer.
 #[tauri::command(async)]
@@ -148,7 +205,8 @@ fn show_toast(app: &AppHandle, title: &str, body: &str, seconds: f64) {
         .title("TuringCheck — notification")
         .inner_size(w, h)
         .decorations(false)
-        .resizable(false)
+        // GTK gives a fixed window its own minimum height, twice the one wanted here.
+        .resizable(cfg!(target_os = "linux"))
         .always_on_top(true)
         .skip_taskbar(true)
         .focused(false)
@@ -189,6 +247,7 @@ fn toast_click(app: AppHandle, open: bool) {
 }
 
 /// Draws the small round counter put on the taskbar icon.
+#[cfg(windows)]
 fn badge_image(count: u32) -> Image<'static> {
     const SIZE: usize = 32;
     // 3x5 digits, one bit per pixel, rows from top to bottom.
@@ -235,8 +294,11 @@ fn set_badge(app: AppHandle, count: u32) {
     if let Some(window) = app.get_webview_window("main") {
         let _ = window.set_overlay_icon(if count == 0 { None } else { Some(badge_image(count)) });
     }
+    // Shown by the docks that support it (Ubuntu, KDE), when the program is in the menu of applications.
     #[cfg(not(windows))]
-    let _ = (app, count);
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.set_badge_count(if count == 0 { None } else { Some(count as i64) });
+    }
 }
 
 /// Returns the window currently in front, as a number (0 when unknown).
@@ -267,31 +329,24 @@ fn restore_focus(state: State<AppState>) {
 
 /// Captures every screen into one picture laid out like the desktop (as the system snipping tool does).
 fn capture_desktop() -> Result<Vec<u8>, String> {
-    let monitors = xcap::Monitor::all().map_err(|e| format!("capture|{e}"))?;
-    let mut shots = Vec::new();
-    for m in &monitors {
-        let (Ok(x), Ok(y), Ok(image)) = (m.x(), m.y(), m.capture_image()) else { continue };
-        shots.push((x as i64, y as i64, image));
-    }
+    let shots = capture::screens()?;
     if shots.is_empty() {
         return Err("capture|No screen found".into());
     }
-    let left = shots.iter().map(|s| s.0).min().unwrap_or(0);
-    let top = shots.iter().map(|s| s.1).min().unwrap_or(0);
-    let right = shots.iter().map(|s| s.0 + s.2.width() as i64).max().unwrap_or(0);
-    let bottom = shots.iter().map(|s| s.1 + s.2.height() as i64).max().unwrap_or(0);
+    let left = shots.iter().map(|s| s.x as i64).min().unwrap_or(0);
+    let top = shots.iter().map(|s| s.y as i64).min().unwrap_or(0);
+    let right = shots.iter().map(|s| s.x as i64 + s.width as i64).max().unwrap_or(0);
+    let bottom = shots.iter().map(|s| s.y as i64 + s.height as i64).max().unwrap_or(0);
     let (w, h) = ((right - left) as usize, (bottom - top) as usize);
     if w == 0 || h == 0 || w.saturating_mul(h) > 120_000_000 {
         return Err("capture|Screen area too large".into());
     }
     let mut rgba = vec![0u8; w * h * 4];
-    for (x, y, image) in &shots {
-        let (iw, ih) = (image.width() as usize, image.height() as usize);
-        let (ox, oy) = ((x - left) as usize, (y - top) as usize);
-        let raw = image.as_raw();
-        for row in 0..ih {
+    for s in &shots {
+        let (ox, oy) = ((s.x as i64 - left) as usize, (s.y as i64 - top) as usize);
+        for row in 0..s.height {
             let dst = ((oy + row) * w + ox) * 4;
-            rgba[dst..dst + iw * 4].copy_from_slice(&raw[row * iw * 4..(row + 1) * iw * 4]);
+            rgba[dst..dst + s.width * 4].copy_from_slice(&s.rgba[row * s.width * 4..(row + 1) * s.width * 4]);
         }
     }
     encode_png(w, h, &rgba)
@@ -316,26 +371,36 @@ fn capture_screen(app: AppHandle, window: WebviewWindow) -> Result<String, Strin
 }
 
 /// Registers the global shortcuts chosen in the settings; test shortcuts only exist while the pinned window is open.
+/// Those that do not change are left alone: on Linux, a key still held down would otherwise trigger its action again.
 fn register_shortcuts(app: &AppHandle) {
+    // One change at a time, whichever window or thread asks for it.
+    static TURN: Mutex<()> = Mutex::new(());
+    let _turn = TURN.lock().unwrap_or_else(|p| p.into_inner());
     let state = app.state::<AppState>();
     let manager = app.global_shortcut();
-    let _ = manager.unregister_all();
-    let mut active = Vec::new();
     let s = Config::load(&state.ctx.data_dir).settings;
+    let mut wanted: Vec<(Shortcut, String)> = Vec::new();
     if s.global_shortcuts && state.smoke_file.is_none() {
-        let mut wanted = vec![("overlay", s.shortcut_overlay), ("capture", s.shortcut_capture)];
+        let mut names = vec![("overlay", s.shortcut_overlay), ("capture", s.shortcut_capture)];
         if state.overlay_open.load(Ordering::SeqCst) {
-            wanted.extend([("validate", s.shortcut_validate), ("fail", s.shortcut_fail), ("skip", s.shortcut_skip), ("ignore", s.shortcut_ignore), ("note", s.shortcut_note)]);
+            names.extend([("validate", s.shortcut_validate), ("fail", s.shortcut_fail), ("skip", s.shortcut_skip), ("ignore", s.shortcut_ignore), ("note", s.shortcut_note)]);
         }
-        for (name, text) in wanted {
+        for (name, text) in names {
             let Ok(shortcut) = text.parse::<Shortcut>() else { continue };
-            // A shortcut already taken by another program is simply skipped.
-            if manager.register(shortcut).is_ok() {
-                active.push((shortcut, name.to_string()));
+            // The same keys chosen twice only do the first action.
+            if !wanted.iter().any(|(w, _)| *w == shortcut) {
+                wanted.push((shortcut, name.to_string()));
             }
         }
     }
-    *state.shortcuts.lock().unwrap_or_else(|p| p.into_inner()) = active;
+    let before = state.shortcuts.lock().unwrap_or_else(|p| p.into_inner()).clone();
+    // Never `unregister_all`: it blocks the whole program on Linux when a key is released at the same time.
+    for (old, _) in before.iter().filter(|(b, _)| !wanted.iter().any(|(w, _)| w == b)) {
+        let _ = manager.unregister(*old);
+    }
+    // A shortcut already taken by another program is simply skipped.
+    wanted.retain(|(w, _)| before.iter().any(|(b, _)| b == w) || manager.register(*w).is_ok());
+    *state.shortcuts.lock().unwrap_or_else(|p| p.into_inner()) = wanted;
 }
 
 /// Re-reads the shortcuts after a change of settings.
@@ -428,17 +493,16 @@ fn apply_widget_effect(window: &WebviewWindow, effect: &str) {
 fn shoot_window(window: &WebviewWindow, file: &Path) -> Result<(), String> {
     let pos = window.outer_position().map_err(|e| e.to_string())?;
     let size = window.outer_size().map_err(|e| e.to_string())?;
-    let monitor = xcap::Monitor::from_point(pos.x + size.width as i32 / 2, pos.y + size.height as i32 / 2).map_err(|e| e.to_string())?;
-    let (mx, my) = (monitor.x().map_err(|e| e.to_string())?, monitor.y().map_err(|e| e.to_string())?);
-    let image = monitor.capture_image().map_err(|e| e.to_string())?;
-    let (iw, ih) = (image.width() as i32, image.height() as i32);
+    let (cx, cy) = (pos.x + size.width as i32 / 2, pos.y + size.height as i32 / 2);
+    let shot = capture::screens()?.into_iter().find(|s| (s.x..s.x + s.width as i32).contains(&cx) && (s.y..s.y + s.height as i32).contains(&cy)).ok_or("window outside the screens")?;
+    let (mx, my, iw, ih) = (shot.x, shot.y, shot.width as i32, shot.height as i32);
     let (x0, y0) = ((pos.x - mx).clamp(0, iw), (pos.y - my).clamp(0, ih));
     let (x1, y1) = ((x0 + size.width as i32).min(iw), (y0 + size.height as i32).min(ih));
     let (w, h) = ((x1 - x0).max(0) as usize, (y1 - y0).max(0) as usize);
     if w == 0 || h == 0 {
         return Err("window outside the screen".into());
     }
-    let raw = image.as_raw();
+    let raw = &shot.rgba;
     let mut rgba = Vec::with_capacity(w * h * 4);
     for row in 0..h {
         let from = ((y0 as usize + row) * iw as usize + x0 as usize) * 4;
@@ -627,6 +691,7 @@ fn main() {
         // The data folder was changed before this start: the old one can go now.
         finish_change(&ctx.data_dir);
     }
+    prepare_display();
     tauri::Builder::default()
         .plugin(tauri_plugin_notification::init())
         .plugin(

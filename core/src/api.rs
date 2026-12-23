@@ -105,9 +105,9 @@ fn tidy_path(path: &str) -> String {
     if cut.len() <= 2 { t.to_string() } else { cut.to_string() }
 }
 
-/// Returns true when two paths name the same folder (case is ignored, as on Windows).
+/// Returns true when two paths name the same folder (the case is ignored on Windows only).
 fn same_path(a: &str, b: &str) -> bool {
-    a.replace('/', "\\").eq_ignore_ascii_case(&b.replace('/', "\\"))
+    path_key(a) == path_key(b)
 }
 
 /// Returns the last part of a path, for display.
@@ -177,10 +177,11 @@ pub fn open(ctx: &Ctx, cfg: &Config, path: &str) -> Res<Project> {
     let key = format!("{}-{}", slugify(&folder_name(path)), stable_hash(&path_key(path)));
     let inside = p.base();
     let app = ctx.data_dir.join("files").join(&key);
-    let appdata = std::env::var("APPDATA").map(PathBuf::from).unwrap_or_else(|_| ctx.data_dir.clone()).join("TuringCheck").join("files").join(&key);
+    let account = location::account_dir().unwrap_or_else(|| ctx.data_dir.clone());
+    let appdata = account.join("TuringCheck").join("files").join(&key);
     let temp = std::env::temp_dir().join("TuringCheck").join("files").join(&key);
     // Where the files were kept under the former name: they are brought back like after a change of setting.
-    let former = [std::env::var("APPDATA").map(PathBuf::from).unwrap_or_else(|_| ctx.data_dir.clone()), std::env::temp_dir()].map(|d| d.join("Checkdeck").join("files").join(&key));
+    let former = [account, std::env::temp_dir()].map(|d| d.join("Checkdeck").join("files").join(&key));
     p.files = match cfg.settings.files_location.as_str() {
         "project" => inside.clone(),
         "appdata" => appdata.clone(),
@@ -218,6 +219,7 @@ fn config_value(cfg: &Config, ctx: &Ctx) -> Value {
     let depth = cfg.settings.workspace_scan_depth as usize;
     json!({
         "version": env!("CARGO_PKG_VERSION"),
+        "platform": std::env::consts::OS,
         "data_dir": ctx.data_dir.to_string_lossy(),
         "data_kind": location::kind_of(&ctx.data_dir),
         "data_beside": location::beside_dir().map(|d| d.to_string_lossy().to_string()),

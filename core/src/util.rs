@@ -149,9 +149,14 @@ pub fn dir_size(path: &Path) -> u64 {
     total
 }
 
-/// Writes a folder path the same way whatever the separators and the case.
+/// Writes a folder path one single way. On Windows the separators and the case do not matter; elsewhere two paths
+/// that differ by the case are two folders, so the path is kept as it is.
 pub fn path_key(path: &str) -> String {
-    path.replace('/', "\\").to_lowercase()
+    if cfg!(windows) {
+        path.replace('/', "\\").to_lowercase()
+    } else {
+        path.to_string()
+    }
 }
 
 /// Returns a short hash of a text that never changes between versions of the software.

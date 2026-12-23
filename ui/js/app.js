@@ -33,8 +33,20 @@ const ICON = {
   eye: P('<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/>'),
 };
 
+/** Returns true when the engine runs on Windows (also before the configuration is known). */
+function onWindows() {
+  return !S.config || !S.config.platform || S.config.platform === 'windows';
+}
+
+/** Joins the parts of a path with the separator of the system. */
+function joinPath(...parts) {
+  return parts.join(onWindows() ? '\\' : '/');
+}
+
 /** Returns the text of a key in the current language, with `{name}` values replaced. */
 function t(key, vars) {
+  // A text that names Windows has another version, with the suffix `_unix`, for the other systems.
+  if (!onWindows() && window.I18N.en[`${key}_unix`]) key += '_unix';
   let text = (window.I18N[S.lang] && window.I18N[S.lang][key]) || window.I18N.en[key] || key;
   for (const k in vars || {}) text = text.replace(`{${k}}`, vars[k]);
   return text;
@@ -352,7 +364,7 @@ function viewTests(swap) {
     if (!originMatch(c) && !isFresh(c)) continue;
     const items = c.items.filter(matches);
     const old = archRowsFor(c.id);
-    if (filtering && !items.length && !old && !isFresh(c)) continue;
+    if (filtering && !items.length && !old && !isFresh(c) && !staysEmpty(c)) continue;
     shown++;
     const key = originKey(c);
     if (key && key !== group) html += `<div class="origin-sep"><span>${ICON.branch}${esc(key)}</span></div>`;
@@ -456,7 +468,7 @@ function viewSettings() {
       ${s.module_git ? `${sw('git_stamp')}${sw('git_stale')}` : ''}</div>
     <div class="card" data-cat="tests"><h2>${esc(t('s_tests'))}</h2>${sw('archive_on_pass')}${sw('archive_on_resolved')}
       ${sel('resolved_action', [['archive', t('ra_archive')], ['retest', t('ra_retest')]])}${sel('group_by', [['version_branch', t('gb_version_branch')], ['version', t('gb_version')], ['branch', t('gb_branch')], ['none', t('gb_none')]])}
-      ${sw('remove_empty_checklists')}${sw('confirm_delete')}${num('undo_limit')}</div>
+      ${sw('remove_empty_checklists')}${sw('confirm_delete')}${num('undo_limit')}${num('drag_scroll')}</div>
     <div class="card" data-cat="files"><h2>${esc(t('s_files'))}</h2>
       ${dataFolderHtml()}
       ${sel('files_location', [['app', t('fl_app')], ['appdata', t('fl_appdata')], ['temp', t('fl_temp')], ['project', t('fl_project')]])}
@@ -553,7 +565,7 @@ function findItem(cl, id) {
 /** Asks for a folder: system picker in the window, a path field in a browser. */
 async function pickFolder(titleKey) {
   if (T) return T.core.invoke('pick_folder');
-  const out = await modal({ title: t(titleKey), fields: [{ key: 'path', label: t('folder_path'), placeholder: 'C:\\…' }], ok: t('open_project') });
+  const out = await modal({ title: t(titleKey), fields: [{ key: 'path', label: t('folder_path'), placeholder: onWindows() ? 'C:\\…' : '/home/…' }], ok: t('open_project') });
   return out ? out.path : null;
 }
 
@@ -777,9 +789,9 @@ function checklistMenu(ctx) {
     { label: t('sec_new'), icon: 'plus', fn: () => newSection(c.id) },
     { label: t('save_template'), icon: 'copy', fn: () => saveTemplate(c) },
     '-',
-    ...(T ? [{ label: t('show_file'), icon: 'file', fn: () => T.core.invoke('reveal_path', { file: `${S.project.data_dir}\\checklists\\${c.id}.json` }).catch((e) => toast(errText(e), { type: 'bad' })) },
+    ...(T ? [{ label: t('show_file'), icon: 'file', fn: () => T.core.invoke('reveal_path', { file: joinPath(S.project.data_dir, 'checklists', `${c.id}.json`) }).catch((e) => toast(errText(e), { type: 'bad' })) },
       { label: t('open_data_folder'), icon: 'folder', fn: () => T.core.invoke('reveal', { path: S.project.path, file: '' }) }] : []),
-    { label: t('copy_path'), icon: 'copy', fn: () => copyText(`${S.project.data_dir}\\checklists\\${c.id}.json`) },
+    { label: t('copy_path'), icon: 'copy', fn: () => copyText(joinPath(S.project.data_dir, 'checklists', `${c.id}.json`)) },
     '-',
     ...(c.items.length ? [{ label: t('archive_cl'), icon: 'archive', fn: async () => {
       if (!(await modal({ title: t('archive_cl_q', { n: c.items.length }), ok: t('archive_cl') }))) return;

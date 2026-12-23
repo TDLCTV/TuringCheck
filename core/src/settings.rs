@@ -99,6 +99,8 @@ pub struct Settings {
     pub restore_session: bool,
     /// How many actions can be undone with Ctrl+Z, 0 to 1000 (0: turned off).
     pub undo_limit: f64,
+    /// Speed of the page when something is dragged near its top or bottom (0: it does not move).
+    pub drag_scroll: f64,
     /// Tint one line out of two in a checklist.
     pub zebra: bool,
     /// Optional module: reads the branch and the commit of the project (never writes, never runs git).
@@ -162,6 +164,7 @@ impl Default for Settings {
             hover_keys: "shift".into(),
             restore_session: true,
             undo_limit: 50.0,
+            drag_scroll: 1.0,
             zebra: true,
             module_git: true,
             git_stamp: true,
@@ -276,6 +279,7 @@ impl Settings {
             hover_keys: pick_choice(v, "hover_keys", &d.hover_keys, &["off", "plain", "shift", "alt", "ctrl"]),
             restore_session: pick_bool(v, "restore_session", d.restore_session),
             undo_limit: pick_num(v, "undo_limit", d.undo_limit, 0.0, 1_000.0).round(),
+            drag_scroll: pick_num(v, "drag_scroll", d.drag_scroll, 0.0, 5.0),
             zebra: pick_bool(v, "zebra", d.zebra),
             module_git: pick_bool(v, "module_git", d.module_git),
             git_stamp: pick_bool(v, "git_stamp", d.git_stamp),
@@ -310,6 +314,7 @@ impl Settings {
             "refresh_seconds": [0.5, 3_600],
             "workspace_scan_depth": [1, 6],
             "undo_limit": [0, 1000],
+            "drag_scroll": [0, 5],
             "notify_volume": [0, 1],
             "notify_seconds": [1, 120],
             "widget_opacity": [0.15, 1],

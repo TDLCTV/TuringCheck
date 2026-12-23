@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=TuringCheck
+Comment=Manual test checklists shared with AI assistants
+Comment[fr]=Checklists de tests manuels partagées avec les IA
+Exec=turingcheck
+Icon=turingcheck
+Terminal=false
+Categories=Development;
+StartupWMClass=turingcheck

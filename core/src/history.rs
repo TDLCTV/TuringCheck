@@ -55,7 +55,7 @@ static HISTORY: Mutex<Option<HashMap<String, Stack>>> = Mutex::new(None);
 /// Runs a function on the history of a project.
 fn with_stack<T>(project: &Project, f: impl FnOnce(&mut Stack) -> T) -> T {
     let mut all = HISTORY.lock().unwrap_or_else(|p| p.into_inner());
-    let key = project.root().to_string_lossy().replace('/', "\\").to_lowercase();
+    let key = crate::util::path_key(&project.root().to_string_lossy());
     f(all.get_or_insert_with(HashMap::new).entry(key).or_default())
 }
 

@@ -10,22 +10,39 @@ The assistant lists what only a human can check. You test, then validate or repo
 
 - Works offline: no account, no telemetry.
 - English and French interface.
-- Windows installer or portable version.
+- Windows and Linux, installed or portable.
 
 ## Install
+
+### Windows
 
 - **Installer:** run `TuringCheck-<version>-setup.exe`.
 - **Portable:** unzip `TuringCheck-<version>-windows-x64.zip` anywhere and run `TuringCheck.exe`.
 
 Windows 10 or 11 (64-bit) with the Microsoft WebView2 runtime. The programs are not signed, so Windows SmartScreen may show a warning the first time.
 
+### Linux
+
+- **Debian, Ubuntu and derivatives:** `sudo apt install ./TuringCheck-<version>-linux-x64.deb`.
+- **Portable:** extract `TuringCheck-<version>-linux-x64.tar.gz` anywhere and run `./turingcheck`. It needs WebKitGTK 4.1 (`libwebkit2gtk-4.1-0`, `webkit2gtk-4.1` or `webkit2gtk4.1`, depending on the distribution).
+
+64-bit PC (x86_64), Ubuntu 22.04 or newer, or another distribution of the same age. On a Wayland desktop:
+
+- TuringCheck runs through XWayland, so that the pinned widget can stay on top. Start it with `GDK_BACKEND=wayland` to change that.
+- Global shortcuts may only answer while an X11 window is active: this is a limit of Wayland.
+- The system may ask for your permission before a screen capture.
+
+The blur behind the pinned widget only exists on Windows.
+
 ## Use
 
-Open a project folder. TuringCheck keeps its checklists in a `turingcheck/` folder inside it. Settings and attached files stay next to the program, or in your user folder.
+Open a project folder. TuringCheck keeps its checklists in a `turingcheck/` folder inside it. Settings and attached files stay in your user folder, or next to the program for the portable version.
 
-Assistants that support the Model Context Protocol can use `turingcheck-mcp.exe`: see [docs/MCP.md](docs/MCP.md).
+Assistants that support the Model Context Protocol can use `turingcheck-mcp`: see [docs/MCP.md](docs/MCP.md).
 
 ## Build
+
+### Windows
 
 Requirements:
 
@@ -44,7 +61,22 @@ Portable package and installer, written to `dist/`:
 powershell -ExecutionPolicy Bypass -File tools/package.ps1
 ```
 
-Tests:
+### Linux
+
+Requirements: [Rust](https://rustup.rs) (stable) and, on Debian or Ubuntu:
+
+```bash
+sudo apt install build-essential pkg-config libwebkit2gtk-4.1-dev libdbus-1-dev libwayland-dev
+```
+
+Programs, written to `release/`, then packages, written to `dist/` (Debian or Ubuntu only):
+
+```bash
+./build.sh
+tools/package.sh
+```
+
+### Tests
 
 ```powershell
 cargo test --workspace

@@ -23,7 +23,7 @@ Object.assign(ICON, {
 Object.assign(window.I18N.en, {
   f_abandoned: 'Abandoned', af_abandoned: 'Abandoned', reason_abandoned: 'Abandoned', abandon: 'Abandon (will not be done)', abandoned_toast: 'Line abandoned and archived',
   new_line: 'New', new_hint: 'Added by the AI and not opened yet. Click to mark as seen', hl_title: 'The AI asks you to read this', hl_important: 'Important — the AI needs you here', hl_ack: 'I have read it', hl_done: 'The AI will see that you read it',
-  notify_style: 'Where notifications appear', ns_both: 'Windows and TuringCheck', ns_windows: 'Windows only', ns_turingcheck: 'TuringCheck only (shown even in "do not disturb")', notify_seconds: 'Time the TuringCheck notification stays', we_hint2: 'The blurs need "Transparency effects" turned on in Windows (Settings › Personalisation › Colours); without it they are plain and opaque',
+  notify_style: 'Where notifications appear', ns_both: 'Windows and TuringCheck', ns_windows: 'Windows only', ns_both_unix: 'System and TuringCheck', ns_windows_unix: 'System only', ns_turingcheck: 'TuringCheck only (shown even in "do not disturb")', notify_seconds: 'Time the TuringCheck notification stays', we_hint2: 'The blurs need "Transparency effects" turned on in Windows (Settings › Personalisation › Colours); without it they are plain and opaque',
   hl_read: 'Read', hl_unread: 'Not read', hl_undo: 'Click to mark as not read', hl_undone: 'Marked as not read', filter_hint: 'Several filters can be chosen at once',
   dot_linked: 'AI instructions in place', dot_unlinked: 'TuringCheck project, but no AI instruction file points to it (see the AI instructions tab)', dot_none: 'Not a TuringCheck project yet',
   s_modules: 'Optional modules', modules_hint: 'A module adds features that rely on a tool outside TuringCheck. Each one can be turned off completely; TuringCheck then works exactly as without it.',
@@ -42,7 +42,7 @@ Object.assign(window.I18N.en, {
   archive_expire: 'Delete kept files after', archive_expire_d: '0: never.', unit_hours: 'hours', unit_days: 'days',
   help: 'Help', welcome_which: 'One project: "Open a project". A folder that holds several projects: "Open a workspace", its projects are then listed on the left.',
   instruction_gemini_md: 'Add a pointer in GEMINI.md (Gemini CLI)', instruction_copilot: 'Add a pointer in .github/copilot-instructions.md (GitHub Copilot)', instruction_cursor: 'Write the rule .cursor/rules/turingcheck.mdc (Cursor)',
-  help_start: 'First steps', help_keys: 'Keyboard', help_mcp: 'Tool for AI assistants (MCP)', help_data: 'Your data',
+  help_start: 'First steps', help_keys: 'Keyboard', help_rm: 'Remove a tool from the assistant', help_rm_d: 'To take TuringCheck away, or an old tool that is still listed (for example "checkdeck", its former name). Your checklists are not touched.', help_rm_1: '1. See the tools and their names', help_rm_2: '2. Remove one: replace the name if needed', help_rm_3: '3. Close the assistant completely (also its icon near the clock), then open it again. If the command says that the tool is in another scope, use --scope local or --scope project instead of --scope user.', help_mcp: 'Tool for AI assistants (MCP)', help_data: 'Your data',
   help_s1_t: 'Open a project', help_s1_d: 'TuringCheck creates a "turingcheck" folder in it (".turingcheck" if that name is already used) and asks whether it may tell your AI assistants (Claude Code, ChatGPT Codex, Gemini, Copilot, Cursor).',
   help_s2_t: 'Let the AI write the checklists', help_s2_d: 'After an update, the assistant adds the checks only a human can do. You can also write lines yourself.',
   help_s3_t: 'Test', help_s3_d: 'Validate a line, or report a problem with a note, a screenshot (Ctrl+V), a quotation or a file. Right-click for more.',
@@ -57,7 +57,7 @@ Object.assign(window.I18N.en, {
   ptr_title: 'Tell the AI assistants of this project?', ptr_yes: 'Add the pointers', ptr_no: 'Not in this project',
   ptr_text: 'TuringCheck can add a short block to the files your assistants read in this project (CLAUDE.md, AGENTS.md and those chosen in the settings), pointing to its instruction file. Without it, an AI does not know it must prepare the checklists and read your notes. Nothing else in these files is changed.\n\nYou can change this later in the "AI instruction" tab, or choose "always" in the settings.',
   ptr_add: 'Add the pointers', ptr_remove: 'Remove the pointers', pointer_mode: 'Pointers in the assistants\' files', pm_ask: 'Ask at the first opening of a project', pm_auto: 'Always add them', pm_never: 'Never',
-  files_location: 'Where embedded files are stored', fl_app: 'Next to the software (TuringCheckData)', fl_appdata: 'In AppData', fl_temp: 'In the temporary folder', fl_project: 'Inside the project (turingcheck folder)', files_now: 'Now:',
+  files_location: 'Where embedded files are stored', fl_app: 'With the TuringCheck data', fl_appdata: 'In AppData', fl_appdata_unix: 'In my user account', fl_temp: 'In the temporary folder', fl_project: 'Inside the project (turingcheck folder)', files_now: 'Now:',
   resolved_action: 'When the AI closes a line', ra_archive: 'Archive it at once', ra_retest: 'Send it back to me to test again', group_by: 'Separators between checklists', gb_none: 'None', gb_version: 'By version', gb_branch: 'By branch', gb_version_branch: 'By version and branch',
   retest: 'To test again', severity: 'Severity', sev_blocking: 'Blocking', sev_annoying: 'Annoying', sev_cosmetic: 'Cosmetic', tags: 'Labels', tags_edit: 'Labels', tags_hint: 'Separated by commas',
   no_origin: 'Unknown origin', version: 'Version', branch: 'Branch', ignore: 'Ignore (not applicable)', ignored_toast: 'Line ignored and archived', reason_ignored: 'Ignored',
@@ -74,7 +74,7 @@ Object.assign(window.I18N.en, {
 Object.assign(window.I18N.fr, {
   f_abandoned: 'Abandonnées', af_abandoned: 'Abandonnées', reason_abandoned: 'Abandonné', abandon: 'Abandonner (ne sera pas fait)', abandoned_toast: 'Ligne abandonnée et archivée',
   new_line: 'Nouveau', new_hint: 'Ajoutée par l\'IA et pas encore ouverte. Cliquer pour marquer comme vue', hl_title: 'L\'IA vous demande de lire ceci', hl_important: 'Important — l\'IA a besoin de vous ici', hl_ack: 'J\'ai lu', hl_done: 'L\'IA verra que vous avez lu',
-  notify_style: 'Où apparaissent les notifications', ns_both: 'Windows et TuringCheck', ns_windows: 'Windows seulement', ns_turingcheck: 'TuringCheck seulement (visible même en « Ne pas déranger »)', notify_seconds: 'Durée de la notification TuringCheck', we_hint2: 'Les flous demandent les « Effets de transparence » de Windows (Paramètres › Personnalisation › Couleurs) ; sans eux le fond est uni et opaque',
+  notify_style: 'Où apparaissent les notifications', ns_both: 'Windows et TuringCheck', ns_windows: 'Windows seulement', ns_both_unix: 'Système et TuringCheck', ns_windows_unix: 'Système seulement', ns_turingcheck: 'TuringCheck seulement (visible même en « Ne pas déranger »)', notify_seconds: 'Durée de la notification TuringCheck', we_hint2: 'Les flous demandent les « Effets de transparence » de Windows (Paramètres › Personnalisation › Couleurs) ; sans eux le fond est uni et opaque',
   hl_read: 'Lu', hl_unread: 'Non lu', hl_undo: 'Cliquer pour remettre en non lu', hl_undone: 'Remis en non lu', filter_hint: 'Plusieurs filtres peuvent être choisis en même temps',
   dot_linked: 'Instructions IA en place', dot_unlinked: 'Projet TuringCheck, mais aucun fichier d\'instructions IA ne pointe vers lui (voir l\'onglet Instruction IA)', dot_none: 'Pas encore un projet TuringCheck',
   s_modules: 'Modules optionnels', modules_hint: 'Un module ajoute des fonctions qui s\'appuient sur un outil extérieur à TuringCheck. Chacun peut être coupé complètement ; TuringCheck fonctionne alors exactement comme sans lui.',
@@ -93,7 +93,7 @@ Object.assign(window.I18N.fr, {
   archive_expire: 'Supprimer les fichiers gardés après', archive_expire_d: '0 : jamais.', unit_hours: 'heures', unit_days: 'jours',
   help: 'Aide', welcome_which: 'Un seul projet : « Ouvrir un projet ». Un dossier qui contient plusieurs projets : « Ouvrir un environnement », ses projets sont alors listés à gauche.',
   instruction_gemini_md: 'Ajouter un renvoi dans GEMINI.md (Gemini CLI)', instruction_copilot: 'Ajouter un renvoi dans .github/copilot-instructions.md (GitHub Copilot)', instruction_cursor: 'Écrire la règle .cursor/rules/turingcheck.mdc (Cursor)',
-  help_start: 'Premiers pas', help_keys: 'Clavier', help_mcp: 'Outil pour les assistants IA (MCP)', help_data: 'Vos données',
+  help_start: 'Premiers pas', help_keys: 'Clavier', help_rm: 'Retirer un outil de l\'assistant', help_rm_d: 'Pour enlever TuringCheck, ou un ancien outil encore affiché (par exemple « checkdeck », son ancien nom). Vos checklists ne sont pas touchées.', help_rm_1: '1. Voir les outils et leur nom', help_rm_2: '2. En retirer un : changez le nom si besoin', help_rm_3: '3. Fermez complètement l\'assistant (aussi son icône près de l\'horloge), puis rouvrez-le. Si la commande dit que l\'outil est dans une autre portée, mettez --scope local ou --scope project à la place de --scope user.', help_mcp: 'Outil pour les assistants IA (MCP)', help_data: 'Vos données',
   help_s1_t: 'Ouvrez un projet', help_s1_d: 'TuringCheck y crée un dossier « turingcheck » (« .turingcheck » si ce nom est déjà pris) et demande s\'il peut prévenir vos assistants IA (Claude Code, ChatGPT Codex, Gemini, Copilot, Cursor).',
   help_s2_t: 'Laissez l\'IA écrire les checklists', help_s2_d: 'Après une mise à jour, l\'assistant ajoute les vérifications que seul un humain peut faire. Vous pouvez aussi écrire des lignes.',
   help_s3_t: 'Testez', help_s3_d: 'Validez une ligne, ou signalez un problème avec une note, une capture (Ctrl+V), une citation ou un fichier. Le clic droit propose le reste.',
@@ -108,7 +108,7 @@ Object.assign(window.I18N.fr, {
   ptr_title: 'Prévenir les assistants IA de ce projet ?', ptr_yes: 'Ajouter les renvois', ptr_no: 'Pas dans ce projet',
   ptr_text: 'TuringCheck peut ajouter un court bloc dans les fichiers que lisent vos assistants (CLAUDE.md, AGENTS.md et ceux choisis dans les paramètres), qui renvoie vers son fichier d\'instruction. Sans lui, une IA ne sait pas qu\'elle doit préparer les checklists et lire vos notes. Rien d\'autre n\'est modifié dans ces fichiers.\n\nVous pourrez changer d\'avis dans l\'onglet « Instruction IA », ou choisir « toujours » dans les paramètres.',
   ptr_add: 'Ajouter les renvois', ptr_remove: 'Retirer les renvois', pointer_mode: 'Renvois dans les fichiers des assistants', pm_ask: 'Demander à la première ouverture d\'un projet', pm_auto: 'Toujours les ajouter', pm_never: 'Jamais',
-  files_location: 'Emplacement des fichiers embarqués', fl_app: 'À côté du logiciel (TuringCheckData)', fl_appdata: 'Dans AppData', fl_temp: 'Dans le dossier temporaire', fl_project: 'Dans le projet (dossier turingcheck)', files_now: 'Actuellement :',
+  files_location: 'Emplacement des fichiers embarqués', fl_app: 'Avec les données de TuringCheck', fl_appdata: 'Dans AppData', fl_appdata_unix: 'Dans mon compte utilisateur', fl_temp: 'Dans le dossier temporaire', fl_project: 'Dans le projet (dossier turingcheck)', files_now: 'Actuellement :',
   resolved_action: 'Quand l\'IA clôt une ligne', ra_archive: 'L\'archiver directement', ra_retest: 'Me la renvoyer à retester', group_by: 'Séparateurs entre les checklists', gb_none: 'Aucun', gb_version: 'Par version', gb_branch: 'Par branche', gb_version_branch: 'Par version et branche',
   retest: 'À retester', severity: 'Gravité', sev_blocking: 'Bloquant', sev_annoying: 'Gênant', sev_cosmetic: 'Cosmétique', tags: 'Étiquettes', tags_edit: 'Étiquettes', tags_hint: 'Séparées par des virgules',
   no_origin: 'Origine inconnue', version: 'Version', branch: 'Branche', ignore: 'Ignorer (non applicable)', ignored_toast: 'Ligne ignorée et archivée', reason_ignored: 'Ignoré',
@@ -371,9 +371,8 @@ function archRestCards() {
 /** Returns the lines of a checklist, grouped under the title of their section when they have one. */
 function sectionsHtml(c, items, draw) {
   // Lines without a section come first, so they never look like the end of the section above them.
-  // An empty section is only drawn when it is pinned and no filter hides lines.
-  const all = hasFilter('all') && !S.search.trim();
-  const names = ['', ...sectionNames(c).filter((n) => items.some((i) => i.section === n) || (all && sectionPinned(c, n)))];
+  // An empty section is only drawn when it is pinned, whatever the filter; a search only shows what it finds.
+  const names = ['', ...sectionNames(c).filter((n) => items.some((i) => i.section === n) || (sectionPinned(c, n) && (!S.search.trim() || isNewSection(c, n))))];
   return names.map((name) => {
     const rows = items.filter((i) => (i.section || '') === name);
     if (!name) return rows.map(draw).join('');
@@ -1073,7 +1072,7 @@ function extraSettings(sw, sel) {
       <div class="set"><div class="txt">${esc(t('notify_seconds'))}<small>${Math.round(s.notify_seconds)} s</small></div><input type="range" data-set="notify_seconds" data-type="num" min="1" max="120" step="1" value="${s.notify_seconds}"></div>${sw('notify_sound')}
       <div class="set"><div class="txt">${esc(t('notify_volume'))}<small>${Math.round(s.notify_volume * 100)} %</small></div><input type="range" data-set="notify_volume" data-type="num" min="0" max="1" step="0.05" value="${s.notify_volume}">
         <button class="btn small" data-act="notify-test">${ICON.bell}${esc(t('notify_test'))}</button></div>${sw('taskbar_badge')}${sel('badge_scope', [['project', t('bs_project')], ['all', t('bs_all')]])}</div>
-    <div class="card" data-cat="shortcuts"><h2>${esc(t('s_shortcuts'))}</h2>${sel('hover_keys', [['plain', t('hk_plain')], ['shift', t('hk_shift')], ['alt', t('hk_alt')], ['ctrl', t('hk_ctrl')], ['off', t('hk_off')]])}${sw('global_shortcuts')}${sel('widget_effect', [['none', t('we_none')], ['blur', t('we_blur')], ['acrylic', t('we_acrylic')], ['system', t('we_system')]])}<div class="hint" style="margin:-4px 0 10px">${esc(t('we_hint2'))}</div>
+    <div class="card" data-cat="shortcuts"><h2>${esc(t('s_shortcuts'))}</h2>${sel('hover_keys', [['plain', t('hk_plain')], ['shift', t('hk_shift')], ['alt', t('hk_alt')], ['ctrl', t('hk_ctrl')], ['off', t('hk_off')]])}${sw('global_shortcuts')}${onWindows() ? `${sel('widget_effect', [['none', t('we_none')], ['blur', t('we_blur')], ['acrylic', t('we_acrylic')], ['system', t('we_system')]])}<div class="hint" style="margin:-4px 0 10px">${esc(t('we_hint2'))}</div>` : ''}
       <div class="set"><div class="txt">${esc(t('widget_opacity'))}<small>${Math.round(s.widget_opacity * 100)} % · ${esc(t('overlay_hint'))}</small></div><input type="range" data-set="widget_opacity" data-type="num" min="0.15" max="1" step="0.05" value="${s.widget_opacity}"></div>
       <div class="set"><div class="txt">${esc(t('overlay_width'))}<small>260 – 1200</small></div><input class="field num" data-set="overlay_width" data-type="num" value="${s.overlay_width}" inputmode="numeric"></div>
       <div class="set"><div class="txt"><small>${esc(t('sc_hint'))}</small></div></div>
@@ -1096,6 +1095,10 @@ function viewHelp() {
       ${T ? key(s.shortcut_overlay, 'shortcut_overlay') + key(s.shortcut_capture, 'shortcut_capture') + key([s.shortcut_validate, s.shortcut_fail, s.shortcut_skip, s.shortcut_ignore, s.shortcut_note].join('  '), 'hk_global') : ''}</div>
     <div class="card"><h2>${esc(t('help_mcp'))}</h2><div class="set col"><div class="txt"><small>${esc(t(cmd ? 'help_mcp_d' : 'help_mcp_none'))}</small></div>
       ${cmd ? `${line('Claude Code', cmd)}${line('ChatGPT Codex', codex)}<div class="txt"><small>${esc(t('help_mcp_chatgpt'))}</small></div>` : ''}</div></div>
+    <div class="card"><h2>${esc(t('help_rm'))}</h2><div class="set col"><div class="txt"><small>${esc(t('help_rm_d'))}</small></div>
+      <div class="txt"><small>${esc(t('help_rm_1'))}</small></div>${line('Claude Code', 'claude mcp list')}${line('ChatGPT Codex', 'codex mcp list')}
+      <div class="txt"><small>${esc(t('help_rm_2'))}</small></div>${line('Claude Code', 'claude mcp remove --scope user turingcheck')}${line('ChatGPT Codex', 'codex mcp remove turingcheck')}
+      <div class="txt"><small>${esc(t('help_rm_3'))}</small></div></div></div>
     <div class="card"><h2>${esc(t('help_data'))}</h2><div class="set col"><div class="txt"><small>${esc(t('help_data_d'))}</small></div><div class="mono" style="word-break:break-all">${esc(c.data_dir || '')}</div>
       ${T ? `<div><button class="btn small" data-act="open-path" data-text="${esc(c.data_dir || '')}">${ICON.folder}${esc(t('open_data_folder'))}</button></div>` : ''}</div>
       <div class="set"><div class="txt">TuringCheck ${esc(c.version)}<small>${esc(t('help_private'))}</small><small>${esc(t('help_license'))}</small></div></div></div></div>`;

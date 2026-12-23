@@ -38,17 +38,22 @@ pub fn beside_dir() -> Option<PathBuf> {
     program_dir().map(|d| adopt(d.join("TuringCheckData"), "CheckdeckData"))
 }
 
-/// Returns the TuringCheck folder of the user account.
-pub fn user_dir() -> Option<PathBuf> {
-    let home = |sub: &str| std::env::var("HOME").map(|h| PathBuf::from(h).join(sub));
-    let user = if cfg!(windows) {
-        std::env::var("APPDATA").map(PathBuf::from)
+/// Returns the folder where the programs of the user account keep their data.
+pub fn account_dir() -> Option<PathBuf> {
+    let home = |sub: &str| std::env::var("HOME").ok().map(|h| PathBuf::from(h).join(sub));
+    if cfg!(windows) {
+        std::env::var("APPDATA").ok().map(PathBuf::from)
     } else if cfg!(target_os = "macos") {
         home("Library/Application Support")
     } else {
-        std::env::var("XDG_CONFIG_HOME").map(PathBuf::from).or_else(|_| home(".config"))
-    };
-    user.ok().map(|d| adopt(d.join("TuringCheck"), "Checkdeck"))
+        // An empty or relative value must be ignored (XDG base directory specification).
+        std::env::var("XDG_CONFIG_HOME").ok().map(PathBuf::from).filter(|p| p.is_absolute()).or_else(|| home(".config"))
+    }
+}
+
+/// Returns the TuringCheck folder of the user account.
+pub fn user_dir() -> Option<PathBuf> {
+    account_dir().map(|d| adopt(d.join("TuringCheck"), "Checkdeck"))
 }
 
 /// Returns the file that remembers the chosen folder (`TURINGCHECK_LOCATION` replaces it, for the tests).
@@ -89,8 +94,48 @@ fn save_choice(entry: Value) -> Res<()> {
     write_atomic(&file, format!("{all:#}").as_bytes()).map_err(|e| format!("config_write|{e}"))
 }
 
+/// Returns true when the program was put in place by an installer, and is not a portable copy: its folder then belongs to
+/// the system, and an update or an uninstall may empty it.
+fn installed() -> bool {
+    let Some(dir) = program_dir() else { return false };
+    if cfg!(windows) {
+        dir.join("unins000.exe").is_file()
+    } else {
+        dir.starts_with("/usr") || dir.starts_with("/opt")
+    }
+}
+
+/// Moves the data that an earlier version kept beside an installed program to the folder of the user account; nothing
+/// happens when that folder already holds data, or when the copy fails.
+pub fn bring_data(beside: &Path, user: &Path) {
+    if !beside.join("config.json").is_file() || user.join("config.json").is_file() {
+        return;
+    }
+    // `config.json` goes last: a copy that stopped halfway is tried again at the next start.
+    for name in OWN.iter().rev().filter(|n| beside.join(n).exists()) {
+        if fs::create_dir_all(user).and_then(|_| copy_all(&beside.join(name), &user.join(name))).is_err() {
+            return;
+        }
+    }
+    remove_own(beside, false);
+}
+
+/// Deletes what TuringCheck wrote in a data folder, then the folder itself when nothing else is in it.
+fn remove_own(dir: &Path, keep_files: bool) {
+    for name in OWN.iter().filter(|n| !(keep_files && **n == "files")) {
+        let path = dir.join(name);
+        let _ = if path.is_dir() { fs::remove_dir_all(&path) } else { fs::remove_file(&path) };
+    }
+    let _ = fs::remove_dir(dir);
+}
+
+/// Returns the kind of folder used when the user chose nothing: `user` once installed, `beside` for a portable copy.
+fn default_kind() -> &'static str {
+    if installed() { "user" } else { "beside" }
+}
+
 /// Returns the data folder to use: `TURINGCHECK_DATA`, then the folder chosen by the user, then `TuringCheckData` next to
-/// the program, or the folder of the user account when that place cannot be written.
+/// a portable program, or the folder of the user account when the program is installed or its folder cannot be written.
 pub fn default_data_dir() -> PathBuf {
     if let Ok(custom) = std::env::var("TURINGCHECK_DATA") {
         if !custom.trim().is_empty() {
@@ -102,6 +147,14 @@ pub fn default_data_dir() -> PathBuf {
         return PathBuf::from(dir);
     }
     let beside = beside_dir();
+    if installed() {
+        if let Some(user) = user_dir() {
+            if let Some(old) = &beside {
+                bring_data(old, &user);
+            }
+            return user;
+        }
+    }
     if let Some(dir) = beside.as_ref().filter(|d| writable(d)) {
         return dir.clone();
     }
@@ -158,7 +211,8 @@ pub fn change(current: &Path, kind: &str, folder: &str, use_existing: bool, remo
     if a == b {
         return Ok(target);
     }
-    if a.starts_with(&format!("{b}\\")) || b.starts_with(&format!("{a}\\")) {
+    let sep = std::path::MAIN_SEPARATOR;
+    if a.starts_with(&format!("{b}{sep}")) || b.starts_with(&format!("{a}{sep}")) {
         return err("data_folder", "The new folder cannot be inside the old one, or the reverse");
     }
     if !writable(&target) {
@@ -177,7 +231,7 @@ pub fn change(current: &Path, kind: &str, folder: &str, use_existing: bool, remo
             copy_all(&current.join(name), &target.join(name)).map_err(|e| format!("data_copy|{e}"))?;
         }
     }
-    let default_again = kind == "beside";
+    let default_again = kind == default_kind();
     let old = if remove_old && !existing { json!(current.to_string_lossy()) } else { Value::Null };
     save_choice(if default_again && old.is_null() { Value::Null } else { json!({ "dir": target.to_string_lossy(), "remove": old }) })?;
     Ok(target)
@@ -192,10 +246,30 @@ pub fn finish_change(current: &Path) {
     }
     // The folder of the user account may also hold the embedded files, by a setting of its own.
     let shared = kind_of(&old) == "user" && Config::load(current).settings.files_location == "appdata";
-    for name in OWN.iter().filter(|n| !(shared && **n == "files")) {
-        let path = old.join(name);
-        let _ = if path.is_dir() { fs::remove_dir_all(&path) } else { fs::remove_file(&path) };
+    remove_own(&old, shared);
+    let _ = save_choice(if kind_of(current) == default_kind() { Value::Null } else { json!({ "dir": current.to_string_lossy() }) });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The data left beside an installed program goes to the user account once, and never replaces data already there.
+    #[test]
+    fn data_leaves_the_program_folder() {
+        let root = std::env::temp_dir().join(format!("turingcheck-move-{}", crate::util::new_id()));
+        let (beside, user) = (root.join("beside"), root.join("user"));
+        fs::create_dir_all(beside.join("files/p/attachments")).unwrap();
+        fs::write(beside.join("files/p/attachments/a.png"), "x").unwrap();
+        fs::write(beside.join("config.json"), "{}").unwrap();
+        bring_data(&beside, &user);
+        assert!(user.join("files/p/attachments/a.png").is_file() && user.join("config.json").is_file());
+        assert!(!beside.exists());
+        fs::create_dir_all(&beside).unwrap();
+        fs::write(beside.join("config.json"), "other").unwrap();
+        bring_data(&beside, &user);
+        assert_eq!(fs::read_to_string(user.join("config.json")).unwrap(), "{}");
+        assert!(beside.join("config.json").is_file());
+        fs::remove_dir_all(root).unwrap();
     }
-    let _ = fs::remove_dir(&old);
-    let _ = save_choice(if kind_of(current) == "beside" { Value::Null } else { json!({ "dir": current.to_string_lossy() }) });
 }
