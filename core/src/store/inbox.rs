@@ -28,7 +28,7 @@ pub const INBOXES: [Inbox; 7] = [
 ];
 
 /// The list whose parts are chosen by the user.
-pub const CUSTOM: Inbox = Inbox { id: "custom", version: "0.11.2", branch: "dev", commit: "" };
+pub const CUSTOM: Inbox = Inbox { id: "custom", version: "0.11.2", branch: "dev", commit: "02fcad5" };
 
 /// Every part of a list: its name, its group in the interface, and the level of the first list that holds it (8: the custom one only).
 pub const PARTS: [(&str, &str, usize); 34] = [
