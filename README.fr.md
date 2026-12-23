@@ -57,7 +57,7 @@ Programmes, écrits dans `release/` :
 build.bat
 ```
 
-Version portable et installeur, écrits dans `dist/` :
+Version portable et installeur, écrits dans `dist/<version>/` :
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File tools/package.ps1
@@ -71,7 +71,7 @@ Prérequis : [Rust](https://rustup.rs) (stable) et, sous Debian ou Ubuntu :
 sudo apt install build-essential pkg-config libwebkit2gtk-4.1-dev libdbus-1-dev libwayland-dev
 ```
 
-Programmes, écrits dans `release/`, puis paquets, écrits dans `dist/` (Debian ou Ubuntu seulement) :
+Programmes, écrits dans `release/`, puis paquets, écrits dans `dist/<version>/` (Debian ou Ubuntu seulement) :
 
 ```bash
 ./build.sh

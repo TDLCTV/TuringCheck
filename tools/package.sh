@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Builds TuringCheck on Linux, then writes in dist/ the portable package (tar.gz) and the Debian/Ubuntu package (deb).
+# Builds TuringCheck on Linux, then writes the portable package (tar.gz) and the Debian/Ubuntu package (deb)
+# in the folder of the version: dist/<version>/, or dist/nightly/<name>/ for a nightly.
 # Usage: tools/package.sh [--skip-build]
 # Build on the oldest system to support: the programs also run on newer ones, not on older ones.
 set -euo pipefail
@@ -25,7 +26,9 @@ name="TuringCheck-$version-linux-x64"
 stage="$(mktemp -d)"
 trap 'rm -rf "$stage"' EXIT
 chmod 755 "$stage"
-mkdir -p dist
+out="dist/$version"
+[ -z "${TURINGCHECK_NIGHTLY:-}" ] || out="dist/nightly/$version"
+mkdir -p "$out"
 
 # Portable package.
 portable="$stage/$name"
@@ -35,7 +38,7 @@ install -Dm644 app/icons/icon.png "$portable/turingcheck.png"
 for doc in README.md README.fr.md CHANGELOG.md LICENSE docs/MCP.md; do
     install -Dm644 "$doc" "$portable/$doc"
 done
-tar -C "$stage" --owner=0 --group=0 --numeric-owner -czf "dist/$name.tar.gz" "$name"
+tar -C "$stage" --owner=0 --group=0 --numeric-owner -czf "$out/$name.tar.gz" "$name"
 
 # Debian/Ubuntu package. Both programs stay in one folder: they look for each other there.
 deb="$stage/deb"
@@ -74,8 +77,8 @@ Description: Manual test checklists shared with AI assistants
  The assistant lists what only a human can check; you test, then validate or
  report a problem with a note or a screenshot.
 EOF
-dpkg-deb --root-owner-group --build "$deb" "dist/$name.deb" >/dev/null
+dpkg-deb --root-owner-group --build "$deb" "$out/$name.deb" >/dev/null
 
 for file in "$name.tar.gz" "$name.deb"; do
-    (cd dist && sha256sum "$file" | tee "$file.sha256")
+    (cd "$out" && sha256sum "$file" | tee "$file.sha256")
 done

@@ -1,4 +1,5 @@
-# Builds TuringCheck, then writes in dist/ the portable package (zip) and the installer (needs Inno Setup 6).
+# Builds TuringCheck, then writes the portable package (zip) and the installer (needs Inno Setup 6)
+# in the folder of the version: dist/<version>/, or dist/nightly/<name>/ for a nightly.
 # Usage: powershell -ExecutionPolicy Bypass -File tools/package.ps1 [-SkipBuild]
 param([switch]$SkipBuild)
 
@@ -34,7 +35,8 @@ $right = if ($env:TURINGCHECK_NIGHTLY) { $code.Contains($env:TURINGCHECK_NIGHTLY
 if (-not $right) { throw "The program already built is not ${version}: build again without -SkipBuild" }
 
 $name = "TuringCheck-$version-windows-x64"
-$stage = Join-Path $root "dist\$name"
+$out = Join-Path $root $(if ($env:TURINGCHECK_NIGHTLY) { "dist\nightly\$version" } else { "dist\$version" })
+$stage = Join-Path $out $name
 if (Test-Path $stage) { Remove-Item -Recurse -Force $stage }
 New-Item -ItemType Directory -Force $stage | Out-Null
 
@@ -48,7 +50,7 @@ foreach ($doc in 'README.md', 'README.fr.md', 'CHANGELOG.md', 'LICENSE', 'docs\M
     }
 }
 
-$zip = Join-Path $root "dist\$name.zip"
+$zip = Join-Path $out "$name.zip"
 if (Test-Path $zip) { Remove-Item -Force $zip }
 Compress-Archive -Path (Join-Path $stage '*') -DestinationPath $zip
 # Installer, from the same files as the portable package.
@@ -58,12 +60,12 @@ $iscc = @(
     "$env:ProgramFiles\Inno Setup 6\ISCC.exe"
 ) | Where-Object { Test-Path $_ } | Select-Object -First 1
 if ($iscc) {
-    & $iscc /Qp "/DMyVersion=$version" "/DStage=$stage" 'installer\turingcheck.iss'
+    & $iscc /Qp "/DMyVersion=$version" "/DStage=$stage" "/O$out" 'installer\turingcheck.iss'
     if ($LASTEXITCODE -ne 0) { throw 'Installer build failed' }
     $setup = "TuringCheck-$version-setup.exe"
-    $setupHash = (Get-FileHash (Join-Path $root "dist\$setup") -Algorithm SHA256).Hash
-    "$setupHash  $setup" | Out-File -Encoding ascii (Join-Path $root "dist\$setup.sha256")
-    Write-Output "Installer: $(Join-Path $root "dist\$setup")"
+    $setupHash = (Get-FileHash (Join-Path $out $setup) -Algorithm SHA256).Hash
+    "$setupHash  $setup" | Out-File -Encoding ascii (Join-Path $out "$setup.sha256")
+    Write-Output "Installer: $(Join-Path $out $setup)"
 } else {
     Write-Warning 'Inno Setup 6 not found: the installer was not built.'
 }
@@ -71,6 +73,6 @@ if ($iscc) {
 Remove-Item -Recurse -Force $stage
 
 $hash = (Get-FileHash $zip -Algorithm SHA256).Hash
-"$hash  $name.zip" | Out-File -Encoding ascii (Join-Path $root "dist\$name.zip.sha256")
+"$hash  $name.zip" | Out-File -Encoding ascii (Join-Path $out "$name.zip.sha256")
 Write-Output "Package: $zip"
 Write-Output "SHA-256: $hash"
