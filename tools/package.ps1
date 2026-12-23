@@ -15,7 +15,11 @@ $version = $match.Matches[0].Groups[1].Value
 if ($env:TURINGCHECK_NIGHTLY) { $version = $env:TURINGCHECK_NIGHTLY }
 
 # The programs given to others must not carry the folders of the machine that built them.
-$cargoHome = if ($env:CARGO_HOME) { $env:CARGO_HOME } else { Join-Path $env:USERPROFILE '.cargo' }
+# C libraries (aws-lc) write their full path in the program and ignore the Rust option below:
+# the dependencies are read from a folder whose path names nobody.
+$cargoHome = Join-Path $env:PUBLIC 'turingcheck-build\cargo'
+New-Item -ItemType Directory -Force $cargoHome | Out-Null
+$env:CARGO_HOME = $cargoHome
 $env:CARGO_ENCODED_RUSTFLAGS = @(
     "--remap-path-prefix=$cargoHome=cargo",
     "--remap-path-prefix=$root=.",
@@ -32,7 +36,14 @@ $bin = if ($env:CARGO_TARGET_DIR) { Join-Path $env:CARGO_TARGET_DIR 'release' } 
 # With -SkipBuild, the programs already there must be the ones asked for: a nightly must not leave as a release, nor the reverse.
 $code = [Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes((Join-Path (Resolve-Path $bin) 'turingcheck.exe')))
 $right = if ($env:TURINGCHECK_NIGHTLY) { $code.Contains($env:TURINGCHECK_NIGHTLY) } else { $code -notmatch '\d-nightly\.\d{8}' }
-if (-not $right) { throw "The program already built is not ${version}: build again without -SkipBuild" }
+if (-not $right -or -not $code.Contains($version)) { throw "The program already built is not ${version}: build again without -SkipBuild" }
+# Nothing leaves with the name of the Windows account that built it.
+foreach ($exe in 'turingcheck.exe', 'turingcheck-mcp.exe') {
+    $bytes = [IO.File]::ReadAllBytes((Join-Path (Resolve-Path $bin) $exe))
+    foreach ($text in [Text.Encoding]::ASCII.GetString($bytes), [Text.Encoding]::Unicode.GetString($bytes)) {
+        if ($text -match ('[\\/]Users[\\/]+' + [regex]::Escape($env:USERNAME) + '\b')) { throw "$exe contains the folder of the account that built it" }
+    }
+}
 
 $name = "TuringCheck-$version-windows-x64"
 $out = Join-Path $root $(if ($env:TURINGCHECK_NIGHTLY) { "dist\nightly\$version" } else { "dist\$version" })
