@@ -10,6 +10,8 @@ Set-Location $root
 $match = Select-String -Path 'Cargo.toml' -Pattern '^version\s*=\s*"([^"]+)"' | Select-Object -First 1
 if (-not $match) { throw 'Version not found in Cargo.toml' }
 $version = $match.Matches[0].Groups[1].Value
+# A nightly (tools/nightly.ps1) is built and named with its full name.
+if ($env:TURINGCHECK_NIGHTLY) { $version = $env:TURINGCHECK_NIGHTLY }
 
 # The programs given to others must not carry the folders of the machine that built them.
 $cargoHome = if ($env:CARGO_HOME) { $env:CARGO_HOME } else { Join-Path $env:USERPROFILE '.cargo' }
@@ -26,6 +28,11 @@ if (-not $SkipBuild) {
 }
 
 $bin = if ($env:CARGO_TARGET_DIR) { Join-Path $env:CARGO_TARGET_DIR 'release' } else { 'target\release' }
+# With -SkipBuild, the programs already there must be the ones asked for: a nightly must not leave as a release, nor the reverse.
+$code = [Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes((Join-Path (Resolve-Path $bin) 'turingcheck.exe')))
+$right = if ($env:TURINGCHECK_NIGHTLY) { $code.Contains($env:TURINGCHECK_NIGHTLY) } else { $code -notmatch '\d-nightly\.\d{8}' }
+if (-not $right) { throw "The program already built is not ${version}: build again without -SkipBuild" }
+
 $name = "TuringCheck-$version-windows-x64"
 $stage = Join-Path $root "dist\$name"
 if (Test-Path $stage) { Remove-Item -Recurse -Force $stage }

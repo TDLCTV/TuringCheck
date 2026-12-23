@@ -30,7 +30,7 @@ pub(super) fn config_value(cfg: &Config, ctx: &Ctx) -> Value {
     let tags = |path: &str| cfg.place_tags.get(&path_key(path)).cloned().unwrap_or_default();
     json!({
         "update_kind": update::kind(),
-        "version": env!("CARGO_PKG_VERSION"),
+        "version": update::CURRENT,
         "platform": std::env::consts::OS,
         "data_dir": ctx.data_dir.to_string_lossy(),
         "data_kind": location::kind_of(&ctx.data_dir),

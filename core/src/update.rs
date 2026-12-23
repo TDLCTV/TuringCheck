@@ -14,14 +14,21 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Mutex, MutexGuard};
 use std::time::Duration;
 
-/// Version of this program.
-pub const CURRENT: &str = env!("CARGO_PKG_VERSION");
-/// Where the releases are described.
+/// Version of this program. A nightly is built with its full name, for example `0.11.2-nightly.20261223`.
+pub const CURRENT: &str = match option_env!("TURINGCHECK_NIGHTLY") {
+    Some(name) => name,
+    None => env!("CARGO_PKG_VERSION"),
+};
+/// Where the latest release is described: GitHub never gives a nightly there.
 const API: &str = "https://api.github.com/repos/TDLCTV/TuringCheck/releases/latest";
+/// Where the last releases and nightlies are described, for the copies that are a nightly.
+const API_ALL: &str = "https://api.github.com/repos/TDLCTV/TuringCheck/releases?per_page=50";
 /// The only place files are taken from.
 const FILES: &str = "https://github.com/TDLCTV/TuringCheck/releases/download/";
-/// Page shown to the user.
-pub const PAGE: &str = "https://github.com/TDLCTV/TuringCheck/releases/latest";
+/// Page of the latest release.
+const PAGE: &str = "https://github.com/TDLCTV/TuringCheck/releases/latest";
+/// Page of every version, nightlies included.
+const PAGE_ALL: &str = "https://github.com/TDLCTV/TuringCheck/releases";
 /// Largest file accepted, in bytes.
 const MAX_FILE: u64 = 300 * 1024 * 1024;
 /// End of the names of the files replaced by a portable update, deleted at the next start.
@@ -57,14 +64,19 @@ fn ready() -> MutexGuard<'static, Option<Ready>> {
 }
 
 /// Returns the address of the releases and the start every file address must have. A debug build can use a local server.
-fn source() -> (String, String) {
+fn source(nightly: bool) -> (String, String) {
     #[cfg(debug_assertions)]
     if let Ok(base) = std::env::var("TURINGCHECK_UPDATE_TEST") {
         if base.starts_with("http://127.0.0.1:") {
-            return (format!("{base}/latest"), format!("{base}/download/"));
+            return (format!("{base}/{}", if nightly { "all" } else { "latest" }), format!("{base}/download/"));
         }
     }
-    (API.to_string(), FILES.to_string())
+    (if nightly { API_ALL } else { API }.to_string(), FILES.to_string())
+}
+
+/// Returns the page shown to the user: a nightly shows every version.
+pub fn page() -> &'static str {
+    if is_nightly(CURRENT) { PAGE_ALL } else { PAGE }
 }
 
 /// Returns how this copy can be updated: `installed`, `portable`, or `notify` when only the news can be given.
@@ -87,21 +99,60 @@ fn file_name(version: &str, kind: &str) -> Option<String> {
     }
 }
 
-/// Reads a version number made of three numbers (`v` in front is accepted).
-fn numbers(version: &str) -> Option<[u64; 3]> {
-    let parts: Vec<u64> = version.strip_prefix('v').unwrap_or(version).split('.').map(|p| p.parse().ok()).collect::<Option<_>>()?;
-    parts.try_into().ok()
+/// Rank of a version: its three numbers, whether it is final, then the day and the number of a nightly.
+type Rank = ([u64; 3], bool, [u64; 2]);
+
+/// Reads `1.2.3`, `1.2.3-nightly.20261223` or `1.2.3-nightly.20261223.2` (`v` in front is accepted).
+/// A nightly comes before the final version of the same number.
+fn rank(version: &str) -> Option<Rank> {
+    let list = |text: &str| text.split('.').map(|p| p.parse().ok()).collect::<Option<Vec<u64>>>();
+    let version = version.strip_prefix('v').unwrap_or(version);
+    let (base, night) = match version.split_once("-nightly.") {
+        Some((base, night)) => (base, Some(night)),
+        None => (version, None),
+    };
+    let numbers = list(base)?.try_into().ok()?;
+    match night.map(list) {
+        None => Some((numbers, true, [0, 0])),
+        Some(night) => match night?[..] {
+            [day] => Some((numbers, false, [day, 1])),
+            [day, n] => Some((numbers, false, [day, n])),
+            _ => None,
+        },
+    }
+}
+
+/// Returns true for the name of a nightly.
+pub fn is_nightly(version: &str) -> bool {
+    rank(version).is_some_and(|r| !r.1)
 }
 
 /// Returns true when a version comes after another one.
 pub fn is_newer(version: &str, than: &str) -> bool {
-    matches!((numbers(version), numbers(than)), (Some(a), Some(b)) if a > b)
+    matches!((rank(version), rank(than)), (Some(a), Some(b)) if a > b)
+}
+
+/// Returns true when a version can be offered to a copy: a nightly is only offered to a nightly.
+fn offered(version: &str, current: &str) -> bool {
+    is_newer(version, current) && (!is_nightly(version) || is_nightly(current))
+}
+
+/// Returns the version a nightly must be offered: the last final version when it is newer than this copy (a nightly is not
+/// meant to be kept then), else the last nightly.
+fn newest(list: &Value, current: &str, files: &str, kind: &str) -> Res<Value> {
+    let found = list.as_array().into_iter().flatten().filter_map(|v| read_release(v, files, kind).ok());
+    let order = |v: &Value| {
+        let version = v["version"].as_str().unwrap_or("");
+        (!is_nightly(version) && is_newer(version, current), rank(version))
+    };
+    found.max_by_key(order).ok_or_else(|| "update_none|No usable version was published".to_string())
 }
 
 /// Keeps what matters in the answer of GitHub; the file is left out when it cannot be trusted.
 fn read_release(v: &Value, files: &str, kind: &str) -> Res<Value> {
     let version = v["tag_name"].as_str().unwrap_or("").trim_start_matches('v').to_string();
-    if numbers(&version).is_none() || v["draft"] == true || v["prerelease"] == true {
+    // Only a nightly may be marked as a pre-release.
+    if rank(&version).is_none() || v["draft"] == true || (v["prerelease"] == true) != is_nightly(&version) {
         return err("update_answer", "The release has no usable version number");
     }
     let wanted = file_name(&version, kind);
@@ -143,12 +194,13 @@ fn load(data: &Path) -> Value {
 fn state(data: &Path, settings: &Settings) -> Value {
     let saved = load(data);
     let version = saved["latest"]["version"].as_str().unwrap_or("");
-    let newer = is_newer(version, CURRENT);
+    let newer = offered(version, CURRENT);
     let downloaded = ready().as_ref().is_some_and(|r| r.version == version && r.file.is_file());
     json!({
         "current": CURRENT,
         "kind": kind(),
-        "page": PAGE,
+        "page": page(),
+        "nightly": is_nightly(CURRENT),
         "checked": saved["checked"].as_u64().unwrap_or(0),
         "latest": if newer { saved["latest"].clone() } else { Value::Null },
         "skipped": newer && settings.update_skip == version,
@@ -159,7 +211,7 @@ fn state(data: &Path, settings: &Settings) -> Value {
     })
 }
 
-/// Asks GitHub for the latest version, unless the last look is recent enough and `force` is false.
+/// Asks GitHub for the latest version (a nightly looks among the nightlies and the final versions), unless the last look is recent enough and `force` is false.
 fn check(data: &Path, settings: &Settings, force: bool) -> Res<()> {
     let last = load(data)["checked"].as_u64().unwrap_or(0);
     let now = now_secs();
@@ -167,11 +219,12 @@ fn check(data: &Path, settings: &Settings, force: bool) -> Res<()> {
     if !force && (!settings.update_auto || recent) {
         return Ok(());
     }
-    let (api, files) = source();
+    let nightly = is_nightly(CURRENT);
+    let (api, files) = source(nightly);
     let mut answer = get(&api, 30)?;
     let text = answer.body_mut().with_config().limit(4 * 1024 * 1024).read_to_string().map_err(|e| format!("update_network|{e}"))?;
     let v: Value = serde_json::from_str(&text).map_err(|e| format!("update_answer|{e}"))?;
-    let latest = read_release(&v, &files, kind())?;
+    let latest = if nightly { newest(&v, CURRENT, &files, kind())? } else { read_release(&v, &files, kind())? };
     let saved = json!({ "checked": now, "latest": latest });
     write_atomic(&data.join("update.json"), format!("{saved:#}").as_bytes()).map_err(|e| format!("config_write|{e}"))
 }
@@ -193,10 +246,10 @@ fn hex(bytes: &[u8]) -> String {
 fn download(data: &Path) -> Res<()> {
     let latest = load(data)["latest"].clone();
     let version = latest["version"].as_str().unwrap_or("").to_string();
-    if !is_newer(&version, CURRENT) {
+    if !offered(&version, CURRENT) {
         return err("update_none", "There is no newer version");
     }
-    let (_, files) = source();
+    let (_, files) = source(false);
     // The saved answer is checked again: the file could have been changed since.
     let f = &latest["file"];
     let (Some(name), Some(url), Some(sha), Some(size)) = (file_name(&version, kind()), f["url"].as_str(), f["sha256"].as_str(), f["size"].as_u64()) else {
@@ -376,7 +429,36 @@ mod tests {
     fn versions_are_compared_as_numbers() {
         assert!(is_newer("0.11.0", "0.9.9") && is_newer("v1.0.0", "0.11.0"));
         assert!(!is_newer("0.11.0", "0.11.0") && !is_newer("0.9.0", "0.10.0"));
+        assert!(!is_newer("1.0.0-nightly", "0.1.0") && !is_newer("1.0.0-nightly.1.2.3", "0.1.0"));
         assert!(!is_newer("1.0.0-beta", "0.1.0") && !is_newer("", "0.1.0") && !is_newer("9.9", "0.1.0"));
+    }
+
+    /// A nightly comes before the final version of its number, after the earlier ones, and is only offered to a nightly.
+    #[test]
+    fn nightlies_have_their_place() {
+        let night = "0.11.2-nightly.20261223";
+        assert!(is_newer("0.11.2", night) && is_newer(night, "0.11.1") && !is_newer(night, "0.11.2"));
+        assert!(is_newer("0.11.2-nightly.20261224", night) && is_newer("0.11.2-nightly.20261223.2", night) && is_newer("0.11.2-nightly.20261223.10", "0.11.2-nightly.20261223.2"));
+        assert!(offered("0.11.3-nightly.20270101", night) && offered("0.11.2", night) && !offered("0.11.3-nightly.20270101", "0.11.2"));
+        assert!(is_nightly(night) && !is_nightly("0.11.2"));
+    }
+
+    /// A nightly looks at the whole list: a newer final version first, else the last nightly; drafts and odd names are left out.
+    #[test]
+    fn a_nightly_finds_both_kinds() {
+        let one = |tag: &str, pre: bool| json!({ "tag_name": tag, "prerelease": pre, "assets": [] });
+        let last = |list: Value| newest(&list, "0.11.2-nightly.20261222", FILES, "installed").map(|v| v["version"].as_str().unwrap().to_string());
+        assert_eq!(last(json!([one("v0.11.2-nightly.20261223", true), one("v0.11.2", false), one("v0.11.0", false)])).unwrap(), "0.11.2");
+        assert_eq!(last(json!([one("v0.11.3-nightly.20270101", true), one("v0.11.2", false)])).unwrap(), "0.11.2");
+        assert_eq!(last(json!([one("v0.11.1", false), one("v0.11.3-nightly.20270102", true), one("v0.11.3-nightly.20270101", true)])).unwrap(), "0.11.3-nightly.20270102");
+        assert_eq!(last(json!([one("v0.12.0", true), one("test", true), { "tag_name": "v0.13.0", "draft": true }, one("v0.11.2", false)])).unwrap(), "0.11.2");
+        assert!(last(json!([])).unwrap_err().starts_with("update_none"));
+        // The file of a nightly carries its full name.
+        let (name, sha) = ("TuringCheck-0.11.2-nightly.20261223-setup.exe", format!("sha256:{}", "a".repeat(64)));
+        let mut v = release(name, &format!("{FILES}v0.11.2-nightly.20261223/{name}"), json!(sha));
+        v["tag_name"] = json!("v0.11.2-nightly.20261223");
+        v["prerelease"] = json!(true);
+        assert_eq!(newest(&json!([v]), "0.11.1", FILES, "installed").unwrap()["file"]["name"], name);
     }
 
     /// Builds the answer of GitHub for one file.
@@ -450,7 +532,7 @@ mod tests {
         std::thread::spawn(move || {
             let mut downloads = 0;
             for request in server.incoming_requests() {
-                let body = if request.url() == "/latest" { answer.to_string() } else { downloads += 1; if downloads == 1 { "0123456789".into() } else { "012345678X".into() } };
+                let body = if request.url() == "/latest" { answer.to_string() } else if request.url() == "/all" { json!([answer]).to_string() } else { downloads += 1; if downloads == 1 { "0123456789".into() } else { "012345678X".into() } };
                 let _ = request.respond(tiny_http::Response::from_string(body));
             }
         });

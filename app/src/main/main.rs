@@ -75,7 +75,7 @@ fn install_update(app: AppHandle, state: State<AppState>) -> Result<(), String> 
 #[tauri::command(async)]
 fn open_releases() -> Result<(), String> {
     let mut command = Command::new(if cfg!(windows) { "explorer" } else if cfg!(target_os = "macos") { "open" } else { "xdg-open" });
-    let mut child = command.arg(update::PAGE).spawn().map_err(|e| format!("reveal|{e}"))?;
+    let mut child = command.arg(update::page()).spawn().map_err(|e| format!("reveal|{e}"))?;
     std::thread::spawn(move || child.wait());
     Ok(())
 }

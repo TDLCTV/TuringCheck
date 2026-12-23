@@ -9,6 +9,8 @@ root="$PWD"
 # The version is the one of the Cargo workspace.
 version="$(sed -n 's/^version *= *"\([^"]*\)".*/\1/p' Cargo.toml | head -n 1)"
 [ -n "$version" ] || { echo "Version not found in Cargo.toml" >&2; exit 1; }
+# A nightly is built and named with its full name; Debian puts "~" before the final version.
+version="${TURINGCHECK_NIGHTLY:-$version}"
 [ "$(uname -m)" = "x86_64" ] || { echo "Only x86_64 is packaged for now" >&2; exit 1; }
 
 # The programs given to others must not carry the folders of the machine that built them.
@@ -59,7 +61,7 @@ depends="$(cd "$stage/shlibs" && dpkg-shlibdeps -O "$deb/usr/lib/turingcheck/tur
 mkdir -p "$deb/DEBIAN"
 cat > "$deb/DEBIAN/control" <<EOF
 Package: turingcheck
-Version: $version
+Version: ${version/-nightly/~nightly}
 Section: devel
 Priority: optional
 Architecture: amd64

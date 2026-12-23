@@ -60,11 +60,16 @@ const MODULE_GROUPS = [
   { name: 'code', icon: 'branch', modules: [{ key: 'module_git', access: 'read', options: ['git_stamp', 'git_stale'] }] },
 ];
 
+/** Returns the badge that tells what a module reaches. */
+function accessBadge(access) {
+  return `<span class="badge ${access === 'net' ? 'ai' : 'ok'}">${esc(t(`ma_${access}`))}</span>`;
+}
+
 /** Returns the optional modules under the title of their group, each with what it reaches and its own settings. */
 function modulesHtml(sw) {
   const s = S.config.settings;
-  return MODULE_GROUPS.map((g) => `<div class="mod-group"><h3>${ICON[g.icon]}${esc(t(`mg_${g.name}`))}</h3><span class="hint">${esc(t(`mg_${g.name}_d`))}</span></div>
-    ${g.modules.map((m) => `${sw(m.key)}<div class="hint mod-hint"><span class="chip">${esc(t(`ma_${m.access}`))}</span> ${esc(t(`${m.key}_hint`))}</div>${s[m.key] ? m.options.map(sw).join('') : ''}`).join('')}`).join('');
+  return (isNightly() ? `<div class="hint mod-hint">${esc(t('demo_note'))}</div>` : '') + [...MODULE_GROUPS, ...demoGroups()].map((g) => `<div class="mod-group"><h3>${ICON[g.icon]}${esc(t(`mg_${g.name}`))}</h3><span class="hint">${esc(t(`mg_${g.name}_d`))}</span></div>
+    ${g.modules.map((m) => `${sw(m.key)}<div class="hint mod-hint">${accessBadge(m.access)} ${esc(t(`${m.key}_hint`))}</div>${s[m.key] ? m.options.map(sw).join('') : ''}`).join('')}${demoModulesHtml(g.name)}`).join('');
 }
 
 /** Returns the HTML of the Settings screen. */

@@ -11,7 +11,7 @@ function renderSidebar() {
       <i class="dot ${p.linked ? 'on' : p.initialized || removable ? 'half' : ''}" title="${esc(t(p.linked ? 'dot_linked' : p.initialized || removable ? 'dot_unlinked' : 'dot_none'))}"></i><span class="n">${esc(p.name)}</span>${tagsHtml(p.tags)}${badgeHtml(p.path)}
       ${p.hidden ? `<span class="icon-btn x" data-act="unhide-project" title="${esc(t('proj_unhide'))}">${ICON.eye}</span>` : ''}${removable ? `<span class="icon-btn x" data-act="remove-project" title="${esc(t('remove_from_list'))}">${ICON.x}</span>` : ''}</button>`;
   $('#sidebar').innerHTML = `
-    <div class="brand"><div class="brand-mark">${ICON.check}</div><div><b>TuringCheck</b><small>v${esc(S.config.version)}</small></div></div>
+    <div class="brand"><div class="brand-mark">${ICON.check}</div><div><b>TuringCheck</b><small>v${esc(S.config.version)}</small></div></div>${nightlyHtml(false)}
     <div class="side-actions">
       <button class="btn primary" data-act="open-project">${ICON.folder}${esc(t('open_project'))}</button>
       <button class="btn" data-act="open-workspace">${ICON.layers}${esc(t('open_workspace'))}</button>
