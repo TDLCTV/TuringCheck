@@ -1,0 +1,259 @@
+/* TuringCheck — labels on everything: coloured chips, quick menu, filter, and the manager of the settings. */
+
+'use strict';
+
+Object.assign(window.I18N.en, {
+  tag_bug: 'bug', tag_critical: 'critical', 'tag_to-test': 'to test', 'tag_in-progress': 'in progress', tag_done: 'done', tag_cosmetic: 'cosmetic', tag_question: 'question',
+  tag_quick: 'Put a label', tag_other: 'Other labels…', tag_manage: 'Manage the labels…', tag_all: 'All labels', tag_filter: 'Only show what carries this label',
+  s_tags: 'Labels', cat_tags_d: 'Names and colours of your labels', tm_hint: 'Labels can be put on everything: lines, checklists, sections, notes, files, journal, projects. The AI can use them too.',
+  tm_quick: 'In the quick menu', tm_uses: '{n} use(s)', tm_new: 'New label', tm_add: 'Add', tm_unlisted: 'Used but not in the list', tm_color: 'Colour', tm_up: 'Move up',
+  tm_del_t: 'Delete the label "{name}"?', tm_del_where: 'Where', tm_del_list: 'From the list only (what carries it keeps it)', tm_del_all: 'From the list and from everything that carries it',
+  tm_renamed: 'Label renamed on {n} element(s)', tm_deleted: 'Label deleted from {n} element(s)', tm_exists: 'This label already exists.', tm_reset: 'Put the first labels back', u_replace_tag: 'label changed everywhere', u_batch: 'action on several elements',
+  err_section_missing: 'This section no longer exists.', err_entry_missing: 'This entry no longer exists.', err_note_missing: 'This note no longer exists.',
+});
+Object.assign(window.I18N.fr, {
+  tag_bug: 'bug', tag_critical: 'critique', 'tag_to-test': 'à tester', 'tag_in-progress': 'en cours', tag_done: 'terminé', tag_cosmetic: 'cosmétique', tag_question: 'question',
+  tag_quick: 'Poser une étiquette', tag_other: 'Autres étiquettes…', tag_manage: 'Gérer les étiquettes…', tag_all: 'Toutes les étiquettes', tag_filter: 'Ne montrer que ce qui porte cette étiquette',
+  s_tags: 'Étiquettes', cat_tags_d: 'Noms et couleurs de vos étiquettes', tm_hint: 'Une étiquette se pose partout : lignes, checklists, catégories, notes, fichiers, journal, projets. L\'IA peut aussi s\'en servir.',
+  tm_quick: 'Dans le menu rapide', tm_uses: '{n} utilisation(s)', tm_new: 'Nouvelle étiquette', tm_add: 'Ajouter', tm_unlisted: 'Utilisées mais absentes de la liste', tm_color: 'Couleur', tm_up: 'Monter',
+  tm_del_t: 'Supprimer l\'étiquette « {name} » ?', tm_del_where: 'Où', tm_del_list: 'De la liste seulement (ce qui la porte la garde)', tm_del_all: 'De la liste et de tout ce qui la porte',
+  tm_renamed: 'Étiquette renommée sur {n} élément(s)', tm_deleted: 'Étiquette retirée de {n} élément(s)', tm_exists: 'Cette étiquette existe déjà.', tm_reset: 'Remettre les étiquettes de départ', u_replace_tag: 'étiquette changée partout', u_batch: 'action sur plusieurs éléments',
+  err_section_missing: 'Cette catégorie n\'existe plus.', err_entry_missing: 'Cette entrée n\'existe plus.', err_note_missing: 'Cette note n\'existe plus.',
+});
+
+/** Number of uses of each label, read when the manager opens: `null` until then. */
+const TAGS = { usage: null, busy: false };
+
+/** Returns the entry of a label in the catalogue, if it is there. */
+function tagDef(name) {
+  return S.config.settings.tag_catalog.find((x) => x.name.toLowerCase() === String(name).toLowerCase());
+}
+
+/** Returns the name shown for a label: the ones TuringCheck comes with are translated. */
+function tagName(name) {
+  const key = `tag_${String(name).toLowerCase()}`;
+  return Object.hasOwn(window.I18N.en, key) && TAG_FIRST.includes(key.slice(4)) ? t(key) : name;
+}
+
+/** Labels TuringCheck comes with. */
+const TAG_FIRST = ['bug', 'critical', 'to-test', 'in-progress', 'done', 'cosmetic', 'question'];
+
+/** Returns the label a typed name stands for: the translated name of a first label gives that label. */
+function tagFromText(text) {
+  const clean = String(text).trim().replace(/^#+/, '').trim();
+  const low = clean.toLowerCase();
+  const first = TAG_FIRST.find((x) => x === low || window.I18N.en[`tag_${x}`] === low || window.I18N.fr[`tag_${x}`] === low);
+  if (first) return first;
+  const known = tagDef(clean);
+  return known ? known.name : clean;
+}
+
+/** Returns the coloured chips of some labels. */
+function tagsHtml(tags) {
+  return (tags || []).map((x) => { const d = tagDef(x); return `<span class="tag" ${d ? `style="--tag:${esc(d.color)}"` : ''}>${esc(tagName(x))}</span>`; }).join('');
+}
+
+/** Returns the folder of the configuration a path names: a project or a workspace. */
+function placeOf(path) {
+  const same = (p) => p.path.toLowerCase() === path.toLowerCase();
+  return S.config.projects.find(same) || S.config.workspaces.find(same) || S.config.workspaces.flatMap((w) => w.projects).find(same);
+}
+
+/** Returns the labels an element carries now. `target` names one element, folders (`paths`) or a selection (`targets`). */
+function tagsOf(target) {
+  if (target.targets || target.paths) {
+    // Several elements: only what they all carry is shown as chosen.
+    const all = (target.targets || target.paths).map((x) => (target.paths ? (placeOf(x) || {}).tags || [] : tagsOf(x)));
+    return all.length ? all[0].filter((x) => all.every((l) => l.some((y) => y.toLowerCase() === x.toLowerCase()))) : [];
+  }
+  if (target.kind === 'journal') return (J.list.find((e) => e.id === target.entry) || {}).tags || [];
+  if (target.kind === 'archive') return ((S.archive.find((e) => e.id === target.entry) || {}).item || {}).tags || [];
+  const c = S.project.checklists.find((x) => x.id === target.checklist);
+  if (!c) return [];
+  if (target.kind === 'checklist') return c.tags || [];
+  if (target.kind === 'section') return ((c.sections || []).find((s) => s.name === target.section) || {}).tags || [];
+  const item = c.items.find((i) => i.id === target.item);
+  if (!item) return [];
+  if (target.kind === 'note') return (item.notes.find((n) => n.id === target.note) || {}).tags || [];
+  if (target.kind === 'file') return (item.notes.flatMap((n) => n.attachments).find((a) => a.file === target.file) || {}).tags || [];
+  return item.tags || [];
+}
+
+/** Changes the labels of an element, of folders or of a selection, then redraws. */
+async function changeTags(target, change) {
+  if (target.paths) {
+    try { S.config = await api('set_place_tags', { paths: target.paths, ...change }); } catch (e) { toast(errText(e), { type: 'bad' }); return; }
+    render();
+    return;
+  }
+  const out = target.targets ? await act('batch', { action: 'tags', targets: target.targets, ...change }) : await act('set_tags', { ...target, ...change });
+  if (!out) return;
+  const kind = target.targets ? target.targets[0].kind : target.kind;
+  if (kind === 'journal') await loadJournal();
+  if (kind === 'archive') await loadArchive();
+  render();
+}
+
+/** Returns the quick menu of labels: one click puts or removes a label, the menu stays open. */
+function tagMenu(target, x, y) {
+  const now = tagsOf(target).map((n) => n.toLowerCase());
+  const again = () => showMenu(x, y, tagMenu(target, x, y));
+  const quick = S.config.settings.tag_catalog.filter((d) => d.quick || now.includes(d.name.toLowerCase()));
+  const extra = tagsOf(target).filter((n) => !tagDef(n)).map((name) => ({ name, color: '' }));
+  return [
+    ...[...quick, ...extra].map((d) => {
+      const on = now.includes(d.name.toLowerCase());
+      return { label: tagName(d.name), color: d.color || '#8d92a6', cls: on ? 'tag-on' : '', fn: async () => { await changeTags(target, on ? { remove: [d.name] } : { add: [d.name] }); again(); } };
+    }),
+    '-',
+    { label: t('tag_other'), icon: 'edit', fn: () => typeTags(target) },
+    { label: t('tag_manage'), icon: 'gear', fn: () => { SET.cat = 'tags'; SET.search = ''; TAGS.usage = null; showView('settings'); } },
+  ];
+}
+
+/** Asks for the labels as a text: every label of the element, or the ones to add to a selection. */
+async function typeTags(target) {
+  const many = !!(target.targets || (target.paths && target.paths.length > 1));
+  const out = await modal({ title: t('tags'), fields: [{ key: 'tags', label: t('tags_hint'), value: many ? '' : tagsOf(target).map(tagName).join(', ') }] });
+  if (!out) return;
+  const list = out.tags.split(',').map(tagFromText).filter(Boolean);
+  await changeTags(target, many ? { add: list } : { tags: list });
+}
+
+/** Returns the entry "Labels" of a right-click menu; it opens the quick menu at the same place. */
+function tagEntry(target) {
+  return { label: t('tags_edit'), icon: 'tag', fn: () => {
+    const menu = $('#menu'), zoom = S.config.settings.ui_scale;
+    const x = parseFloat(menu.style.left) * zoom, y = parseFloat(menu.style.top) * zoom;
+    showMenu(x, y, tagMenu(target, x, y));
+  } };
+}
+
+/* ---------- Filter ---------- */
+
+/** Forgets the chosen label when nothing carries it any more in this project. */
+function checkTagFilter() {
+  if (S.tag && !projectTags().some((x) => x.toLowerCase() === S.tag.toLowerCase())) S.tag = '';
+}
+
+/** Lists the labels used on the Tests screen of the open project. */
+function projectTags() {
+  const seen = new Map();
+  const add = (tags) => (tags || []).forEach((x) => { if (!seen.has(x.toLowerCase())) seen.set(x.toLowerCase(), x); });
+  for (const c of S.project.checklists) {
+    add(c.tags);
+    (c.sections || []).forEach((s) => add(s.tags));
+    c.items.forEach((i) => { add(i.tags); i.notes.forEach((n) => { add(n.tags); n.attachments.forEach((a) => add(a.tags)); }); });
+  }
+  (S.archive || []).forEach((e) => add(e.item.tags));
+  return [...seen.values()].sort((a, b) => tagName(a).localeCompare(tagName(b)));
+}
+
+/** Returns true when a line carries the chosen label, itself or through its checklist, its section, a note or a file. */
+function tagMatch(item, c) {
+  if (!S.tag) return true;
+  const has = (tags) => (tags || []).some((x) => x.toLowerCase() === S.tag.toLowerCase());
+  return has(item.tags) || item.notes.some((n) => has(n.tags) || n.attachments.some((a) => has(a.tags)))
+    || (!!c && (has(c.tags) || (c.sections || []).some((s) => s.name === item.section && has(s.tags))));
+}
+
+/** Returns the list that filters by label, when the project uses labels. */
+function tagFilterHtml() {
+  const used = projectTags();
+  if (!used.length) return '';
+  return `<select class="field origin-sel" data-tag-filter title="${esc(t('tag_filter'))}"><option value="">${esc(t('tag_all'))}</option>${used.map((x) => `<option value="${esc(x)}" ${S.tag && S.tag.toLowerCase() === x.toLowerCase() ? 'selected' : ''}>${esc(tagName(x))}</option>`).join('')}</select>`;
+}
+
+/* ---------- Manager ---------- */
+
+/** Returns the settings card that manages the labels. */
+function tagSettings() {
+  const list = S.config.settings.tag_catalog;
+  const uses = (name) => { const u = TAGS.usage && TAGS.usage.find((x) => x.name.toLowerCase() === name.toLowerCase()); return u ? u.count : 0; };
+  const count = (name) => (TAGS.usage ? `<small class="tm-uses">${esc(t('tm_uses', { n: uses(name) }))}</small>` : '');
+  const other = (TAGS.usage || []).filter((x) => !tagDef(x.name));
+  return `<div class="card" data-cat="tags"><h2>${esc(t('s_tags'))}</h2><div class="hint" style="margin:-2px 0 10px">${esc(t('tm_hint'))}</div>
+    ${list.map((d, i) => `<div class="set tm-row" data-tm="${i}"><input type="color" data-tm-color value="${esc(d.color)}" title="${esc(t('tm_color'))}">
+      <input class="field tm-name" data-tm-name value="${esc(tagName(d.name))}" maxlength="30" spellcheck="false">${count(d.name)}<span class="spacer"></span>
+      <label class="tm-quick"><input type="checkbox" data-tm-quick ${d.quick ? 'checked' : ''}> ${esc(t('tm_quick'))}</label>
+      <button class="icon-btn up" data-act="tm-up" title="${esc(t('tm_up'))}" ${i ? '' : 'disabled'}>${ICON.chev}</button><button class="icon-btn" data-act="tm-del" title="${esc(t('delete'))}">${ICON.trash}</button></div>`).join('')}
+    <div class="set tm-row"><input type="color" id="tm-color" value="#7c6cff" title="${esc(t('tm_color'))}"><input class="field tm-name" id="tm-new" placeholder="${esc(t('tm_new'))}" maxlength="30" spellcheck="false"><button class="btn small primary" data-act="tm-add">${ICON.plus}${esc(t('tm_add'))}</button><span class="spacer"></span><button class="btn small ghost" data-act="tm-reset">${ICON.undo}${esc(t('tm_reset'))}</button></div>
+    ${other.length ? `<div class="set"><div class="txt"><small>${esc(t('tm_unlisted'))}</small></div>${other.slice(0, 60).map((x) => `<button class="tag add" data-act="tm-list" data-name="${esc(x.name)}">${ICON.plus}${esc(x.name)} · ${x.count}</button>`).join('')}</div>` : ''}</div>`;
+}
+
+/** Counts the uses of each label in every known project, once each time the manager opens. */
+async function loadTagUsage() {
+  if (TAGS.busy || TAGS.usage) return;
+  TAGS.busy = true;
+  TAGS.usage = await api('tag_usage').catch(() => []);
+  TAGS.busy = false;
+  if (S.view === 'settings' && !$('.tm-name:focus')) render();
+}
+
+/** Saves the catalogue of labels. */
+async function saveCatalog(list) {
+  await quietSettings({ tag_catalog: list });
+  render();
+}
+
+/** Renames a label everywhere, or removes it (`to` empty), with a way back. */
+async function replaceTag(from, to, catalogOnly = false) {
+  let out;
+  try { out = await api('replace_tag', { from, to, catalog_only: catalogOnly }); } catch (e) { toast(errText(e), { type: 'bad' }); return; }
+  S.config = out.config;
+  TAGS.usage = null;
+  const refresh = async () => { TAGS.usage = null; if (S.project) await act('open_project', {}); if (S.view === 'journal') await loadJournal(); render(); };
+  await refresh();
+  toast(t(to ? 'tm_renamed' : 'tm_deleted', { n: out.count }), { action: { label: t('undo'), fn: async () => {
+    try { S.config = await api('restore_tags', { before: out.before, changed: out.changed }); } catch (e) { toast(errText(e), { type: 'bad' }); }
+    await refresh();
+  } } });
+}
+
+/** Runs the buttons of the manager; returns true when the action was handled. */
+async function tagAction(name, el) {
+  const list = S.config.settings.tag_catalog.map((d) => ({ ...d }));
+  const row = el.closest('[data-tm]');
+  const i = row ? Number(row.dataset.tm) : -1;
+  switch (name) {
+    case 'tm-add': {
+      const text = tagFromText($('#tm-new').value);
+      if (!text) { $('#tm-new').focus(); return true; }
+      if (tagDef(text)) { toast(t('tm_exists'), { type: 'bad' }); return true; }
+      await saveCatalog([...list, { name: text, color: $('#tm-color').value, quick: true }]);
+      return true;
+    }
+    case 'tm-list': await saveCatalog([...list, { name: el.dataset.name, color: '#7c6cff', quick: true }]); return true;
+    case 'tm-up': list.splice(i - 1, 0, ...list.splice(i, 1)); await saveCatalog(list); return true;
+    case 'tm-reset': await saveCatalog([...S.config.defaults.tag_catalog, ...list.filter((d) => !S.config.defaults.tag_catalog.some((x) => x.name === d.name))]); return true;
+    case 'tm-del': {
+      const out = await modal({ title: t('tm_del_t', { name: tagName(list[i].name) }), ok: t('delete'), danger: true, fields: [{ key: 'where', label: t('tm_del_where'), value: 'list', options: [['list', t('tm_del_list')], ['all', t('tm_del_all')]] }] });
+      if (out) await replaceTag(list[i].name, '', out.where === 'list');
+      return true;
+    }
+    default: return false;
+  }
+}
+
+document.addEventListener('change', async (e) => {
+  if (!e.target.matches) return;
+  if (e.target.matches('[data-tag-filter]')) { S.tag = e.target.value; sessionSoon(); render(); return; }
+  const row = e.target.closest('[data-tm]');
+  if (!row) return;
+  const list = S.config.settings.tag_catalog.map((d) => ({ ...d }));
+  const d = list[Number(row.dataset.tm)];
+  if (e.target.matches('[data-tm-color]')) { d.color = e.target.value; await saveCatalog(list); }
+  if (e.target.matches('[data-tm-quick]')) { d.quick = e.target.checked; await saveCatalog(list); }
+  if (e.target.matches('[data-tm-name]')) {
+    const next = tagFromText(e.target.value);
+    if (!next || next === d.name) { render(); return; }
+    if (tagDef(next) && next.toLowerCase() !== d.name.toLowerCase()) { toast(t('tm_exists'), { type: 'bad' }); render(); return; }
+    await replaceTag(d.name, next);
+  }
+});
+
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Enter' || !e.target.matches) return;
+  if (e.target.matches('#tm-new')) { e.preventDefault(); tagAction('tm-add', e.target); }
+  if (e.target.matches('[data-tm-name]')) { e.preventDefault(); e.target.blur(); }
+});

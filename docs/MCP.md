@@ -54,6 +54,8 @@ Nothing to do: the instruction written by TuringCheck tells the assistant to pre
 | `turingcheck_add_lines` | Adds lines to a checklist |
 | `turingcheck_line` | Reads one line with all its notes |
 | `turingcheck_note` | Adds a note from the assistant |
+| `turingcheck_tags` | Reads the labels of the project, or puts and removes them on any element |
+| `turingcheck_organize` | Moves lines to another checklist, a new one, or another section |
 | `turingcheck_close` | Closes a line: archived, "to confirm" or "to re-test", following your settings |
 
 The project is the folder where the assistant works. It can give another folder with the `project` argument.

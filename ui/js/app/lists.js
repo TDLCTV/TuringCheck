@@ -1,0 +1,200 @@
+/* TuringCheck — sidebar and checklists */
+
+'use strict';
+
+/* ---------- Screens ---------- */
+
+/** Draws the left column: actions, projects and workspaces. */
+function renderSidebar() {
+  const cur = S.project ? S.project.path.toLowerCase() : '';
+  const row = (p, removable) => `<button class="proj ${p.hidden ? 'masked' : ''} ${p.path.toLowerCase() === cur ? 'active' : ''} ${p.exists === false ? 'gone' : ''}" data-act="select-project" data-path="${esc(p.path)}" title="${esc(p.path)}${p.exists === false ? ` (${t('missing')})` : ''}">
+      <i class="dot ${p.linked ? 'on' : p.initialized || removable ? 'half' : ''}" title="${esc(t(p.linked ? 'dot_linked' : p.initialized || removable ? 'dot_unlinked' : 'dot_none'))}"></i><span class="n">${esc(p.name)}</span>${tagsHtml(p.tags)}${badgeHtml(p.path)}
+      ${p.hidden ? `<span class="icon-btn x" data-act="unhide-project" title="${esc(t('proj_unhide'))}">${ICON.eye}</span>` : ''}${removable ? `<span class="icon-btn x" data-act="remove-project" title="${esc(t('remove_from_list'))}">${ICON.x}</span>` : ''}</button>`;
+  $('#sidebar').innerHTML = `
+    <div class="brand"><div class="brand-mark">${ICON.check}</div><div><b>TuringCheck</b><small>v${esc(S.config.version)}</small></div></div>
+    <div class="side-actions">
+      <button class="btn primary" data-act="open-project">${ICON.folder}${esc(t('open_project'))}</button>
+      <button class="btn" data-act="open-workspace">${ICON.layers}${esc(t('open_workspace'))}</button>
+    </div>
+    <div class="side-scroll">
+      <div class="side-title">${esc(t('projects'))}</div>
+      ${S.config.projects.map((p) => row(p, true)).join('') || `<div class="side-empty">${esc(t('no_projects'))}</div>`}
+      ${S.config.workspaces.length ? `<div class="side-title">${esc(t('workspaces'))}</div>` : ''}
+      ${S.config.workspaces.map((w) => `<div class="ws" data-path="${esc(w.path)}"><div class="ws-name" title="${esc(w.path)}">${ICON.layers}<span>${esc(w.name)}</span>${tagsHtml(w.tags)}
+        <button class="icon-btn" data-act="remove-workspace" title="${esc(t('remove_from_list'))}">${ICON.x}</button></div>
+        <div class="ws-children">${w.projects.filter((p) => !p.hidden || w.show_hidden).map((p) => row(p, false)).join('') || `<div class="side-empty">—</div>`}${hiddenHtml(w)}</div></div>`).join('')}
+    </div>
+    <div class="side-foot"><button class="btn ghost small" data-act="view" data-view="settings">${ICON.gear}${esc(t('settings'))}</button><button class="btn ghost small" data-act="view" data-view="help">${ICON.eye}${esc(t('help'))}</button></div>`;
+}
+
+/** Returns the HTML of one embedded file, from the cache when its content is already loaded. */
+function attHtml(a) {
+  const icon = ICON[a.kind === 'image' ? 'image' : a.kind === 'quote' ? 'quote' : 'file'];
+  if (a.kept === false) return `<div class="att gone"><div class="meta">${icon}<span>${esc(a.name)}</span><span>· ${esc(t('file_removed'))}</span></div></div>`;
+  const data = S.files.get(a.file);
+  return `<div class="att" data-file="${esc(a.file)}" ${data ? '' : 'data-load'}>${data ? attBody(data) : '<div class="skeleton"></div>'}
+    <div class="meta">${icon}<span title="${esc(a.name)}">${esc(a.name)}</span><span>${bytes(a.size)}</span>${tagsHtml(a.tags)}</div></div>`;
+}
+
+/** Returns the preview of a loaded embedded file. */
+function attBody(data) {
+  if (data.kind === 'image') return `<img src="${data.data_url}" alt="" data-act="zoom">`;
+  if (data.kind === 'text') return `<blockquote>${esc(data.text.slice(0, 1500))}${data.truncated || data.text.length > 1500 ? '…' : ''}</blockquote>`;
+  return '';
+}
+
+/** Loads the previews of the embedded files that are visible and not loaded yet. */
+async function hydrate() {
+  if (!S.project) return;
+  const path = S.project.path;
+  for (const el of $$('.item.open .att[data-load], .entry.open .att[data-load]')) {
+    el.removeAttribute('data-load');
+    const file = el.dataset.file;
+    let data = S.files.get(file);
+    if (!data) {
+      try { data = await api('read_attachment', { path, file }); } catch { data = { kind: 'missing' }; }
+      S.files.set(file, data);
+    }
+    const sk = $('.skeleton', el);
+    if (sk) sk.outerHTML = attBody(data);
+  }
+}
+
+/** Returns the HTML of one note. */
+function noteHtml(n, readonly, pending) {
+  return `<div class="note ${n.author === 'ai' ? 'ai' : ''} ${pending ? 'pending' : ''}" data-note="${esc(n.id)}">
+    <div class="note-head">${n.author === 'ai' ? ICON.bot : ICON.note}<b>${esc(t(n.author === 'ai' ? 'by_ai' : 'by_user'))}</b><time>${esc(when(n.created))}</time>${tagsHtml(n.tags)}
+      ${readonly ? '' : `<button class="icon-btn" data-act="note-menu">${ICON.dots}</button>`}</div>
+    ${n.text ? `<div class="pre">${rich(n.text)}</div>` : ''}
+    <div class="atts">${(n.attachments || []).map(attHtml).join('')}</div></div>`;
+}
+
+/** Returns the dialog field that chooses the kind of a checklist. */
+function modeField(value) {
+  return { key: 'mode', label: t('mode'), value, options: [['simple', t('mode_simple')], ['double', t('mode_double')]] };
+}
+
+/** Returns the note that collects the files pasted while the user writes, if it still exists and has no text. */
+function pendingNote(cl, itemId) {
+  const item = findItem(cl, itemId);
+  const note = item && item.notes.find((n) => n.id === S.pending[itemId]);
+  if (note && !note.text && note.attachments.length) return note;
+  delete S.pending[itemId];
+  return null;
+}
+
+/** Returns the quotation of the pasted files: "(name)" for one file, "{[a], [b]}" for several. */
+function citation(note) {
+  const names = note.attachments.map((a) => a.name);
+  return names.length === 1 ? `(${names[0]})` : `{${names.map((n) => `[${n}]`).join(', ')}}`;
+}
+
+/** Returns true when a line matches the current filter and search. */
+function matches(item) {
+  if (!hasFilter('all')) {
+    const st = item.status;
+    const ok = (hasFilter('todo') && (st === 'todo' || st === 'review')) || (hasFilter('review') && st === 'review') || (hasFilter('failed') && st === 'failed') || (hasFilter('done') && (st === 'passed' || st === 'resolved'));
+    if (!ok) return false;
+  }
+  const q = S.search.trim().toLowerCase();
+  if (!q) return true;
+  return [item.text, item.steps, item.expected, ...(item.tags || []).flatMap((x) => [`#${x}`, `#${tagName(x)}`]), item.severity ? t(`sev_${item.severity}`) : '', ...item.notes.map((n) => n.text)].join('\n').toLowerCase().includes(q);
+}
+
+/** Returns the HTML of one checklist line. */
+function itemHtml(item, index, fresh, c) {
+  const double = c.mode === 'double';
+  const pend = pendingNote(c.id, item.id);
+  const files = item.notes.reduce((n, x) => n + x.attachments.length, 0);
+  const open = S.open.has(item.id);
+  const active = S.active && S.active.item === item.id;
+  let tag = { failed: `<span class="badge bad">${esc(t(double && item.rework ? 'rework_asked' : 'waiting_ai'))}</span>`, passed: `<span class="badge ok">${esc(t(double ? 'confirmed_wait_ai' : 'validated'))}</span>`,
+    resolved: `<span class="badge ai">${esc(t('resolved'))}</span>`, review: `<span class="badge warn">${esc(t('to_confirm'))}</span>` }[item.status] || '';
+  if (item.unseen) tag = `<button class="badge new" data-act="seen" title="${esc(t('new_hint'))}">${esc(t('new_line'))}</button>` + tag;
+  if (double) {
+    tag += `<span class="val ${item.status === 'review' ? 'on' : ''}">${ICON.bot}${esc(t('val_ai'))}</span><span class="val ${item.human_ok ? 'on' : ''}">${ICON.check}${esc(t('val_you'))}</span>`;
+    if (item.rework) tag += `<span class="chip">${esc(t('round', { n: item.rework + 1 }))}</span>`;
+  }
+  return `<div class="item s-${item.status} ${open ? 'open' : ''} ${active ? 'active' : ''} ${fresh ? 'enter' : ''} ${index % 2 ? 'alt' : ''} ${item.highlight && !item.highlight_read ? (item.highlight_important ? 'hl hl-imp' : 'hl') : ''} ${item.unseen ? 'new' : ''}" data-item="${esc(item.id)}" style="--i:${index}">
+    <div class="item-row" data-act="toggle-item">
+      <button class="check" data-act="pass" title="${esc(t(double ? (item.status === 'passed' ? 'reset' : 'confirm') : item.status === 'todo' || item.status === 'failed' ? 'validate' : 'reset'))}">${ICON.check}</button>
+      <div class="item-main"><div class="item-text">${esc(item.text)}</div>
+        <div class="item-sub">${tag}${metaHtml(item)}${item.notes.length ? `<span class="chip">${ICON.note}${item.notes.length}</span>` : ''}${files ? `<span class="chip">${ICON.paste}${files}</span>` : ''}</div></div>
+      <div class="item-tools">
+        ${item.status === 'failed' ? '' : `<button class="btn small danger" data-act="fail">${ICON.x}${esc(t(double ? 'rework' : 'problem'))}</button>`}
+        <button class="icon-btn" data-act="tag-menu" title="${esc(t('tag_quick'))}">${ICON.tag}</button>
+        <button class="icon-btn" data-act="paste" title="${esc(t('paste_file'))}">${ICON.paste}</button>
+        <button class="icon-btn" data-act="item-menu">${ICON.dots}</button>
+      </div>
+    </div>
+    ${hlBarHtml(item, true)}
+    <div class="fold"><div><div class="item-body">
+      ${item.steps || item.expected ? `<div class="kv">${item.steps ? `<div><div class="label">${esc(t('steps'))}</div><div class="pre" data-kv="steps">${esc(item.steps)}</div></div>` : ''}${item.expected ? `<div><div class="label">${esc(t('expected'))}</div><div class="pre" data-kv="expected">${esc(item.expected)}</div></div>` : ''}</div>` : ''}
+      ${item.status === 'failed' || item.severity ? severityHtml(item) : ''}
+      <div class="notes">${item.notes.map((n) => noteHtml(n, false, pend && pend.id === n.id)).join('')}</div>
+      <div class="composer">
+        <textarea class="field" rows="2" data-draft="note:${esc(item.id)}" data-enter="add-note" placeholder="${esc(t('note_placeholder'))}"></textarea>
+        <div class="row"><button class="btn small primary" data-act="add-note">${ICON.note}${esc(t('add_note'))}<kbd>Ctrl+↵</kbd></button>
+          <button class="btn small" data-act="paste">${ICON.paste}${esc(t('paste_file'))}</button>${T ? `<button class="btn small" data-act="capture">${ICON.camera}${esc(t('capture'))}</button>` : ''}${pend ? `<span class="cite" title="${esc(t('cite_hint'))}">${ICON.paste}${esc(citation(pend))}</span>` : `<span class="hint">${esc(t('paste_hint'))}</span>`}</div>
+      </div>
+    </div></div></div>
+  </div>`;
+}
+
+/** Returns the HTML of the Tests screen. */
+function viewTests(swap) {
+  const p = S.project;
+  const origins = originChoices();
+  if (S.origin && !origins.some(([v]) => v === S.origin)) S.origin = '';
+  checkTagFilter();
+  const filtering = !hasFilter('all') || S.search.trim() !== '' || !!S.origin || !!S.tag;
+  const stat = (cls, key, n, label) => `<div class="stat ${cls}"><b class="${S.counts[key] !== undefined && S.counts[key] !== n ? 'bump' : ''}">${n}</b><span>${esc(t(label))}</span></div>`;
+  let html = `<div class="toolbar stick">
+    <div class="stats">${stat('todo', 'todo', p.waiting, 'stat_todo')}${stat('failed', 'failed', p.counts.failed, 'stat_failed')}${stat('arch', 'arch', p.archive_count, 'stat_archived')}</div>
+    <span class="spacer"></span>
+    <div class="seg">${['all', 'todo', 'review', 'failed', 'done', 'ignored', 'abandoned'].map((f) => `<button class="${hasFilter(f) ? 'on' : ''}" data-act="filter" data-f="${f}" title="${esc(t('filter_hint'))}">${esc(t(`f_${f}`))}</button>`).join('')}</div>
+    <label class="search">${ICON.search}<input class="field" data-draft="search" placeholder="${esc(t('search'))}" spellcheck="false"></label>
+    ${origins.length > 1 ? `<select class="field origin-sel" data-origin title="${esc(t('origin_filter'))}"><option value="">${esc(t('origin_all'))}</option>${origins.map(([v, l]) => `<option value="${esc(v)}" ${S.origin === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>` : ''}
+    ${tagFilterHtml()}${zoomHtml()}${selButtonHtml()}
+    <button class="btn" data-act="quick-start" title="V · P · S · N">${ICON.bolt}${esc(t('quick'))}</button>${T ? `<button class="btn" data-act="overlay" title="${esc(S.config.settings.shortcut_overlay)}">${ICON.pin}${esc(t('pin'))}</button>` : ''}
+    <button class="btn primary" data-act="new-checklist">${ICON.plus}${esc(t('new_checklist'))}</button></div>`;
+  S.counts = { todo: p.waiting, failed: p.counts.failed, arch: p.archive_count };
+  if (p.errors.length) html += `<div class="alert">${ICON.alert}<div><b>${esc(t('file_errors'))}</b><div class="mono">${p.errors.map((e) => `${esc(e.file)} — ${esc(e.message)}`).join('<br>')}</div></div></div>`;
+  let shown = 0, index = 0, group = null;
+  X.archUsed = new Set();
+  for (const { c } of freshFirst(groupedLists(p.checklists))) {
+    if (!originMatch(c) && !isFresh(c)) continue;
+    const items = c.items.filter((i) => matches(i) && tagMatch(i, c));
+    const old = archRowsFor(c.id);
+    if (filtering && !items.length && !old && !isFresh(c) && !staysEmpty(c)) continue;
+    shown++;
+    const key = originKey(c);
+    if (key && key !== group) html += `<div class="origin-sep"><span>${ICON.branch}${esc(key)}</span></div>`;
+    group = key;
+    const todo = c.items.filter((i) => i.status === 'todo' || i.status === 'review').length;
+    const failed = c.items.filter((i) => i.status === 'failed').length;
+    const total = Math.max(1, c.items.length);
+    html += `<section class="card cl ${S.closed.has(c.id) ? 'closed' : ''} ${S.config.settings.zebra ? 'zebra' : ''}" data-cl="${esc(c.id)}" style="--i:${shown}">
+      <header class="cl-head" data-act="toggle-cl"><span class="chev">${ICON.chev}</span>
+        <div class="grow"><h3>${esc(c.title)}</h3>${c.context ? `<p>${esc(c.context)}</p>` : ''}</div>
+        ${tagsHtml(c.tags)}${c.pinned ? `<span class="chip pinned" title="${esc(t('pinned'))}">${ICON.pin}</span>` : ''}${originHtml(c)}${c.mode === 'double' ? `<span class="badge warn" title="${esc(t('mode_double_hint'))}">${esc(t('double_badge'))}</span>` : ''}
+        <span class="badge ${c.source === 'ai' ? 'ai' : ''}">${esc(t(c.source === 'ai' ? 'by_ai' : 'by_user'))}</span>
+        <span class="chip">${todo} ${esc(t('stat_todo'))}</span>${failed ? `<span class="badge bad">${failed} ${esc(t('f_failed').toLowerCase())}</span>` : ''}
+        <button class="icon-btn" data-act="cl-menu">${ICON.dots}</button></header>
+      <div class="cl-meter"><i class="t" style="width:${(todo / total) * 100}%"></i><i class="f" style="width:${(failed / total) * 100}%"></i></div>
+      <div class="fold"><div>
+        ${sectionsHtml(c, items, (it) => itemHtml(it, index++, swap || !S.seen.has(it.id), c))}${old}
+        <div class="add-line">${ICON.plus}<input class="field" data-draft="line:${esc(c.id)}" data-enter="add-item" placeholder="${esc(t('add_line'))}">${addSecHtml(c)}</div>
+      </div></div></section>`;
+  }
+  p.checklists.forEach((c) => c.items.forEach((i) => S.seen.add(i.id)));
+  const rest = archRestCards();
+  if (rest) { html += rest; shown++; }
+  if (!shown) {
+    html += filtering && p.checklists.length
+      ? `<div class="empty"><div class="orb">${ICON.search}</div><p>${esc(t('empty_filter'))}</p></div>`
+      : `<div class="empty"><div class="orb">${ICON.list}</div><h2>${esc(t('empty_title'))}</h2><p>${esc(t('empty_text'))}</p>
+          <button class="btn primary" data-act="new-checklist">${ICON.plus}${esc(t('new_checklist'))}</button></div>`;
+  }
+  return html;
+}

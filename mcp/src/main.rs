@@ -38,12 +38,13 @@ fn tool(name: &str, description: &str, properties: Value, required: &[&str]) -> 
 /// Returns the list of tools offered to the assistant.
 fn tools() -> Value {
     let text = |d: &str| json!({ "type": "string", "description": d });
+    let tags = |d: &str| json!({ "type": "array", "description": d, "items": { "type": "string" } });
     let items = json!({ "type": "array", "description": "Lines to add: one precise, observable check each.", "items": { "type": "object", "properties": {
-        "text": text("What to verify"), "steps": text("How to run the test"), "expected": text("What must be observed"), "section": text("Optional group name: lines of the same section are shown together"), "zone": text("The part of the product this line tests, one or two words in lower case (settings, capture, import…). Reuse a zone already listed by turingcheck_todo when one fits") }, "required": ["text"] } });
+        "text": text("What to verify"), "steps": text("How to run the test"), "expected": text("What must be observed"), "section": text("Optional group name: lines of the same section are shown together"), "zone": text("The part of the product this line tests, one or two words in lower case (settings, capture, import…). Reuse a zone already listed by turingcheck_todo when one fits"), "tags": tags("Labels of the line") }, "required": ["text"] } });
     json!([
         tool("turingcheck_todo", "Lists the checklist lines waiting for you (problems reported by the user, rework asked, remarks), most serious first, with the user's latest notes and the full paths of screenshots and embedded files. The answer starts with the project folder it read and ends with the other known projects that have lines waiting: pass `project` when the folder is not the one you work on. Call it at the start of a task and whenever the user says a test was done.", json!({}), &[]),
         tool("turingcheck_add_checklist", "Creates a checklist of manual tests after an update that needs a human check. Use mode \"double\" when the user must confirm your work line by line.",
-            json!({ "title": text("Title, for example the version and the feature"), "context": text("What changed, in one or two sentences"), "mode": { "type": "string", "enum": ["simple", "double"] }, "version": text("Version the checklist belongs to (optional)"), "items": items.clone() }), &["title", "items"]),
+            json!({ "title": text("Title, for example the version and the feature"), "context": text("What changed, in one or two sentences"), "mode": { "type": "string", "enum": ["simple", "double"] }, "version": text("Version the checklist belongs to (optional)"), "tags": tags("Labels of the checklist (optional)"), "items": items.clone() }), &["title", "items"]),
         tool("turingcheck_add_lines", "Adds lines to an existing checklist.", json!({ "checklist": text("Checklist id (the file name without .json)"), "items": items }), &["checklist", "items"]),
         tool("turingcheck_line", "Returns one line with all its notes and embedded files.", json!({ "checklist": text("Checklist id"), "item": text("Line id") }), &["checklist", "item"]),
         tool("turingcheck_note", "Adds a note written by you on a line, without closing it.", json!({ "checklist": text("Checklist id"), "item": text("Line id"), "text": text("Your note") }), &["checklist", "item", "text"]),
@@ -53,6 +54,10 @@ fn tools() -> Value {
             json!({ "kind": text("`note` (default) or `idea`"), "title": text("Short title in the user's language"), "text": text("The full explanation, in simple words"), "relevance": text("When and how this matters; what would make it obsolete"), "importance": text("`info`, `important` or `critical`"), "checklist": text("Checklist id, if it is about one"), "item": text("Line id, if it is about one") }), &["title", "text"]),
         tool("turingcheck_journal_reply", "Adds your reply to a journal entry: a simpler explanation when the user said it was not clear, or your opinion on an idea of the user.",
             json!({ "entry": text("Journal entry id"), "reply": text("Your reply") }), &["entry", "reply"]),
+        tool("turingcheck_tags", "Reads and changes labels (tags). Without `add` and `remove`: returns the catalogue of the user and the lines and checklists that carry a label (`tag` filters). With `add` or `remove`: changes the labels of one element, named by `checklist` + `item` (a line), + `note` (one of its notes), `checklist` alone, `checklist` + `section`, or `entry` (journal). Use the labels of the catalogue when one fits.",
+            json!({ "tag": text("Only list what carries this label"), "add": tags("Labels to add"), "remove": tags("Labels to remove"), "checklist": text("Checklist id"), "item": text("Line id"), "note": text("Note id"), "section": text("Section name"), "entry": text("Journal entry id") }), &[]),
+        tool("turingcheck_organize", "Moves lines, with their notes and files, to another checklist (`to`), to a new one (`new_title`) or only to another section (`section`). Use it to tidy long lists, for example by label.",
+            json!({ "targets": { "type": "array", "description": "Lines to move", "items": { "type": "object", "properties": { "checklist": text("Checklist id"), "item": text("Line id") }, "required": ["checklist", "item"] } }, "to": text("Checklist id that receives the lines"), "new_title": text("Title of a new checklist that receives the lines"), "section": text("Section of the lines (empty text: no section)") }), &["targets"]),
         tool("turingcheck_close", "Closes a line once you have read its notes and files and dealt with them. Depending on the checklist and the user's settings the line is archived, or sent back to the user to confirm or test again.",
             json!({ "checklist": text("Checklist id"), "item": text("Line id"), "text": text("What you changed or tested") }), &["checklist", "item", "text"]),
     ])
@@ -72,6 +77,8 @@ fn call_tool(ctx: &Ctx, name: &str, args: &Value) -> Result<String, String> {
         "turingcheck_journal" => "ai_journal",
         "turingcheck_journal_reply" => "ai_journal_reply",
         "turingcheck_highlight" => "ai_highlight",
+        "turingcheck_tags" => "ai_tags",
+        "turingcheck_organize" => "ai_organize",
         other => return Err(format!("Unknown tool: {other}")),
     };
     let mut input = args.clone();

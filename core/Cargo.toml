@@ -11,7 +11,12 @@ base64 = "0.22"
 png = "0.18"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+sha2 = "0.10"
+ureq = { version = "3", default-features = false, features = ["rustls"] }
 zip = { version = "2", default-features = false, features = ["deflate"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 arboard = { version = "3.6", features = ["wayland-data-control"] }
+
+[dev-dependencies]
+tiny_http = "0.12"

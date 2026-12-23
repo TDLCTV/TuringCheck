@@ -8,7 +8,7 @@ Developed with AI.
 
 The assistant lists what only a human can check. You test, then validate or report a problem with a note or a screenshot. The assistant reads your feedback, fixes and closes the line.
 
-- Works offline: no account, no telemetry.
+- Works offline: no account, no telemetry. Only the optional update module, off until you agree, contacts the GitHub page of the project.
 - English and French interface.
 - Windows and Linux, installed or portable.
 
@@ -37,6 +37,8 @@ The blur behind the pinned widget only exists on Windows.
 ## Use
 
 Open a project folder. TuringCheck keeps its checklists in a `turingcheck/` folder inside it. Settings and attached files stay in your user folder, or next to the program for the portable version.
+
+Select several elements with Ctrl or Shift + click, double-click a text to edit it, and hold Ctrl with the mouse wheel to resize the lists. Labels, sizes and modules are in the settings.
 
 Assistants that support the Model Context Protocol can use `turingcheck-mcp`: see [docs/MCP.md](docs/MCP.md).
 

@@ -1,0 +1,227 @@
+//! Lines, notes, journal, sections, reports and assistants.
+
+use super::*;
+
+#[test]
+fn a_chat_assistant_works_by_copy_and_paste() {
+    let env = Env::new();
+    env.settings(json!({}));
+    env.call("open_project", json!({}));
+    let made = env.call("ai_add_checklist", json!({ "title": "Sound", "items": [{ "text": "The sound plays" }, { "text": "The volume moves" }] }));
+    let made = &made["result"];
+    let (cl, first, second) = (made["checklist"].as_str().unwrap(), made["lines"][0].as_str().unwrap(), made["lines"][1].as_str().unwrap());
+    env.call("set_status", json!({ "checklist": cl, "item": first, "status": "failed" }));
+    env.call("add_note", json!({ "checklist": cl, "item": first, "text": "No sound at all" }));
+    env.call("set_status", json!({ "checklist": cl, "item": second, "status": "failed" }));
+    // What the user copies: the rules, the format, and the waiting lines with their ids.
+    let prompt = env.call("chat_export", json!({ "lang": "fr" }));
+    let prompt = prompt.as_str().unwrap();
+    assert!(prompt.contains("\"turingcheck\": 1") && prompt.contains(first) && prompt.contains("No sound at all") && prompt.contains("Tu ne peux pas lire"));
+    assert!(env.call("chat_export", json!({})).as_str().unwrap().contains("You cannot read my files"));
+    // What the assistant answers, with text around the block and one wrong id.
+    let answer = format!("Voici ma réponse {{sic}}.\n```json\n{{\"turingcheck\":1,\"answers\":[{{\"checklist\":\"{cl}\",\"line\":\"{first}\",\"note\":\"Fixed the mixer\",\"close\":true}},{{\"checklist\":\"{cl}\",\"line\":\"{second}\",\"note\":\"Which slider?\"}},{{\"checklist\":\"{cl}\",\"line\":\"nope\",\"note\":\"x\",\"close\":true}}],\"new_checklists\":[{{\"title\":\"After the fix\",\"items\":[{{\"text\":\"Sound after restart\"}}]}},{{\"checklist\":\"{cl}\",\"items\":[\"Mute works\"]}}]}}\n```\nBonne journée }}");
+    let out = env.call("chat_import", json!({ "text": answer }));
+    assert_eq!((out["closed"].as_u64(), out["notes"].as_u64(), out["checklists"].as_u64(), out["lines"].as_u64()), (Some(1), Some(1), Some(1), Some(2)));
+    assert_eq!(out["errors"].as_array().unwrap().len(), 1);
+    let state = env.call("open_project", json!({}));
+    let lists = state["state"]["checklists"].as_array().unwrap();
+    assert_eq!(lists.len(), 2);
+    let sound = lists.iter().find(|c| c["id"] == cl).unwrap();
+    assert!(sound["items"].as_array().unwrap().iter().any(|i| i["text"] == "Mute works"));
+    assert!(sound["items"].as_array().unwrap().iter().any(|i| i["id"] == second && i["notes"].as_array().unwrap().iter().any(|n| n["text"] == "Which slider?" && n["author"] == "ai")));
+    assert!(!sound["items"].as_array().unwrap().iter().any(|i| i["id"] == first), "the closed line is archived");
+    assert_eq!(env.fail("chat_import", json!({ "text": "no block here" })), "chat_no_json");
+}
+
+#[test]
+fn severity_tags_origin_models_report_and_retest() {
+    let env = Env::new();
+    fs::create_dir_all(env.project.join(".git/refs/heads/feature")).unwrap();
+    fs::write(env.project.join(".git/HEAD"), "ref: refs/heads/feature/login\n").unwrap();
+    fs::write(env.project.join(".git/refs/heads/feature/login"), "0123456789abcdef\n").unwrap();
+    fs::write(env.project.join("Cargo.toml"), "[package]\nname = \"x\"\nversion = \"1.4.0\"\n").unwrap();
+    env.settings(json!({ "resolved_action": "retest" }));
+    env.call("open_project", json!({}));
+    let (cl, a) = env.line("Sound plays");
+    let b = env.call("add_item", json!({ "checklist": cl, "text": "Icon is sharp" }))["result"].as_str().unwrap().to_string();
+    let c = env.call("add_item", json!({ "checklist": cl, "text": "Not applicable here" }))["result"].as_str().unwrap().to_string();
+    let state = env.call("open_project", json!({}));
+    let list = &state["state"]["checklists"][0];
+    assert_eq!((list["version"].as_str(), list["branch"].as_str(), list["commit"].as_str()), (Some("1.4.0"), Some("feature/login"), Some("0123456")));
+
+    // Severity and labels; the most serious problem comes first for the AI.
+    for id in [&a, &b] {
+        env.call("set_status", json!({ "checklist": cl, "item": id, "status": "failed" }));
+    }
+    env.call("set_severity", json!({ "checklist": cl, "item": a, "severity": "cosmetic" }));
+    env.call("set_severity", json!({ "checklist": cl, "item": b, "severity": "blocking" }));
+    assert_eq!(env.fail("set_severity", json!({ "checklist": cl, "item": b, "severity": "huge" })), "bad_argument");
+    env.call("set_tags", json!({ "checklist": cl, "item": b, "tags": [" #ui ", "UI", "", "audio"] }));
+    let inbox = fs::read_to_string(env.data("AI_TODO.md")).unwrap();
+    assert!(inbox.find("Icon is sharp").unwrap() < inbox.find("Sound plays").unwrap());
+    assert!(inbox.contains("severity: **blocking**") && inbox.contains("tags: ui, audio") && inbox.contains("branch `feature/login`"));
+
+    // Re-test: a line closed by the AI comes back to the user, then is archived when validated.
+    let out = env.call("set_status", json!({ "checklist": cl, "item": b, "status": "resolved" }));
+    assert!(out["result"]["archived"].is_null());
+    let line = out["state"]["checklists"][0]["items"].as_array().unwrap().iter().find(|i| i["id"] == b.as_str()).unwrap().clone();
+    assert_eq!((line["status"].as_str(), line["retest"].as_u64()), (Some("todo"), Some(1)));
+    let out = env.call("set_status", json!({ "checklist": cl, "item": b, "status": "passed" }));
+    assert_eq!(out["result"]["archived"]["branch"], "feature/login");
+    assert_eq!(env.call("ignore_item", json!({ "checklist": cl, "item": c }))["result"]["archived"]["reason"], "ignored");
+
+    // A model keeps the lines and can create a new checklist; the counters see the line to test.
+    let saved = env.call("save_template", json!({ "checklist": cl, "title": "Before a release" }));
+    assert_eq!(saved["result"]["templates"][0]["lines"], 1);
+    let made = env.call("create_from_template", json!({ "template": "before-a-release", "title": "Release 1.5" }))["result"].as_str().unwrap().to_string();
+    let state = env.call("open_project", json!({ "remember": true }));
+    assert_eq!(state["state"]["waiting"], 1);
+    let counts = dispatch(&env.ctx, "get_counts", &json!({})).unwrap();
+    assert_eq!(counts["total"], 1);
+    assert!(state["state"]["checklists"].as_array().unwrap().iter().any(|c| c["id"] == made.as_str() && c["items"][0]["text"] == "Sound plays"));
+
+    // The report lists archived and open lines.
+    let report = env.call("export_report", json!({}));
+    let text = report["result"]["text"].as_str().unwrap();
+    assert!(text.contains("| Validated | Icon is sharp | blocking | ui, audio | 2 |") && text.contains("| Ignored | Not applicable here") && text.contains("**Problem** | Sound plays"));
+    assert!(PathBuf::from(report["result"]["file"].as_str().unwrap()).is_file());
+    // What an AI does through the MCP tools.
+    let made = env.call("ai_add_checklist", json!({ "title": "From the AI", "mode": "double", "version": "9.9", "items": ["First", { "text": "Second", "steps": "Do it" }] }));
+    let (ai_cl, first) = (made["result"]["checklist"].as_str().unwrap().to_string(), made["result"]["lines"][0].as_str().unwrap().to_string());
+    assert!(env.call("ai_todo", json!({})).as_str().unwrap().contains("First"));
+    assert_eq!(env.call("ai_close", json!({ "checklist": ai_cl, "item": first, "text": "Done" }))["result"]["outcome"], "waiting for the user to confirm");
+    let line = env.call("ai_line", json!({ "checklist": ai_cl, "item": first }));
+    assert_eq!((line["status"].as_str(), line["notes"][0]["author"].as_str(), line["checklist"]["version"].as_str()), (Some("review"), Some("ai"), Some("9.9")));
+    assert!(env.call("export_report", json!({ "lang": "fr" }))["result"]["text"].as_str().unwrap().contains("| Validé | Icon is sharp"));
+    assert_eq!(env.settings(json!({ "shortcut_validate": "banana", "shortcut_fail": "Ctrl+Shift+F9", "shortcut_skip": "" })).shortcut_validate, "Ctrl+Alt+V");
+}
+
+#[test]
+fn a_highlight_stays_until_the_user_confirms_and_new_lines_are_flagged() {
+    let env = Env::new();
+    env.call("open_project", json!({}));
+    let out = env.call("ai_add_checklist", json!({ "title": "H", "items": [{ "text": "one" }, { "text": "two" }] }));
+    let cl = out["result"]["checklist"].as_str().unwrap().to_string();
+    let lines: Vec<String> = out["result"]["lines"].as_array().unwrap().iter().map(|v| v.as_str().unwrap().to_string()).collect();
+    let item = |state: &serde_json::Value, id: &str| state["checklists"][0]["items"].as_array().unwrap().iter().find(|i| i["id"] == id).unwrap().clone();
+    assert_eq!(item(&out["state"], &lines[0])["unseen"], true);
+    let out = env.call("ai_highlight", json!({ "checklist": cl, "item": lines[0], "text": "Please answer", "important": true }));
+    assert_eq!(item(&out["state"], &lines[0])["highlight"], "Please answer");
+    assert_eq!(item(&out["state"], &lines[0])["highlight_important"], true);
+    let out = env.call("ack_highlight", json!({ "checklist": cl, "item": lines[0] }));
+    let it = item(&out["state"], &lines[0]);
+    assert_eq!(it["highlight"], "Please answer");
+    assert_eq!(it["highlight_read"], true);
+    assert_eq!(it["unseen"], false);
+    assert!(it["notes"][0]["text"].as_str().unwrap().contains("Read by the user: Please answer"));
+    let out = env.call("ack_highlight", json!({ "checklist": cl, "item": lines[0], "read": false }));
+    assert_eq!(item(&out["state"], &lines[0])["highlight_read"], false);
+    assert_eq!(item(&out["state"], &lines[0])["notes"].as_array().unwrap().len(), 0);
+    let out = env.call("mark_seen", json!({ "checklist": cl }));
+    assert_eq!(item(&out["state"], &lines[1])["unseen"], false);
+    let out = env.call("abandon_item", json!({ "checklist": cl, "item": lines[1] }));
+    assert_eq!(out["result"]["archived"]["reason"], "abandoned");
+}
+
+#[test]
+fn the_git_module_stamps_a_verdict_and_reads_nothing_when_off() {
+    let env = Env::new();
+    env.call("open_project", json!({}));
+    let root = PathBuf::from(env.call("open_project", json!({}))["state"]["path"].as_str().unwrap());
+    fs::create_dir_all(root.join(".git/refs/heads")).unwrap();
+    fs::write(root.join(".git/HEAD"), "ref: refs/heads/feature\n").unwrap();
+    fs::write(root.join(".git/refs/heads/feature"), "abcdef1234567890\n").unwrap();
+    env.settings(json!({ "archive_on_pass": false }));
+    let (cl, line) = env.line("Checked on a commit");
+    let out = env.call("set_status", json!({ "checklist": cl, "item": line, "status": "passed" }));
+    assert_eq!(out["state"]["git"]["branch"], "feature");
+    assert_eq!(out["state"]["checklists"][0]["items"][0]["tested_commit"], "abcdef1");
+    assert_eq!(out["state"]["checklists"][0]["items"][0]["tested_branch"], "feature");
+    let out = env.call("set_status", json!({ "checklist": cl, "item": line, "status": "todo" }));
+    assert_eq!(out["state"]["checklists"][0]["items"][0]["tested_commit"].as_str().unwrap_or(""), "");
+    env.settings(json!({ "module_git": false }));
+    let out = env.call("set_status", json!({ "checklist": cl, "item": line, "status": "passed" }));
+    assert_eq!(out["state"]["git"]["commit"], "");
+    assert_eq!(out["state"]["checklists"][0]["items"][0]["tested_commit"].as_str().unwrap_or(""), "");
+    env.settings(json!({ "module_git": true }));
+}
+
+#[test]
+fn a_line_moves_to_another_checklist_with_its_notes() {
+    let env = Env::new();
+    env.call("open_project", json!({}));
+    let (cl, line) = env.line("Travelling line");
+    env.call("add_note", json!({ "checklist": cl, "item": line, "text": "Keep me" }));
+    let out = env.call("move_item", json!({ "checklist": cl, "item": line, "new_title": "Second" }));
+    let to = out["result"]["checklist"].as_str().unwrap();
+    let lists = out["state"]["checklists"].as_array().unwrap();
+    let target = lists.iter().find(|c| c["id"] == to).unwrap();
+    assert_eq!(target["items"][0]["id"], line.as_str());
+    assert_eq!(target["items"][0]["notes"][0]["text"], "Keep me");
+    assert!(lists.iter().filter(|c| c["id"] == cl.as_str()).all(|c| c["items"].as_array().unwrap().is_empty()));
+    let out = env.call("move_item", json!({ "checklist": to, "item": line, "to": cl }));
+    assert_eq!(out["result"]["checklist"], cl.as_str());
+}
+
+#[test]
+fn the_journal_keeps_notes_and_ideas_and_lines_can_be_placed() {
+    let env = Env::new();
+    env.call("open_project", json!({}));
+    let note = env.call("ai_journal", json!({ "title": "Blur needs Windows", "text": "Opaque without transparency effects", "relevance": "Only on Windows", "importance": "critical" }));
+    let id = note["result"]["id"].as_str().unwrap().to_string();
+    assert_eq!(note["state"]["journal_unread"], 1);
+    env.call("journal_update", json!({ "entry": id, "unclear": true, "reply": "What is blur?" }));
+    assert!(fs::read_to_string(env.data("AI_TODO.md")).unwrap().contains("did not understand"));
+    env.call("ai_journal_reply", json!({ "entry": id, "reply": "A soft, out of focus background" }));
+    let all = env.call("journal", json!({}));
+    assert_eq!(all["result"][0]["unclear"], false);
+    assert_eq!(all["result"][0]["replies"].as_array().unwrap().len(), 2);
+    let out = env.call("journal_update", json!({ "entry": id, "read": true }));
+    assert_eq!(out["state"]["journal_unread"], 0);
+    assert!(fs::read_to_string(env.data("JOURNAL.md")).unwrap().contains("CRITICAL"));
+    let idea = env.call("journal_add", json!({ "kind": "idea", "title": "Dark mode for reports" }));
+    let made = env.call("idea_to_line", json!({ "entry": idea["result"]["id"], "new_title": "Ideas kept" }));
+    let cl = made["result"]["checklist"].as_str().unwrap().to_string();
+    let first = made["result"]["line"].as_str().unwrap().to_string();
+    let second = env.call("add_item", json!({ "checklist": cl, "text": "Second" }))["result"].as_str().unwrap().to_string();
+    let out = env.call("place_item", json!({ "checklist": cl, "item": second, "to": cl, "before": first, "section": "Top" }));
+    let list = out["state"]["checklists"].as_array().unwrap().iter().find(|c| c["id"] == cl.as_str()).unwrap().clone();
+    assert_eq!(list["items"][0]["id"], second.as_str());
+    assert_eq!(list["items"][0]["section"], "Top");
+    let (other, _) = env.line("Other");
+    let out = env.call("reorder_checklists", json!({ "ids": [other, cl] }));
+    assert_eq!(out["state"]["checklists"][0]["id"], other.as_str());
+}
+
+#[test]
+fn problems_are_counted_per_zone() {
+    let env = Env::new();
+    env.call("open_project", json!({}));
+    let made = env.call("ai_add_checklist", json!({ "title": "Zones", "items": [{ "text": "Open the settings", "zone": "Settings " }, { "text": "Take a capture", "zone": "capture" }, { "text": "No zone" }] }));
+    let cl = made["result"]["checklist"].as_str().unwrap().to_string();
+    let lines: Vec<String> = made["result"]["lines"].as_array().unwrap().iter().map(|v| v.as_str().unwrap().to_string()).collect();
+    for _ in 0..2 {
+        env.call("set_status", json!({ "checklist": cl, "item": lines[1], "status": "failed" }));
+        env.call("set_status", json!({ "checklist": cl, "item": lines[1], "status": "todo" }));
+    }
+    env.call("set_status", json!({ "checklist": cl, "item": lines[0], "status": "failed" }));
+    let zones = env.call("zones", json!({}));
+    assert_eq!(zones["result"][0], json!({ "zone": "capture", "lines": 1, "fails": 2, "open": 0 }));
+    assert_eq!(zones["result"][1], json!({ "zone": "settings", "lines": 1, "fails": 1, "open": 1 }));
+    assert!(fs::read_to_string(env.data("AI_TODO.md")).unwrap().contains("`capture`"));
+    env.call("set_zone", json!({ "checklist": cl, "item": lines[2], "zone": "capture" }));
+    assert_eq!(env.call("zones", json!({}))["result"][0]["lines"], 2);
+}
+
+#[test]
+fn a_line_can_be_added_in_a_section_and_a_reply_marks_the_entry_read() {
+    let env = Env::new();
+    env.call("open_project", json!({}));
+    let (cl, _) = env.line("First");
+    let state = env.call("add_item", json!({ "checklist": cl, "text": "In a group", "section": "To do" }));
+    let list = state["state"]["checklists"].as_array().unwrap().iter().find(|c| c["id"] == cl.as_str()).unwrap().clone();
+    assert_eq!(list["items"][1]["section"], "To do");
+    let entry = env.call("ai_journal", json!({ "title": "Note", "text": "Text" }))["result"]["id"].as_str().unwrap().to_string();
+    env.call("journal_update", json!({ "entry": entry, "reply": "Seen" }));
+    assert_eq!(env.call("journal", json!({}))["result"][0]["read"], true);
+}

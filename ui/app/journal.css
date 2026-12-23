@@ -1,0 +1,69 @@
+/* TuringCheck — journal, moving with the mouse, zones, editing */
+
+/* Journal: notes of the AI and ideas. */
+.jr-intro { flex-basis: 100%; margin: 0; }
+.jr { padding: 14px 16px; margin-bottom: 12px; border-left: 3px solid color-mix(in srgb, var(--accent), transparent 40%); }
+.jr.idea { border-left-color: var(--warn); }
+.jr.imp-critical { border-left-color: var(--bad); background: linear-gradient(90deg, color-mix(in srgb, var(--bad), transparent 90%), transparent 60%), var(--panel); }
+.jr.imp-critical.unread { box-shadow: 0 0 0 1px color-mix(in srgb, var(--bad), transparent 60%), 0 0 26px -12px var(--bad); }
+.jr.unread:not(.imp-critical) { box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent), transparent 65%); }
+.jr.closed { opacity: .65; }
+.jr header { display: flex; gap: 12px; align-items: flex-start; }
+.jr header .grow { flex: 1; min-width: 0; }
+.jr h3 { margin: 0 0 6px; font-size: 15.5px; line-height: 1.35; overflow-wrap: anywhere; }
+.jr-ic { flex: none; width: 32px; height: 32px; display: grid; place-items: center; border-radius: 10px; background: color-mix(in srgb, var(--accent), transparent 82%); color: var(--accent-2, var(--accent)); }
+.jr.idea .jr-ic { background: color-mix(in srgb, var(--warn), transparent 82%); color: var(--warn); }
+.jr.imp-critical .jr-ic { background: color-mix(in srgb, var(--bad), transparent 80%); color: var(--bad); }
+.jr-ic svg { width: 16px; height: 16px; }
+.jr-text { margin: 10px 0 0 44px; font-size: 14px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
+.jr-when { margin: 10px 0 0 44px; padding: 9px 12px; border-radius: 10px; background: color-mix(in srgb, var(--text), transparent 95%); font-size: 13px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.jr-when b { display: block; font-size: 11px; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); margin-bottom: 2px; }
+.jr-replies { margin: 10px 0 0 44px; display: grid; gap: 6px; }
+.jr-reply { padding: 8px 12px; border-radius: 10px; border: 1px solid var(--line); font-size: 13px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.jr-reply.ai { border-color: color-mix(in srgb, var(--accent), transparent 70%); }
+.jr-reply b { margin-right: 8px; } .jr-reply small { display: block; color: var(--faint); font-size: 11px; }
+.jr footer { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 0 44px; }
+.btn.on-warn { color: var(--warn); border-color: color-mix(in srgb, var(--warn), transparent 55%); background: color-mix(in srgb, var(--warn), transparent 88%); }
+.chip.link { cursor: pointer; border: 0; font: inherit; font-size: 12px; }
+.jr-count { background: var(--accent); color: #0b0d14; }
+.seg button small { opacity: .6; font-size: 11px; }
+/* Moving with the mouse. */
+.item-row[draggable="true"], .cl-head[draggable="true"] { cursor: grab; }
+.dragging { opacity: .45; }
+.item.drop-before { box-shadow: inset 0 3px 0 var(--accent); }
+.item.drop-after { box-shadow: inset 0 -3px 0 var(--accent); }
+.sec.drop-before { box-shadow: inset 0 3px 0 var(--accent); }
+.sec.drop-after { box-shadow: inset 0 -3px 0 var(--accent); }
+section.cl.drop-after { box-shadow: 0 4px 0 var(--accent); }
+.topbar > .who { flex: 1 1 0; min-width: 110px !important; }
+.topbar h1 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.history { margin-left: auto; display: flex; gap: 2px; }
+.history + .tabs { margin-left: 0; }
+.history button:disabled { opacity: .35; pointer-events: none; }
+.history .redo svg { transform: scaleX(-1); }
+.now-pick { flex-wrap: wrap; margin-bottom: 14px; }
+.now-head { cursor: default; }
+section.cl.drop-before { box-shadow: 0 -4px 0 var(--accent); }
+.drop-in { outline: 2px dashed color-mix(in srgb, var(--accent), transparent 30%); outline-offset: -3px; border-radius: 12px; }
+.now-btn { width: 100%; margin-bottom: 8px; justify-content: center; }
+.now-btn.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent), transparent 84%); }
+.now-h { margin: 0 0 4px; font-size: 18px; }
+.now-row { cursor: pointer; }
+
+/* Fragile zones: one bar per zone. */
+.zones { padding: 14px 18px 16px; margin-bottom: 16px; }
+.zones h2 { margin: 0 0 4px; font-size: 13px; text-transform: uppercase; letter-spacing: .9px; color: var(--faint); }
+.zones .hint { margin-bottom: 10px; }
+.zone-row { display: grid; grid-template-columns: 150px 1fr auto; align-items: center; gap: 12px; padding: 5px 0; }
+.zone-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.zone-bar { height: 10px; border-radius: 6px; background: color-mix(in srgb, var(--text), transparent 93%); overflow: hidden; }
+.zone-bar i { display: block; height: 100%; border-radius: 6px; background: linear-gradient(90deg, var(--warn), var(--bad)); transition: width .4s; }
+.zone-bar i.open { box-shadow: 0 0 10px var(--bad); }
+.zone-n { font-size: 12px; color: var(--muted); white-space: nowrap; }
+.zone-n b { color: var(--text); font-size: 13px; } .zone-n em { color: var(--bad); font-style: normal; }
+.zone-chip { text-transform: lowercase; border: 1px dashed color-mix(in srgb, var(--text), transparent 75%); background: none; }
+
+/* Section of a new line, and a note edited in place. */
+.add-line .add-sec { flex: 0 0 auto; width: auto; max-width: 200px; margin-left: 8px; padding: 6px 10px; font-size: 12px; }
+.note-edit { width: 100%; margin-top: 6px; resize: vertical; font: inherit; line-height: 1.5; }
+.note:not(.ai) > .pre { cursor: text; }

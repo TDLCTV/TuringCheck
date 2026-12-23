@@ -8,7 +8,7 @@ Développé avec l’IA.
 
 L'assistant liste ce que seul un humain peut vérifier. Vous testez, puis vous validez ou signalez un problème avec une note ou une capture. L'assistant lit vos retours, corrige et clôt la ligne.
 
-- Fonctionne hors ligne : ni compte ni télémétrie.
+- Fonctionne hors ligne : ni compte ni télémétrie. Seul le module facultatif de mise à jour, coupé tant que vous ne l'acceptez pas, contacte la page GitHub du projet.
 - Interface en anglais et en français.
 - Windows et Linux, installé ou portable.
 
@@ -37,6 +37,8 @@ Le flou derrière le widget épinglé n'existe que sous Windows.
 ## Utilisation
 
 Ouvrez le dossier d'un projet. TuringCheck y garde ses checklists dans un dossier `turingcheck/`. Les réglages et les fichiers joints restent dans votre dossier utilisateur, ou à côté du programme pour la version portable.
+
+Sélectionnez plusieurs éléments avec Ctrl ou Maj + clic, double-cliquez sur un texte pour le modifier, et tenez Ctrl avec la molette pour changer la taille des listes. Étiquettes, tailles et modules sont dans les paramètres.
 
 Les assistants compatibles avec le Model Context Protocol peuvent utiliser `turingcheck-mcp` : voir [docs/MCP.md](docs/MCP.md).
 

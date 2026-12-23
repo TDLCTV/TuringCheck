@@ -1,0 +1,102 @@
+//! Commands about a project, its checklists and their lines.
+
+use super::*;
+
+/// Runs a command of this group; returns nothing when the command belongs to another group.
+pub(super) fn run(job: &mut Job) -> Res<Option<Out>> {
+    let Job { ctx, cfg, settings, project, path, cmd, args } = job;
+    let (ctx, settings, path, cmd, args): (&Ctx, &Settings, &str, &str, &Value) = (ctx, settings, path, cmd, args);
+    let (cl, item) = (opt(args, "checklist"), opt(args, "item"));
+    let mut result = Value::Null;
+    match cmd {
+        "undo" | "redo" => result = history::go(&project, cmd == "redo")?,
+        "pin_section" => project.pin_section(cl, arg(args, "section")?, args.get("pinned").and_then(Value::as_bool).unwrap_or(true))?,
+        "move_section" => project.move_section(cl, arg(args, "section")?, arg(args, "to")?, opt(args, "before"))?,
+        "open_project" => {
+            let root = Path::new(&path);
+            // A folder that only holds projects is offered as a workspace; the interface can insist.
+            let forced = args.get("force").and_then(Value::as_bool).unwrap_or(false);
+            if !forced && !is_project_dir(root) {
+                let inside = scan_workspace(root, settings.workspace_scan_depth as usize).len();
+                if inside >= 2 {
+                    return err("holds_projects", format!("{inside} projects found in this folder: open it as a workspace"));
+                }
+            }
+            project.ensure(&settings)?;
+            let archived = project.sweep(&settings)?;
+            let asked = settings.pointer_mode != "ask"
+                || cfg.pointer_choice.contains_key(&path_key(&path))
+                || instructions::targets(&settings).iter().any(|t| instructions::has_pointer(&project.root().join(t.0)));
+            result = json!({ "archived": archived, "ask_pointers": !asked });
+            // A background refresh never writes the configuration.
+            if args.get("remember").and_then(Value::as_bool).unwrap_or(false) {
+                let listed = cfg.projects.iter().any(|p| same_path(p, &path));
+                let in_workspace = cfg.workspaces.iter().any(|w| {
+                    scan_workspace(Path::new(w), settings.workspace_scan_depth as usize)
+                        .iter()
+                        .any(|p| same_path(p["path"].as_str().unwrap_or(""), &path))
+                });
+                if !listed && !in_workspace {
+                    cfg.projects.push(path.to_string());
+                }
+                cfg.last_project = path.to_string();
+                cfg.save(&ctx.data_dir)?;
+            }
+        }
+        "create_checklist" => result = json!(project.create_checklist(arg(args, "title")?, opt(args, "context"), opt(args, "mode"), "user")?.id),
+        "update_checklist" => {
+            let origin = if args.get("version").is_some() || args.get("branch").is_some() { Some((opt(args, "version"), opt(args, "branch"))) } else { None };
+            project.update_checklist(cl, arg(args, "title")?, opt(args, "context"), opt(args, "mode"), origin)?
+        },
+        "delete_checklist" => project.delete_checklist(cl)?,
+        "set_pinned" => project.set_pinned(cl, args.get("pinned").and_then(Value::as_bool).unwrap_or(false))?,
+        "archive_checklist" => result = json!({ "archived": project.archive_checklist(cl, &settings)?.len() }),
+        "set_section" => project.set_section(cl, item, opt(args, "section"))?,
+        "set_zone" => project.set_zone(cl, item, opt(args, "zone"))?,
+        "zones" => result = json!(project.zones()),
+        "place_item" => project.place_item(cl, item, arg(args, "to")?, opt(args, "before"), args.get("section").and_then(Value::as_str))?,
+        "reorder_checklists" => {
+            let ids: Vec<String> = args.get("ids").and_then(Value::as_array).map(|a| a.iter().filter_map(Value::as_str).map(String::from).collect()).unwrap_or_default();
+            project.reorder_checklists(&ids)?;
+        }
+        "move_item" => {
+            // To an existing checklist (`to`), or to a new one made for it (`new_title`).
+            let title = opt(args, "new_title");
+            let to = if title.trim().is_empty() { arg(args, "to")?.to_string() } else { project.create_checklist(title, "", "simple", "user")?.id };
+            project.move_item(cl, item, &to)?;
+            result = json!({ "checklist": to });
+        }
+        "add_item" => {
+            let id = project.add_item(cl, arg(args, "text")?, opt(args, "steps"), opt(args, "expected"))?.id;
+            if !opt(args, "section").trim().is_empty() {
+                project.set_section(cl, &id, opt(args, "section"))?;
+            }
+            result = json!(id);
+        }
+        "update_item" => project.update_item(cl, item, arg(args, "text")?, opt(args, "steps"), opt(args, "expected"))?,
+        "delete_item" => project.delete_item(cl, item)?,
+        "set_status" => {
+            let status = bulk::status_of(arg(args, "status")?)?;
+            result = json!({ "archived": project.set_status(cl, item, status, &settings)? });
+        }
+        "set_pointer_choice" => {
+            let allow = args.get("allow").and_then(Value::as_bool).unwrap_or(false);
+            cfg.pointer_choice.insert(path_key(&path), allow);
+            cfg.save(&ctx.data_dir)?;
+            **project = open(ctx, cfg, path)?;
+            project.ensure(&settings)?;
+        }
+        "set_severity" => project.set_severity(cl, item, opt(args, "severity"))?,
+        "set_tags" => bulk::set_tags(&project, args, args)?,
+        "batch" => result = bulk::run(&project, args, &settings, "user")?,
+        "ignore_item" => result = json!({ "archived": project.ignore_item(cl, item, &settings)? }),
+        "abandon_item" => result = json!({ "archived": project.abandon_item(cl, item, &settings)? }),
+        "ack_highlight" => project.ack_highlight(cl, item, args.get("read").and_then(Value::as_bool).unwrap_or(true))?,
+        "mark_seen" => {
+            let items: Option<Vec<String>> = args.get("items").and_then(Value::as_array).map(|a| a.iter().filter_map(Value::as_str).map(String::from).collect());
+            result = json!(project.mark_seen(cl, items.as_deref())?);
+        }
+        _ => return Ok(None),
+    }
+    Ok(Some(Out::State(result)))
+}

@@ -28,6 +28,8 @@ pub fn text(settings: &Settings, files: &str, dir: &str) -> String {
     } else {
         "If your fix needs to be verified again by a human, add a **new** line describing the re-test."
     };
+    let catalogue = settings.tag_catalog.iter().map(|t| format!("`{}`", t.name)).collect::<Vec<_>>().join(", ");
+    let catalogue = if catalogue.is_empty() { "(none)".to_string() } else { catalogue };
     let mut out = format!(
         r#"# TuringCheck — instructions for AI assistants
 
@@ -83,6 +85,12 @@ for the line `id`). In a checklist file, each line has:
 A line may carry `"severity"` (`blocking`, `annoying`, `cosmetic`) and `"tags"`, set by the user:
 deal with `blocking` first. `AI_TODO.md` is already sorted that way.
 
+Tags can be on anything: lines, checklists, sections, notes, embedded files, journal entries, projects. The ones the user
+prepared are: {catalogue}. You may use them too, or new ones: set `"tags": ["bug"]` on a line or a checklist, for
+example to sort a long list, to mark what you are working on (`in-progress`) or to find lines again. Keep the tags
+already there. With the MCP tools: `turingcheck_tags` adds, removes and lists tags; `turingcheck_organize` moves lines
+to another checklist or section.
+
 Never delete or rewrite a note whose `author` is `user`. To answer, append a note:
 `{{ "author": "ai", "text": "…" }}`.
 
@@ -114,7 +122,7 @@ you (add `"mode": "double"` next to `title`) when the user must confirm your wor
 - TuringCheck fills `version`, `branch` and `commit` of a new checklist from the project; you may set
   `"version"` yourself when you know the release the checklist belongs to.
 - If the `turingcheck` MCP tools are available in your session, prefer them to editing JSON by hand
-  (`turingcheck_todo`, `turingcheck_add_checklist`, `turingcheck_add_lines`, `turingcheck_note`, `turingcheck_close`).
+  (`turingcheck_todo`, `turingcheck_add_checklist`, `turingcheck_add_lines`, `turingcheck_note`, `turingcheck_tags`, `turingcheck_organize`, `turingcheck_close`).
 - Give every line a `"section": "name"` as soon as a checklist has more than about five lines: lines with the
   same section are shown together under that title (one section per feature or screen, two to four words).
 - `"sections"` in a checklist file holds the order and the pins of the sections: it belongs to the user, leave it as it is.

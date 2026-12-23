@@ -47,6 +47,8 @@ Name: "{autodesktop}\TuringCheck"; Filename: "{app}\TuringCheck.exe"; Tasks: des
 
 [Run]
 Filename: "{app}\TuringCheck.exe"; Description: "{cm:LaunchProgram,TuringCheck}"; Flags: nowait postinstall skipifsilent
+; An update asked from TuringCheck itself is silent: the program opens again when it is done.
+Filename: "{app}\TuringCheck.exe"; Flags: nowait; Check: AskedToRelaunch
 
 [CustomMessages]
 english.DeleteData=Also delete your TuringCheck settings and the files attached to your notes?%n%n%1%n%nThe checklists stay in your projects.
@@ -69,6 +71,12 @@ begin
     'Own|Stop-Process -Force -ErrorAction SilentlyContinue;Start-Sleep -Milliseconds 500';
   Exec(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'),
     '-NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "' + Script + '"', '', SW_HIDE, ewWaitUntilTerminated, Code);
+end;
+
+{ True when TuringCheck itself started this installer (/RELAUNCH=1). }
+function AskedToRelaunch: Boolean;
+begin
+  Result := WizardSilent and (ExpandConstant('{param:RELAUNCH|0}') = '1');
 end;
 
 { An update replaces the programs: they must not be running. }

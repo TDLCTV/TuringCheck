@@ -9,7 +9,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 /// What TuringCheck itself writes in its data folder; nothing else is ever copied or deleted.
-const OWN: [&str; 4] = ["config.json", "session.json", "templates", "files"];
+const OWN: [&str; 6] = ["config.json", "session.json", "templates", "files", "update.json", "updates"];
 
 /// Returns true when files can be written in a folder (it is created if needed).
 fn writable(dir: &Path) -> bool {
@@ -20,7 +20,7 @@ fn writable(dir: &Path) -> bool {
 }
 
 /// Returns the folder of the program.
-fn program_dir() -> Option<PathBuf> {
+pub fn program_dir() -> Option<PathBuf> {
     std::env::current_exe().ok().and_then(|p| p.parent().map(Path::to_path_buf))
 }
 
@@ -96,7 +96,7 @@ fn save_choice(entry: Value) -> Res<()> {
 
 /// Returns true when the program was put in place by an installer, and is not a portable copy: its folder then belongs to
 /// the system, and an update or an uninstall may empty it.
-fn installed() -> bool {
+pub fn installed() -> bool {
     let Some(dir) = program_dir() else { return false };
     if cfg!(windows) {
         dir.join("unins000.exe").is_file()

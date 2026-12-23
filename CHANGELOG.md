@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.11.0 — 2026-12-23
+
+- **Several elements at once**: lines, checklists, archived lines, journal entries and projects can be selected together (the button beside the zoom, Ctrl + click, Shift + click, Ctrl+A), then validated, moved, labelled, archived or deleted in one action that Ctrl+Z takes back. Selected lines are dragged together.
+- **Labels everywhere**: bug, critical, to test, in progress, done, cosmetic, question, and your own, with colours. They go on lines, checklists, sections, notes, files, archive, journal, projects and workspaces. A filter shows only one label, and Settings › Labels renames, colours or deletes them everywhere. The assistant can read, set and use them to reorganise a checklist.
+- **Edit in place**: a double click on a line, its steps, its expected result, a checklist title or its context, or your own journal entry, edits it on the spot, as notes already did.
+- **Size of the lists**: the checklists and their lines have their own zoom (buttons, or Ctrl + mouse wheel); the bars on top keep their size.
+- **Areas**: the left column, the right column of "AI instruction" and the top bars are resized with the mouse. The left column hides with a button or Ctrl+B.
+- **Hidden projects**: a project can be hidden in its workspace. Right-click the workspace to show everything, take projects out of the mask, then filter again.
+- **Updates** (optional module, off until you agree): looks for a new version on the GitHub page of TuringCheck, verifies the downloaded file, and installs it only after your click. Nothing about you is sent. The `.deb` package is only told that a version exists.
+- The menu of a project or a workspace (right click) also copies its path; removing one from the list can be undone.
+
 ## 0.10.0 — 2026-12-23
 
 - TuringCheck runs on **Linux** (x86_64): a `.deb` package for Debian and Ubuntu, and a portable `.tar.gz`. `build.sh` and `tools/package.sh` build them.

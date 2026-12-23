@@ -106,6 +106,7 @@ function sectionMenu(id, name) {
   const change = async (cmd, args) => { if (await act(cmd, { checklist: id, section: name, ...args })) render(); };
   const others = S.project.checklists.filter((x) => x.id !== id);
   return [
+    tagEntry({ kind: 'section', checklist: id, section: name }),
     { label: t(pinned ? 'sec_unpin' : 'sec_pin'), icon: 'pin', cls: 'strong', fn: () => change('pin_section', { pinned: !pinned }) },
     ...(at > 0 ? [{ label: t('sec_up'), icon: 'chev', cls: 'up', fn: () => change('move_section', { to: id, before: names[at - 1] }) }] : []),
     ...(at < names.length - 1 ? [{ label: t('sec_down'), icon: 'chev', fn: () => change('move_section', { to: id, before: names[at + 2] || '' }) }] : []),
@@ -123,7 +124,7 @@ function isNewSection(c, name) {
 
 /** Returns true when a checklist without any line to show stays on the screen: it is pinned, or one of its sections is. */
 function staysEmpty(c) {
-  return !S.search.trim() && (hasFilter('all') || hasFilter('todo')) && (c.pinned || (c.sections || []).some((s) => s.pinned));
+  return !S.search.trim() && !S.tag && (hasFilter('all') || hasFilter('todo')) && (c.pinned || (c.sections || []).some((s) => s.pinned));
 }
 
 /** Creates an empty section, pinned so that it stays, and puts the caret in the field that adds its first line. */
@@ -230,7 +231,7 @@ async function importData() {
 }
 
 /** Runs the actions of this file; returns true when the action was handled. */
-function dataAction(name, el, ctx) {
+async function dataAction(name, el, ctx) {
   switch (name) {
     case 'undo': case 'redo': goHistory(name); break;
     case 'sec-menu': {
@@ -242,7 +243,7 @@ function dataAction(name, el, ctx) {
     case 'data-folder': changeDataFolder(); break;
     case 'data-export': exportData(); break;
     case 'data-import': importData(); break;
-    default: return false;
+    default: return toolAction(name, el, ctx);
   }
   return true;
 }

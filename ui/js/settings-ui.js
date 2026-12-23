@@ -55,7 +55,7 @@ Object.assign(window.I18N.fr, {
 const SET = { cat: 'appearance', search: '' };
 
 /** Icon of each category of settings. */
-const SET_ICONS = { appearance: 'eye', modules: 'layers', tests: 'check', files: 'paste', ai: 'bot', advanced: 'gear', notify: 'bell', shortcuts: 'bolt', templates: 'list' };
+const SET_ICONS = { appearance: 'eye', layout: 'side', tags: 'tag', modules: 'layers', tests: 'check', files: 'paste', ai: 'bot', advanced: 'gear', notify: 'bell', shortcuts: 'bolt', templates: 'list' };
 
 /** Returns a text in lower case without accents, so a search finds "reglage" as well as "réglage". */
 function plain(text) {
@@ -132,7 +132,7 @@ function dressSettings() {
 const drawScreen = render;
 render = function (options) {
   drawScreen(options);
-  if (S.view === 'settings') dressSettings();
+  if (S.view === 'settings') { dressSettings(); if (SET.cat === 'tags' || SET.cat === 'all') loadTagUsage(); }
 };
 
 document.addEventListener('input', (e) => {
@@ -149,6 +149,7 @@ document.addEventListener('click', (e) => {
     const field = $('[data-set-search]');
     if (field) field.value = '';
     filterSettings();
+    if (SET.cat === 'tags') loadTagUsage();
     return;
   }
   const reset = e.target.closest && e.target.closest('[data-reset]');

@@ -3,6 +3,7 @@
 
 pub mod api;
 pub mod backup;
+pub mod bulk;
 pub mod clip;
 pub mod history;
 pub mod instructions;
@@ -10,6 +11,7 @@ pub mod location;
 pub mod model;
 pub mod settings;
 pub mod store;
+pub mod update;
 pub mod util;
 
 /// Result type of the engine: the error is `code|English message`.

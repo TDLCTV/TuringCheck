@@ -39,6 +39,9 @@ pub struct Attachment {
     /// False once the file was removed by the cleaning rules.
     #[serde(default = "yes")]
     pub kept: bool,
+    /// Labels chosen by the user or by an AI.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub tags: Vec<String>,
 }
 
 /// Default value `true` for serde.
@@ -65,6 +68,9 @@ pub struct Note {
     pub created: String,
     pub text: String,
     pub attachments: Vec<Attachment>,
+    /// Labels chosen by the user or by an AI.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub tags: Vec<String>,
 }
 
 /// One line of a checklist: a single thing to verify.
@@ -133,6 +139,9 @@ pub struct Section {
     pub extra: serde_json::Map<String, serde_json::Value>,
     pub name: String,
     pub pinned: bool,
+    /// Labels chosen by the user or by an AI.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub tags: Vec<String>,
 }
 
 /// A checklist: one JSON file in `.turingcheck/checklists/`.
@@ -164,6 +173,9 @@ pub struct Checklist {
     pub pinned: bool,
     /// Place chosen by the user among the checklists (0: not placed, shown first by date).
     pub order: i64,
+    /// Labels chosen by the user or by an AI.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub tags: Vec<String>,
     /// Sections the user placed or pinned, in display order; the other ones follow, in the order of their lines.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub sections: Vec<Section>,
@@ -230,6 +242,9 @@ pub struct JournalEntry {
     pub unclear: bool,
     /// Idea: `open`, `kept` (became a checklist line) or `dropped`. Note: `open` or `obsolete`.
     pub state: String,
+    /// Labels chosen by the user or by an AI.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub tags: Vec<String>,
     /// Later exchanges about the entry.
     pub replies: Vec<Note>,
 }
