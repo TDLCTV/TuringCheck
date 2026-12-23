@@ -4,6 +4,8 @@
 
 Manual test checklists, shared between you and your coding assistant.
 
+Developed with AI.
+
 The assistant lists what only a human can check. You test, then validate or report a problem with a note or a screenshot. The assistant reads your feedback, fixes and closes the line.
 
 - Works offline: no account, no telemetry.

@@ -4,6 +4,8 @@
 
 Des checklists de tests manuels, partagées entre vous et votre assistant de développement.
 
+Développé avec l’IA.
+
 L'assistant liste ce que seul un humain peut vérifier. Vous testez, puis vous validez ou signalez un problème avec une note ou une capture. L'assistant lit vos retours, corrige et clôt la ligne.
 
 - Fonctionne hors ligne : ni compte ni télémétrie.
