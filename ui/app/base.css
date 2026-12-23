@@ -33,22 +33,23 @@ svg { width: 1em; height: 1em; flex: none; fill: none; stroke: currentColor; str
 ::-webkit-scrollbar { width: 10px; height: 10px; }
 ::-webkit-scrollbar-thumb { background: var(--panel-3); border-radius: 10px; border: 2px solid transparent; background-clip: content-box; }
 ::-webkit-scrollbar-thumb:hover { background: var(--line-2); background-clip: content-box; border: 2px solid transparent; }
-html.no-anim *, html.no-anim *::before, html.no-anim *::after { animation-duration: .001s !important; animation-delay: 0s !important; transition-duration: .001s !important; }
+html.no-anim *, html.no-anim *::before, html.no-anim *::after { animation-duration: .001s !important; animation-delay: 0s !important; transition-duration: .001s !important; animation-iteration-count: 1 !important; }
 @media (prefers-reduced-motion: reduce) { * { animation-duration: .001s !important; transition-duration: .001s !important; } }
 
 /* Moving background glow */
 .aurora { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 0; }
-.aurora i { position: absolute; width: 55vmax; height: 55vmax; border-radius: 50%; filter: blur(110px); opacity: .2; animation: drift 26s ease-in-out infinite alternate; }
-.aurora i:nth-child(1) { background: var(--accent); top: -22vmax; left: -12vmax; }
-.aurora i:nth-child(2) { background: var(--accent-2); bottom: -30vmax; right: -14vmax; animation-duration: 34s; animation-direction: alternate-reverse; opacity: .14; }
-.aurora i:nth-child(3) { background: #ff5db1; width: 30vmax; height: 30vmax; top: 40%; left: 45%; opacity: .05; animation-duration: 40s; }
+/* Soft edges come from the gradients: a blur would be computed again at each frame. */
+.aurora i { position: absolute; width: 74vmax; height: 74vmax; border-radius: 50%; will-change: transform; opacity: .2; animation: drift 26s ease-in-out infinite alternate; }
+.aurora i:nth-child(1) { background: radial-gradient(closest-side, var(--accent), transparent); top: -31vmax; left: -21vmax; }
+.aurora i:nth-child(2) { background: radial-gradient(closest-side, var(--accent-2), transparent); bottom: -39vmax; right: -23vmax; animation-duration: 34s; animation-direction: alternate-reverse; opacity: .14; }
+.aurora i:nth-child(3) { background: radial-gradient(closest-side, #ff5db1, transparent); width: 44vmax; height: 44vmax; top: 40%; left: 45%; opacity: .05; animation-duration: 40s; }
 html[data-theme="light"] .aurora i { opacity: .16; }
 @keyframes drift { to { transform: translate3d(9vmax, 6vmax, 0) scale(1.15); } }
 
 #app { position: relative; z-index: 1; display: grid; grid-template-columns: 272px 1fr; height: 100vh; }
 
 /* Sidebar */
-#sidebar { display: flex; flex-direction: column; gap: 14px; padding: 18px 14px 14px; border-right: 1px solid var(--line); background: color-mix(in srgb, var(--bg-2), transparent 35%); backdrop-filter: blur(24px); min-height: 0; }
+#sidebar { display: flex; flex-direction: column; gap: 14px; padding: 18px 14px 14px; border-right: 1px solid var(--line); background: color-mix(in srgb, var(--bg-2), transparent 35%); min-height: 0; }
 .brand { display: flex; align-items: center; gap: 11px; padding: 2px 6px 8px; }
 .brand-mark { width: 34px; height: 34px; border-radius: 11px; display: grid; place-items: center; color: #fff; font-size: 19px; background: linear-gradient(135deg, var(--accent), var(--accent-2)); box-shadow: 0 8px 22px -8px var(--accent); }
 .brand-mark svg { stroke-width: 2.6; }

@@ -59,6 +59,7 @@ pub(super) fn run(job: &mut Job) -> Res<Option<Out>> {
             for it in args.get("items").and_then(Value::as_array).map(Vec::as_slice).unwrap_or(&[]) {
                 let text = it.as_str().or_else(|| it["text"].as_str()).unwrap_or("");
                 if !text.trim().is_empty() {
+                    let text = &follow_up(text, it["follows"].as_str().unwrap_or(""));
                     let line = project.add_item(&id, text, it["steps"].as_str().unwrap_or(""), it["expected"].as_str().unwrap_or(""))?.id;
                     if let Some(section) = it["section"].as_str().filter(|s| !s.trim().is_empty()) {
                         project.set_section(&id, &line, section)?;
@@ -107,7 +108,7 @@ pub(super) fn run(job: &mut Job) -> Res<Option<Out>> {
                 (None, true) => "waiting for the user to confirm",
                 (None, false) => "sent back to the user to test again",
             };
-            result = json!({ "outcome": outcome });
+            result = json!({ "outcome": outcome, "mention": format!("#{item}") });
         }
         "ai_line" => {
             let c = project.load_checklist(cl)?;
@@ -120,4 +121,11 @@ pub(super) fn run(job: &mut Job) -> Res<Option<Out>> {
         _ => return Ok(None),
     }
     Ok(Some(Out::State(result)))
+}
+
+/// Adds to the text of a new line the `#` mention of the line it follows, unless it is already there or is not an identifier.
+fn follow_up(text: &str, follows: &str) -> String {
+    let id = follows.trim().trim_start_matches('#');
+    let valid = (6..=24).contains(&id.len()) && id.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit());
+    if !valid || text.contains(&format!("#{id}")) { text.to_string() } else { format!("{} (#{id})", text.trim_end()) }
 }

@@ -29,13 +29,19 @@ pub(super) fn run(ctx: &Ctx, cfg: &mut Config, settings: &Settings, cmd: &str, a
         }
         "export_data" => {
             let flag = |key: &str| args.get(key).and_then(Value::as_bool).unwrap_or(false);
-            let paths = if opt(args, "scope") == "project" { vec![tidy_path(arg(args, "path")?)] } else { known_projects(&cfg) };
+            // The scope "settings" writes the settings and the models alone, without any project or folder name.
+            let alone = opt(args, "scope") == "settings";
+            let paths = if alone { Vec::new() } else if opt(args, "scope") == "project" { vec![tidy_path(arg(args, "path")?)] } else { known_projects(&cfg) };
             let projects: Vec<Project> = paths.iter().filter_map(|p| open(ctx, &cfg, p).ok()).filter(|p| p.base().join("checklists").is_dir()).collect();
             let mut file = PathBuf::from(arg(args, "file")?.trim().trim_matches('"'));
             if file.extension().and_then(|e| e.to_str()).map(|e| !e.eq_ignore_ascii_case("zip")).unwrap_or(true) {
                 file = PathBuf::from(format!("{}.zip", file.display()));
             }
-            let extra = if flag("settings") { portable_settings(ctx, &cfg) } else { Value::Null };
+            let mut extra = if alone || flag("settings") { portable_settings(ctx, &cfg) } else { Value::Null };
+            if alone {
+                extra["projects"] = json!([]);
+                extra["workspaces"] = json!([]);
+            }
             backup::export(&projects, &file, flag("files"), &extra)?;
             let size = fs::metadata(&file).map(|m| m.len()).unwrap_or(0);
             return Ok(Some(json!({ "file": file.to_string_lossy(), "projects": projects.len(), "bytes": size })));

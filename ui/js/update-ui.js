@@ -1,26 +1,26 @@
-/* TuringCheck — optional module: new versions published on GitHub. Nothing is installed without a click of the user. */
+/* TuringCheck — updates: new versions published on GitHub. Nothing is installed without a click of the user. */
 
 'use strict';
 
 Object.assign(window.I18N.en, {
-  module_update: 'Updates', module_update_hint: 'Looks for new versions of TuringCheck on its GitHub page. Only that page is contacted and nothing about you is sent. The file is checked before use, and nothing is installed without your agreement. When off, TuringCheck never uses the network.', update_auto: 'Look by itself', update_hours: 'Hours between two looks',
+  s_updates: 'Updates', cat_updates_d: 'New versions of TuringCheck', upd_page_d: 'Every version and what changed, in your browser.', module_update: 'Look for new versions', module_update_hint: 'Looks for new versions of TuringCheck on its GitHub page. Only that page is contacted and nothing about you is sent. The file is checked before use, and nothing is installed without your agreement. When off, TuringCheck never uses the network.', update_auto: 'Look by itself', update_hours: 'Hours between two looks',
   h_module_update: 'Turn off to cut every connection.', h_update_auto: 'Otherwise, only when you click the button below.', h_update_hours: '24 looks once a day.',
   upd_now: 'Look now', upd_last: 'Last look: {d}', upd_never: 'Never looked yet', upd_none: 'TuringCheck {v} is the latest version.', upd_new: 'Version {v} is available', upd_open: 'See', upd_skipped: 'Version {v} is ignored', upd_unskip: 'Stop ignoring it',
-  upd_ask_t: 'Look for new versions?', upd_ask_d: 'TuringCheck can look once a day on its GitHub page if a new version exists. Nothing about you is sent, and nothing is installed without your agreement.\n\nYou can change this in Settings, Modules.', upd_yes: 'Yes, look', upd_no: 'No, stay offline',
+  upd_ask_t: 'Look for new versions?', upd_ask_d: 'TuringCheck can look once a day on its GitHub page if a new version exists. Nothing about you is sent, and nothing is installed without your agreement.\n\nYou can change this in Settings, Updates.', upd_yes: 'Yes, look', upd_no: 'No, stay offline',
   upd_from: 'You have version {v}.', upd_get: 'Download ({s})', upd_later: 'Later', upd_skip: 'Ignore this version', upd_page: 'Open the page', upd_loading: 'Downloading… {p} %', upd_ready: 'The file is downloaded and verified. TuringCheck closes, updates itself, then opens again. What you were writing is kept.', upd_ready_portable: 'The file is downloaded and verified. The program files are replaced, your data is not touched, then TuringCheck opens again.', upd_install: 'Install and restart', upd_installing: 'Installing…',
   upd_notify: 'This copy is updated by hand: download the new package on the page, then install it as you did the first time.', upd_nofile: 'This version has no file that can be verified for your copy. You can open its page.', upd_window: 'Installing is only possible in the program itself.',
-  err_update_network: 'GitHub cannot be reached. Check the connection and try again.', err_update_none: 'No newer version was found.', err_update_answer: 'The answer of GitHub was not understood.', err_update_unsafe: 'The file is not the published one, or cannot be verified: it was not kept.', err_update_file: 'The files could not be replaced. Nothing was changed.', err_update_busy: 'A download is already running.', err_module_off: 'This module is off.',
-  help_private_upd: 'No account, no telemetry. The update module only reads the GitHub page of TuringCheck; it can be turned off.',
+  err_update_network: 'GitHub cannot be reached. Check the connection and try again.', err_update_none: 'No newer version was found.', err_update_answer: 'The answer of GitHub was not understood.', err_update_unsafe: 'The file is not the published one, or cannot be verified: it was not kept.', err_update_file: 'The files could not be replaced. Nothing was changed.', err_update_busy: 'A download is already running.', err_module_off: 'The search for new versions is off.',
+  help_private_upd: 'No account, no telemetry. The search for new versions only reads the GitHub page of TuringCheck; it can be turned off.',
 });
 Object.assign(window.I18N.fr, {
-  module_update: 'Mises à jour', module_update_hint: 'Cherche les nouvelles versions de TuringCheck sur sa page GitHub. Seule cette page est contactée et rien sur vous n\'est envoyé. Le fichier est vérifié avant usage, et rien n\'est installé sans votre accord. Coupé, TuringCheck n\'utilise jamais le réseau.', update_auto: 'Chercher tout seul', update_hours: 'Heures entre deux recherches',
+  s_updates: 'Mises à jour', cat_updates_d: 'Nouvelles versions de TuringCheck', upd_page_d: 'Toutes les versions et leurs nouveautés, dans votre navigateur.', module_update: 'Chercher les nouvelles versions', module_update_hint: 'Cherche les nouvelles versions de TuringCheck sur sa page GitHub. Seule cette page est contactée et rien sur vous n\'est envoyé. Le fichier est vérifié avant usage, et rien n\'est installé sans votre accord. Coupé, TuringCheck n\'utilise jamais le réseau.', update_auto: 'Chercher tout seul', update_hours: 'Heures entre deux recherches',
   h_module_update: 'Coupez-le pour supprimer toute connexion.', h_update_auto: 'Sinon, seulement quand vous cliquez sur le bouton ci-dessous.', h_update_hours: '24 : une recherche par jour.',
   upd_now: 'Chercher maintenant', upd_last: 'Dernière recherche : {d}', upd_never: 'Aucune recherche pour l\'instant', upd_none: 'TuringCheck {v} est la dernière version.', upd_new: 'La version {v} est disponible', upd_open: 'Voir', upd_skipped: 'La version {v} est ignorée', upd_unskip: 'Ne plus l\'ignorer',
-  upd_ask_t: 'Chercher les nouvelles versions ?', upd_ask_d: 'TuringCheck peut regarder une fois par jour sur sa page GitHub si une nouvelle version existe. Rien sur vous n\'est envoyé, et rien n\'est installé sans votre accord.\n\nVous pourrez changer d\'avis dans Paramètres, Modules.', upd_yes: 'Oui, chercher', upd_no: 'Non, rester hors ligne',
+  upd_ask_t: 'Chercher les nouvelles versions ?', upd_ask_d: 'TuringCheck peut regarder une fois par jour sur sa page GitHub si une nouvelle version existe. Rien sur vous n\'est envoyé, et rien n\'est installé sans votre accord.\n\nVous pourrez changer d\'avis dans Paramètres, Mises à jour.', upd_yes: 'Oui, chercher', upd_no: 'Non, rester hors ligne',
   upd_from: 'Vous avez la version {v}.', upd_get: 'Télécharger ({s})', upd_later: 'Plus tard', upd_skip: 'Ignorer cette version', upd_page: 'Ouvrir la page', upd_loading: 'Téléchargement… {p} %', upd_ready: 'Le fichier est téléchargé et vérifié. TuringCheck se ferme, se met à jour, puis se rouvre. Ce que vous écriviez est gardé.', upd_ready_portable: 'Le fichier est téléchargé et vérifié. Les fichiers du programme sont remplacés, vos données ne sont pas touchées, puis TuringCheck se rouvre.', upd_install: 'Installer et redémarrer', upd_installing: 'Installation…',
   upd_notify: 'Cette copie se met à jour à la main : téléchargez le nouveau paquet sur la page, puis installez-le comme la première fois.', upd_nofile: 'Cette version n\'a pas de fichier vérifiable pour votre copie. Vous pouvez ouvrir sa page.', upd_window: 'L\'installation n\'est possible que dans le programme lui-même.',
   err_update_network: 'GitHub est injoignable. Vérifiez la connexion et réessayez.', err_update_none: 'Aucune version plus récente.', err_update_answer: 'La réponse de GitHub n\'a pas été comprise.', err_update_unsafe: 'Le fichier n\'est pas celui publié, ou ne peut pas être vérifié : il n\'a pas été gardé.', err_update_file: 'Les fichiers n\'ont pas pu être remplacés. Rien n\'a changé.', err_update_busy: 'Un téléchargement est déjà en cours.', err_module_off: 'Ce module est coupé.',
-  help_private_upd: 'Pas de compte, pas de télémétrie. Le module de mise à jour lit seulement la page GitHub de TuringCheck ; il peut être coupé.',
+  help_private_upd: 'Pas de compte, pas de télémétrie. La recherche de nouvelles versions lit seulement la page GitHub de TuringCheck ; elle peut être coupée.',
 });
 
 /** Last known state of the module, and the version already announced in this session. */
@@ -72,15 +72,16 @@ function updateButtonHtml() {
   return `<button class="btn now-btn upd-btn" data-act="upd-open">${ICON.download}${esc(t('upd_new', { v: u.latest.version }))}</button>`;
 }
 
-/** Returns the rows of the module in the settings. */
+/** Returns the category "Updates" of the settings. */
 function updateSettings(sw, num) {
   const s = S.config.settings, u = UPD.state;
-  const head = `${sw('module_update')}<div class="hint" style="margin:-4px 0 10px">${esc(t('module_update_hint'))}</div>`;
-  if (!s.module_update) return head;
+  const head = `<div class="card" data-cat="updates"><h2>${esc(t('s_updates'))}</h2>${sw('module_update')}<div class="hint" style="margin:-4px 0 10px">${esc(t('module_update_hint'))}</div>`;
+  const page = `<div class="set"><div class="txt"><small>${esc(t('upd_page_d'))}</small></div><button class="btn small" data-act="upd-page">${esc(t('upd_page'))}</button></div></div>`;
+  if (!s.module_update) return head + page;
   const skipped = s.update_skip && u && u.latest && u.latest.version === s.update_skip;
   const last = u && u.checked ? t('upd_last', { d: when(new Date(u.checked * 1000).toISOString()) }) : t('upd_never');
   return `${head}${sw('update_auto')}${num('update_hours')}<div class="set"><div class="txt">${esc(u && u.latest ? t(skipped ? 'upd_skipped' : 'upd_new', { v: u.latest.version }) : `TuringCheck ${S.config.version}`)}<small>${esc(last)}</small></div>
-    ${skipped ? `<button class="btn small" data-act="upd-unskip">${esc(t('upd_unskip'))}</button>` : ''}${u && u.latest ? `<button class="btn small primary" data-act="upd-open">${esc(t('upd_open'))}</button>` : ''}<button class="btn small" data-act="upd-check">${ICON.search}${esc(t('upd_now'))}</button></div>`;
+    ${skipped ? `<button class="btn small" data-act="upd-unskip">${esc(t('upd_unskip'))}</button>` : ''}${u && u.latest ? `<button class="btn small primary" data-act="upd-open">${esc(t('upd_open'))}</button>` : ''}<button class="btn small" data-act="upd-check">${ICON.search}${esc(t('upd_now'))}</button></div>${page}`;
 }
 
 /** Shows the new version: what changed, the download with its progress, then the installation. */
@@ -133,9 +134,9 @@ function updateWindow() {
 }
 
 /** Opens the page of the releases in the browser of the user. */
-function openReleasePage() {
+async function openReleasePage() {
   if (T) T.core.invoke('open_releases').catch((e) => toast(errText(e), { type: 'bad' }));
-  else window.open(UPD.state.page, '_blank', 'noopener');
+  else window.open((UPD.state || await updCall('update_state')).page, '_blank', 'noopener');
 }
 
 /** Runs the buttons of the module; returns true when the action was handled. */
@@ -143,6 +144,7 @@ function updateAction(name) {
   switch (name) {
     case 'upd-check': lookForUpdate(true); return true;
     case 'upd-open': updateWindow(); return true;
+    case 'upd-page': openReleasePage(); return true;
     case 'upd-unskip': quietSettings({ update_skip: '' }).then(() => render()); return true;
     default: return false;
   }

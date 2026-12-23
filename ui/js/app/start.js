@@ -32,7 +32,8 @@ function schedulePoll() {
 function bindEvents() {
   document.addEventListener('click', (e) => {
     const inMenu = e.target.closest('#menu button');
-    if (inMenu) { const entry = $('#menu')._entries[Number(inMenu.dataset.i)]; hideMenu(); if (entry && entry.fn) entry.fn(); return; }
+    if (inMenu) { const entry = $('#menu')._entries[Number(inMenu.dataset.i)]; if (!entry || !entry.stay) hideMenu(); if (entry && entry.fn) entry.fn(); return; }
+    if (e.target.closest('#menu')) return;
     hideMenu();
     if (pickClick(e)) return;
     sessionSoon();
@@ -42,6 +43,9 @@ function bindEvents() {
     if (e.target.closest('textarea, input, select') && el.dataset.act.startsWith('toggle')) return;
     onAction(el, e);
   });
+  // The pinned window follows the mouse as soon as a button is down, and then gets no click: the menu closes before.
+  document.addEventListener('mousedown', (e) => { if (!$('#menu').hidden && !e.target.closest('#menu')) hideMenu(); }, true);
+  window.addEventListener('blur', hideMenu);
   document.addEventListener('contextmenu', (e) => {
     if (e.target.closest('input, textarea')) return;
     e.preventDefault();
@@ -71,14 +75,17 @@ function bindEvents() {
     if (enter === 'add-note' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); addNote(ctx); }
     if (enter === 'add-item') {
       const key = e.target.dataset.draft, text = e.target.value.trim();
-      if (!text) return;
+      if (!text) { if ((HELD.get(heldKey(ctx.checklist)) || []).length) toast(t('held_text'), { type: 'info', id: 'hint' }); return; }
       S.drafts[key] = '';
       e.target.value = '';
       keepFresh(ctx.checklist);
-      if (await act('add_item', { checklist: ctx.checklist, text, section: addSec(ctx.checklist) })) render();
+      // A refused line comes back in its field.
+      if (!(await addLineWithFiles(ctx.checklist, { checklist: ctx.checklist, text, section: addSec(ctx.checklist) }))) S.drafts[key] = S.drafts[key] || text;
+      render();
     }
   });
   document.addEventListener('paste', (e) => {
+    if (holdPaste(e)) return;
     const field = e.target.closest && e.target.closest('input, textarea');
     const types = e.clipboardData ? [...e.clipboardData.types] : [];
     const hasFiles = types.includes('Files');

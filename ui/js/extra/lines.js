@@ -124,7 +124,7 @@ function archRowHtml(e) {
     <div class="item-row" data-act="entry-toggle"><span class="check">${kind === 'ign' ? ICON.skip : kind === 'abn' ? ICON.x : ICON.check}</span>
       <div class="item-main"><div class="item-text">${esc(it.text)}</div>
         <div class="item-sub"><span class="badge ${kind === 'ai' ? 'ai' : kind === 'ok' ? 'ok' : ''}">${esc(t(`reason_${e.reason}`))}</span>${metaHtml({ ...it, retest: 0 })}${it.notes.length ? `<span class="chip">${ICON.note}${it.notes.length}</span>` : ''}<span class="chip">${ICON.archive}${esc(when(e.archived_at))}</span></div></div>
-      <div class="item-tools"><button class="icon-btn" data-act="restore" title="${esc(t('restore'))}">${ICON.undo}</button><button class="icon-btn" data-act="delete-entry" title="${esc(t('delete'))}">${ICON.trash}</button></div></div>
+      <div class="item-tools"><button class="icon-btn" data-act="copy-text" data-text="#${esc(it.id)}" title="${esc(t('copy_mention'))}">${ICON.copy}</button><button class="icon-btn" data-act="restore" title="${esc(t('restore'))}">${ICON.undo}</button><button class="icon-btn" data-act="delete-entry" title="${esc(t('delete'))}">${ICON.trash}</button></div></div>
     ${hlBarHtml(it, false)}
     <div class="fold"><div><div class="item-body">
       ${it.steps || it.expected ? `<div class="kv">${it.steps ? `<div><div class="label">${esc(t('steps'))}</div><div class="pre">${esc(it.steps)}</div></div>` : ''}${it.expected ? `<div><div class="label">${esc(t('expected'))}</div><div class="pre">${esc(it.expected)}</div></div>` : ''}</div>` : ''}
@@ -161,7 +161,7 @@ function sectionsHtml(c, items, draw) {
     if (!name) return rows.map(draw).join('');
     const closed = S.closedSecs.has(`${c.id}|${name}`);
     const left = rows.filter((i) => i.status === 'todo' || i.status === 'review').length;
-    return `<div class="sec ${closed ? 'closed' : ''}" data-sec="${esc(name)}"><div class="sec-head" data-act="toggle-sec"><span class="chev">${ICON.chev}</span><b>${esc(name)}</b>${tagsHtml(((c.sections || []).find((s) => s.name === name) || {}).tags)}${sectionPinned(c, name) ? `<span class="chip pinned" title="${esc(t('sec_pinned'))}">${ICON.pin}</span>` : ''}<span class="chip">${left} / ${rows.length}</span>
+    return `<div class="sec ${closed ? 'closed' : ''}" data-sec="${esc(name)}"><div class="sec-head" data-act="toggle-sec"><span class="chev">${ICON.chev}</span><b>${esc(name)}</b>${tagsHtml(((c.sections || []).find((s) => s.name === name) || {}).tags)}${tagAddHtml()}${sectionPinned(c, name) ? `<span class="chip pinned" title="${esc(t('sec_pinned'))}">${ICON.pin}</span>` : ''}<span class="chip">${left} / ${rows.length}</span>
       <span class="spacer"></span><button class="icon-btn" data-act="sec-menu" title="${esc(t('sec_menu'))}">${ICON.dots}</button><button class="icon-btn" data-act="sec-add" title="${esc(t('add_line'))}">${ICON.plus}</button></div>${closed ? '' : rows.map(draw).join('')}</div>`;
   }).join('');
 }
@@ -191,20 +191,35 @@ function lineById(id) {
   return null;
 }
 
+/** Finds an archived line by its identifier; the archive is read once for each unknown identifier, then the screen is drawn again. */
+function archivedById(id) {
+  if (!S.project) return null;
+  const entry = S.archive.find((e) => e.item.id === id);
+  const key = `${S.project.path}|${id}`;
+  if (entry || X.archAsked.has(key)) return entry || null;
+  X.archAsked.add(key);
+  clearTimeout(X.archTimer);
+  X.archTimer = setTimeout(async () => { await loadArchive(); render(); }, 30);
+  return null;
+}
+
 /** Makes a note safe for HTML and turns `#line` and `#line.note` into links to that line or note. */
 function rich(text) {
   return esc(text).replace(/(^|[\s(])#([a-z0-9]{6,24})(?:\.([a-z0-9]{6,24}))?/g, (all, pre, id, nid) => {
-    const hit = lineById(id);
+    const live = lineById(id), hit = live || archivedById(id);
+    // A line of the lists may be archived later: it will then be looked for again.
+    if (live) X.archAsked.delete(`${S.project.path}|${id}`);
     if (!hit) return all;
     const label = hit.item.text.length > 48 ? `${hit.item.text.slice(0, 48)}…` : hit.item.text;
-    return `${pre}<a class="mention" data-act="goto" data-goto="${id}" data-gnote="${nid || ''}" title="#${id}${nid ? `.${nid}` : ''}">${nid ? ICON.note : ''}#${esc(label)}</a>`;
+    return `${pre}<a class="mention ${live ? '' : 'old'}" data-act="goto" data-goto="${id}" data-gnote="${nid || ''}" title="#${id}${nid ? `.${nid}` : ''}${live ? '' : ` · ${esc(t('archived_tag'))}`}">${live ? '' : ICON.archive}${nid ? ICON.note : ''}#${esc(label)}</a>`;
   });
 }
 
 /** Shows a mentioned line (and the mentioned note), unfolding what hides it. */
 function gotoLine(id, nid) {
   const hit = lineById(id);
-  if (!hit || X.overlay) return;
+  if (X.overlay) return;
+  if (!hit) return gotoArchived(id, nid);
   S.view = 'tests'; S.filter = 'all'; S.search = '';
   S.closed.delete(hit.c.id);
   S.closedSecs.delete(`${hit.c.id}|${hit.item.section}`);
@@ -212,9 +227,27 @@ function gotoLine(id, nid) {
   S.active = { checklist: hit.c.id, item: id };
   render();
   const line = $$('[data-item]').find((x) => x.dataset.item === id);
+  flashTarget(line, nid);
+}
+
+/** Shows an archived line (and one of its notes) on the Archive screen. */
+async function gotoArchived(id, nid) {
+  await loadArchive();
+  const entry = S.archive.find((e) => e.item.id === id);
+  if (!entry) return;
+  X.archTab = 'all'; S.search = '';
+  S.openEntries.add(entry.id);
+  await showView('archive');
+  flashTarget($$('#main [data-entry]').find((x) => x.dataset.entry === entry.id), nid);
+}
+
+/** Scrolls to a line, or to one of its notes, and makes it blink once. */
+function flashTarget(line, nid) {
   const target = (nid && line && $$('[data-note]', line).find((x) => x.dataset.note === nid)) || line;
   if (!target) return;
-  target.scrollIntoView({ block: 'center', behavior: S.config.settings.animations ? 'smooth' : 'auto' });
+  // Far lines are not drawn yet: a smooth movement would stop before them, so the page jumps there.
+  const near = Math.abs(target.getBoundingClientRect().top) < window.innerHeight * 2;
+  target.scrollIntoView({ block: 'center', behavior: near && S.config.settings.animations ? 'smooth' : 'auto' });
   target.classList.add('flash');
   setTimeout(() => target.classList.remove('flash'), 1600);
 }

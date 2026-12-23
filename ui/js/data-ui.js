@@ -15,7 +15,8 @@ Object.assign(window.I18N.en, {
   data_old: 'The data of the present folder', data_old_keep: 'Keep a copy there', data_old_remove: 'Delete it once the new folder is in use', data_restart: 'TuringCheck copies the data, then restarts.', data_done: 'Data folder changed. Restart TuringCheck to use it.',
   data_exists_q: 'This folder already holds TuringCheck data', data_exists_d: 'TuringCheck can use it as it is. The present settings are not copied, and the present folder stays where it is.', data_exists_ok: 'Use this folder',
   err_data_folder: 'This folder cannot be used: it must exist, accept files, and not be inside the present one.', err_data_forced: 'The variable TURINGCHECK_DATA already sets the folder.', err_data_copy: 'The copy failed. Nothing was changed.',
-  data_io: 'Export and import', data_io_d: 'One .zip file: to keep a copy, or to move to another computer.', export_btn: 'Export…', import_btn: 'Import…',
+  set_io: 'Settings of TuringCheck: save or load', set_io_d: 'Theme, sizes, shortcuts, labels, models… in one file, to find them again on another computer. No checklist inside.', set_exp_btn: 'Save my settings…', set_imp_btn: 'Load settings…', set_exp_done: 'Settings exported', set_imp_q: 'Replace the settings?', set_imp_d: 'Your present settings are replaced by those of the file. Projects and checklists do not change; the models are added.', set_imp_done: 'Settings imported',
+  data_io: 'Projects: export or import', data_io_d: 'Checklists, notes, files and archive of your projects in one .zip file: to keep a copy, or to move to another computer.', export_btn: 'Export…', import_btn: 'Import…',
   exp_scope: 'What to export', exp_project: 'This project: {name}', exp_all: 'All known projects', exp_files: 'Pictures and files of the notes', exp_settings: 'Settings, models and list of projects', yes: 'Yes', no: 'No', exp_where: 'File to write', exp_done: 'Exported: {n} project(s), {size}',
   imp_where: 'File to import', imp_text: 'Only what is missing is added: nothing is replaced or deleted.', imp_row: '{name}: {lines} line(s), {archived} archived', imp_into: 'Import into', imp_each: 'Each project into the one of the same name', imp_settings: 'Replace my settings with those of the file',
   imp_done: 'Imported: {lines} line(s), {archived} archived, {files} file(s)', imp_skipped: 'Not imported, open these projects first: {list}', err_import_file: 'This file is not a TuringCheck export.', err_import_newer: 'This file comes from a newer version of TuringCheck.', err_export: 'The file could not be written.',
@@ -33,7 +34,8 @@ Object.assign(window.I18N.fr, {
   data_old: 'Les données du dossier actuel', data_old_keep: 'En garder une copie sur place', data_old_remove: 'Les supprimer quand le nouveau dossier est utilisé', data_restart: 'TuringCheck copie les données, puis redémarre.', data_done: 'Dossier des données changé. Relancez TuringCheck pour l\'utiliser.',
   data_exists_q: 'Ce dossier contient déjà des données de TuringCheck', data_exists_d: 'TuringCheck peut les utiliser telles quelles. Les paramètres actuels ne sont pas copiés, et le dossier actuel reste en place.', data_exists_ok: 'Utiliser ce dossier',
   err_data_folder: 'Ce dossier ne convient pas : il doit exister, accepter des fichiers et ne pas être dans le dossier actuel.', err_data_forced: 'La variable TURINGCHECK_DATA impose déjà le dossier.', err_data_copy: 'La copie a échoué. Rien n\'a été changé.',
-  data_io: 'Export et import', data_io_d: 'Un seul fichier .zip : pour garder une copie, ou changer d\'ordinateur.', export_btn: 'Exporter…', import_btn: 'Importer…',
+  set_io: 'Réglages de TuringCheck : sauvegarder ou charger', set_io_d: 'Thème, tailles, raccourcis, étiquettes, modèles… dans un fichier, pour les retrouver sur un autre ordinateur. Aucune checklist dedans.', set_exp_btn: 'Sauvegarder mes réglages…', set_imp_btn: 'Charger des réglages…', set_exp_done: 'Réglages exportés', set_imp_q: 'Remplacer les réglages ?', set_imp_d: 'Vos réglages actuels sont remplacés par ceux du fichier. Les projets et les checklists ne changent pas ; les modèles sont ajoutés.', set_imp_done: 'Réglages importés',
+  data_io: 'Projets : exporter ou importer', data_io_d: 'Checklists, notes, fichiers et archive de vos projets dans un seul fichier .zip : pour garder une copie, ou changer d\'ordinateur.', export_btn: 'Exporter…', import_btn: 'Importer…',
   exp_scope: 'Que faut-il exporter ?', exp_project: 'Ce projet : {name}', exp_all: 'Tous les projets connus', exp_files: 'Images et fichiers des notes', exp_settings: 'Paramètres, modèles et liste des projets', yes: 'Oui', no: 'Non', exp_where: 'Fichier à écrire', exp_done: 'Exporté : {n} projet(s), {size}',
   imp_where: 'Fichier à importer', imp_text: 'Seul ce qui manque est ajouté : rien n\'est remplacé ni supprimé.', imp_row: '{name} : {lines} ligne(s), {archived} archivée(s)', imp_into: 'Importer dans', imp_each: 'Chaque projet dans celui du même nom', imp_settings: 'Remplacer mes paramètres par ceux du fichier',
   imp_done: 'Importé : {lines} ligne(s), {archived} archivée(s), {files} fichier(s)', imp_skipped: 'Non importés, ouvrez d\'abord ces projets : {list}', err_import_file: 'Ce fichier n\'est pas un export de TuringCheck.', err_import_newer: 'Ce fichier vient d\'une version plus récente de TuringCheck.', err_export: 'Le fichier n\'a pas pu être écrit.',
@@ -153,7 +155,9 @@ function dataFolderHtml() {
   return `<div class="set"><div class="txt">${esc(t('data_where'))}<small>${esc(t('data_where_d'))}</small><small><b>${esc(t(`data_${c.data_kind}`))}</b> <span class="mono">${esc(c.data_dir)}</span></small></div>
       <button class="btn small" data-act="data-folder">${ICON.folder}${esc(t('data_change'))}</button></div>
     <div class="set"><div class="txt">${esc(t('data_io'))}<small>${esc(t('data_io_d'))}</small></div>
-      <button class="btn small" data-act="data-export">${ICON.report}${esc(t('export_btn'))}</button><button class="btn small" data-act="data-import">${ICON.paste}${esc(t('import_btn'))}</button></div>`;
+      <button class="btn small" data-act="data-export">${ICON.report}${esc(t('export_btn'))}</button><button class="btn small" data-act="data-import">${ICON.paste}${esc(t('import_btn'))}</button></div>
+    <div class="set"><div class="txt">${esc(t('set_io'))}<small>${esc(t('set_io_d'))}</small></div>
+      <button class="btn small" data-act="settings-export">${ICON.report}${esc(t('set_exp_btn'))}</button><button class="btn small" data-act="data-import">${ICON.paste}${esc(t('set_imp_btn'))}</button></div>`;
 }
 
 /** Asks for a new data folder, copies the data there, then restarts the program. */
@@ -203,12 +207,36 @@ async function exportData() {
   } catch (e) { toast(errText(e), { type: 'bad' }); }
 }
 
+/** Writes one file with the settings and the models of TuringCheck, without any project. */
+async function exportSettings() {
+  const file = await askFile('pick_save', { name: `turingcheck-settings-${new Date().toISOString().slice(0, 10)}.zip` }, t('exp_where'));
+  if (!file) return;
+  try {
+    const done = await api('export_data', { file, scope: 'settings' });
+    toast(t('set_exp_done'), T ? { action: { label: t('open_folder'), fn: () => T.core.invoke('reveal_path', { file: done.file }) } } : {});
+  } catch (e) { toast(errText(e), { type: 'bad' }); }
+}
+
+/** Replaces the settings by those of a file that holds nothing else, once the user agrees. */
+async function importSettings(file) {
+  if (!(await modal({ title: t('set_imp_q'), text: t('set_imp_d'), ok: t('import_btn').replace('…', '') }))) return;
+  S.config = (await api('import_data', { file, settings: true })).config;
+  applyAppearance();
+  schedulePoll();
+  if (T) T.core.invoke('apply_shortcuts').catch(() => {});
+  if (S.project) await act('open_project');
+  S.ai = null;
+  render();
+  toast(t('set_imp_done'));
+}
+
 /** Shows what an export file holds, then adds what is missing. */
 async function importData() {
   const file = await askFile('pick_export', {}, t('imp_where'));
   if (!file) return;
   try {
     const info = await api('import_info', { file });
+    if (info.settings && !info.projects.length) return await importSettings(file);
     const rows = info.projects.map((p) => t('imp_row', { name: p.name, lines: p.lines, archived: p.archived }));
     const into = [['', t('imp_each')], ...(S.project ? [[S.project.path, S.project.name]] : [])];
     // One project without a known one of its name goes to the open project.
@@ -242,6 +270,7 @@ async function dataAction(name, el, ctx) {
     }
     case 'data-folder': changeDataFolder(); break;
     case 'data-export': exportData(); break;
+    case 'settings-export': exportSettings(); break;
     case 'data-import': importData(); break;
     default: return toolAction(name, el, ctx);
   }

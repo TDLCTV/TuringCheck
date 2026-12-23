@@ -139,7 +139,7 @@ function toast(text, { type = 'ok', action = null, id = '' } = {}) {
 }
 
 /** Opens a dialog with optional fields; resolves with the values, or null when cancelled. */
-function modal({ title, text = '', fields = [], ok = t('save'), danger = false, cancel = t('cancel'), extra = [] }) {
+function modal({ title, text = '', fields = [], ok = t('save'), danger = false, cancel = t('cancel'), extra = [], after = '' }) {
   return new Promise((resolve) => {
     const veil = document.createElement('div');
     veil.className = 'veil';
@@ -149,7 +149,7 @@ function modal({ title, text = '', fields = [], ok = t('save'), danger = false, 
         : f.area
         ? `<textarea class="field" name="${f.key}" rows="${f.rows || 4}" placeholder="${esc(f.placeholder || '')}">${esc(f.value || '')}</textarea>`
         : `<input class="field" name="${f.key}" value="${esc(f.value || '')}" placeholder="${esc(f.placeholder || '')}" autocomplete="off" spellcheck="false">`}</label>`).join('')}
-      <div class="actions">${extra.map((x) => `<button type="button" class="btn" data-extra="${esc(x.value)}">${esc(x.label)}</button>`).join('')}<button type="button" class="btn ghost" data-x>${esc(cancel)}</button><button type="submit" class="btn ${danger ? 'danger solid' : 'primary'}">${esc(ok)}</button></div></form>`;
+      ${after}<div class="actions">${extra.map((x) => `<button type="button" class="btn" data-extra="${esc(x.value)}">${esc(x.label)}</button>`).join('')}<button type="button" class="btn ghost" data-x>${esc(cancel)}</button><button type="submit" class="btn ${danger ? 'danger solid' : 'primary'}">${esc(ok)}</button></div></form>`;
     const done = (value) => { veil.classList.add('out'); setTimeout(() => veil.remove(), 180); resolve(value); };
     veil.addEventListener('mousedown', (e) => { if (e.target === veil) done(null); });
     $('[data-x]', veil).addEventListener('click', () => done(null));
@@ -175,11 +175,19 @@ async function confirmDelete(question) {
   return (await modal({ title: question, ok: t('delete'), danger: true })) !== null;
 }
 
-/** Shows a floating menu at a screen position. */
-function showMenu(x, y, entries) {
+/** Writes the entries of the floating menu, which stays where it is. */
+function fillMenu(entries) {
   const menu = $('#menu');
   menu._entries = entries;
   menu.innerHTML = entries.map((e, i) => (e === '-' ? '<hr>' : `<button data-i="${i}" class="${e.cls || ''}">${e.color ? `<i class="tag-dot" style="--tag:${esc(e.color)}"></i>` : ''}${ICON[e.icon] || ''}<span>${esc(e.label)}</span></button>`)).join('');
+}
+
+/** Shows a floating menu at a screen position. */
+function showMenu(x, y, entries) {
+  const menu = $('#menu');
+  fillMenu(entries);
+  // Each opening has its number: a late answer never touches a menu closed or replaced since.
+  menu._seq = (menu._seq || 0) + 1;
   menu.hidden = false;
   const zoom = S.config ? S.config.settings.ui_scale : 1;
   const w = menu.offsetWidth * zoom, h = menu.offsetHeight * zoom;
@@ -189,7 +197,9 @@ function showMenu(x, y, entries) {
 
 /** Hides the floating menu. */
 function hideMenu() {
-  $('#menu').hidden = true;
+  const menu = $('#menu');
+  menu.hidden = true;
+  menu._seq = (menu._seq || 0) + 1;
 }
 
 /** Applies language, theme, accent colour, size and animations to the page. */

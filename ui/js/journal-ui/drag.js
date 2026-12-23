@@ -17,12 +17,45 @@ function dressDrag() {
 
 /** Removes the marks that show where the dragged thing would land. */
 function clearDrop() {
-  $$('.drop-before, .drop-after, .drop-in').forEach((x) => x.classList.remove('drop-before', 'drop-after', 'drop-in'));
+  $$('.drop-before, .drop-after, .drop-in, .drop-text').forEach((x) => x.classList.remove('drop-before', 'drop-after', 'drop-in', 'drop-text'));
 }
+
+/** Returns the text field under the mouse when lines are being dragged over it: they become mentions there. */
+function mentionField(target) {
+  return DRAG && DRAG.kind === 'item' && target.closest ? target.closest('textarea, input[data-draft]:not([data-draft="search"])') : null;
+}
+
+/** Writes the mentions of some lines in a text field, at the caret. */
+function insertMentions(field, ids) {
+  const from = field.selectionStart, to = field.selectionEnd;
+  const before = from > 0 && !/\s/.test(field.value[from - 1]) ? ' ' : '';
+  field.setRangeText(`${before}${ids.map((id) => `#${id}`).join(' ')} `, from, to, 'end');
+  field.focus();
+  field.dispatchEvent(new Event('input', { bubbles: true }));
+}
+
+document.addEventListener('dragover', (e) => {
+  const field = mentionField(e.target);
+  if (!field) { $$('.drop-text').forEach((x) => x.classList.remove('drop-text')); return; }
+  e.preventDefault();
+  e.dataTransfer.dropEffect = 'copy';
+  if (!field.classList.contains('drop-text')) { clearDrop(); field.classList.add('drop-text'); }
+});
+
+document.addEventListener('drop', (e) => {
+  const field = mentionField(e.target);
+  if (!field) return;
+  e.preventDefault();
+  e.stopImmediatePropagation();
+  const ids = DRAG.group ? DRAG.group.map((x) => x.item) : [DRAG.id];
+  DRAG = null;
+  clearDrop();
+  insertMentions(field, ids);
+}, true);
 
 /** Returns where a drop would land for the thing being dragged: the element to mark and what it means. */
 function dropTarget(target) {
-  if (!DRAG) return null;
+  if (!DRAG || mentionField(target)) return null;
   const list = target.closest('section.cl[data-cl]');
   if (!list) return null;
   const to = list.dataset.cl;
@@ -57,7 +90,7 @@ document.addEventListener('dragstart', (e) => {
   else if (sec) { const el = sec.closest('.sec'); DRAG = { kind: 'sec', id: el.dataset.sec, list: el.closest('section.cl').dataset.cl }; el.classList.add('dragging'); }
   else if (head) { const s = head.closest('section.cl'); DRAG = { kind: 'list', id: s.dataset.cl }; s.classList.add('dragging'); }
   else return;
-  e.dataTransfer.effectAllowed = 'move';
+  e.dataTransfer.effectAllowed = 'copyMove';
   e.dataTransfer.setData('text/plain', DRAG.id);
 });
 
@@ -143,6 +176,8 @@ document.addEventListener('drop', async (e) => {
   e.preventDefault();
   const veil = $('#drop-veil');
   if (veil) veil.classList.remove('on');
+  const hold = heldBoxOf(document.elementFromPoint(e.clientX, e.clientY));
+  if (hold && S.project) { holdFiles(hold.dataset.held, [...e.dataTransfer.files]); return; }
   const under = contextOf(document.elementFromPoint(e.clientX, e.clientY));
   const ctx = under && under.item ? under : S.active;
   if (!ctx || !['tests', 'quick'].includes(S.view) || !S.project) { toast(t('open_line_first'), { type: 'info', id: 'hint' }); return; }

@@ -132,6 +132,7 @@ async function onAction(el, event) {
     case 'remove-workspace': removeWorkspace(el.closest('[data-path]').dataset.path); break;
     case 'view': showView(el.dataset.view); break;
     case 'filter': toggleFilter(el.dataset.f); if (archFilter()) await loadArchive(); render(); break;
+    case 'search-clear': S.search = ''; render(); $('#main [data-draft="search"]').focus(); break;
     case 'new-checklist': newChecklist(); break;
     case 'toggle-cl': { const id = ctx.checklist; S.closed.has(id) ? S.closed.delete(id) : S.closed.add(id); el.closest('.cl').classList.toggle('closed'); break; }
     case 'cl-menu': menuAt(checklistMenu(ctx)); break;
@@ -143,8 +144,10 @@ async function onAction(el, event) {
       S.open.has(ctx.item) ? S.open.delete(ctx.item) : S.open.add(ctx.item);
       S.active = { checklist: ctx.checklist, item: ctx.item };
       $$('.item.active').forEach((x) => x.classList.remove('active'));
+      if (S.open.has(ctx.item)) fillItem(ctx.el, ctx);
       ctx.el.classList.toggle('open', S.open.has(ctx.item));
-      ctx.el.classList.add('active');
+      ctx.el.classList.add('active', 'opening');
+      setTimeout(() => ctx.el.classList.remove('opening'), 600);
       hydrate();
       break;
     }

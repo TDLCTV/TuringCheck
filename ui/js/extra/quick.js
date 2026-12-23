@@ -49,8 +49,8 @@ function viewQuick() {
   const noting = X.quick.note || item.id === X.quick.pin || !!pend;
   return `<div class="quick"><div class="quick-top"><span class="badge">${esc(t('quick_of', { i: X.quick.i + 1, n: queue.length }))}</span><span class="from">${esc(c.title)}</span>${originHtml(c)}<span class="spacer"></span>${exit}</div>
     <div class="card quick-card s-${item.status}" data-cl="${esc(c.id)}" data-item="${esc(item.id)}">
-      <div class="item-sub">${item.status === 'review' ? `<span class="badge warn">${esc(t('to_confirm'))}</span>` : ''}${item.status === 'failed' ? `<span class="badge bad">${esc(t('waiting_ai'))}</span>` : ''}${metaHtml(item)}</div>
-      <h2>${esc(item.text)}</h2>
+      <div class="item-sub">${item.status === 'review' ? `<span class="badge warn">${esc(t('to_confirm'))}</span>` : ''}${item.status === 'failed' ? `<span class="badge bad">${esc(t('waiting_ai'))}</span>` : ''}${metaHtml(item)}${tagAddHtml()}</div>
+      <h2>${rich(item.text)}</h2>
       ${item.steps || item.expected ? `<div class="kv">${item.steps ? `<div><div class="label">${esc(t('steps'))}</div><div class="pre">${esc(item.steps)}</div></div>` : ''}${item.expected ? `<div><div class="label">${esc(t('expected'))}</div><div class="pre">${esc(item.expected)}</div></div>` : ''}</div>` : ''}
       ${lastAi ? `<div><div class="label">${esc(t('last_ai'))}</div>${noteHtml(lastAi, true)}</div>` : ''}
       ${noting ? `${mine.length ? `<div class="notes">${mine.map((n) => noteHtml(n, false, pend && pend.id === n.id)).join('')}</div>` : ''}${item.status === 'failed' ? severityHtml(item) : ''}
@@ -109,6 +109,7 @@ async function quickDo(name, silent = false) {
 /** Handles the keys of the quick screen and of the annotation tools; returns true when the key was used. */
 function extraKey(e) {
   if (X.editor) return X.editor.key(e);
+  if (e.key === 'Escape' && !$('#menu').hidden) { hideMenu(); return true; }
   if (hoverKey(e)) return true;
   if ($('.veil') || S.view !== 'quick' || e.ctrlKey || e.altKey || e.metaKey) return false;
   const typing = e.target.closest && e.target.closest('input, textarea, select');

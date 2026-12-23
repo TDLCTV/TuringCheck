@@ -110,7 +110,7 @@ function editTarget(target) {
 
 document.addEventListener('dblclick', (e) => {
   if (!e.target.closest || !S.project || EDIT || SEL.on || e.ctrlKey || e.metaKey || e.shiftKey || !['tests', 'quick', 'journal'].includes(S.view)) return;
-  if (e.target.closest('button, a, input, textarea, select, .veil, .att, #sidebar')) return;
+  if (e.target.closest('button, a, input, textarea, select, .tag, .veil, .att, #sidebar')) return;
   const edit = editTarget(e.target);
   if (!edit) return;
   // Where the click fell in the text, to put the caret at the same place.

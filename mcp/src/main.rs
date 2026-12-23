@@ -40,10 +40,10 @@ fn tools() -> Value {
     let text = |d: &str| json!({ "type": "string", "description": d });
     let tags = |d: &str| json!({ "type": "array", "description": d, "items": { "type": "string" } });
     let items = json!({ "type": "array", "description": "Lines to add: one precise, observable check each.", "items": { "type": "object", "properties": {
-        "text": text("What to verify"), "steps": text("How to run the test"), "expected": text("What must be observed"), "section": text("Optional group name: lines of the same section are shown together"), "zone": text("The part of the product this line tests, one or two words in lower case (settings, capture, import…). Reuse a zone already listed by turingcheck_todo when one fits"), "tags": tags("Labels of the line") }, "required": ["text"] } });
+        "text": text("What to verify"), "steps": text("How to run the test"), "expected": text("What must be observed"), "section": text("Optional group name: lines of the same section are shown together"), "zone": text("The part of the product this line tests, one or two words in lower case (settings, capture, import…). Reuse a zone already listed by turingcheck_todo when one fits"), "tags": tags("Labels of the line"), "follows": text("Id of the line this one follows (a problem you fixed, archived or not): its # mention is added to the text") }, "required": ["text"] } });
     json!([
         tool("turingcheck_todo", "Lists the checklist lines waiting for you (problems reported by the user, rework asked, remarks), most serious first, with the user's latest notes and the full paths of screenshots and embedded files. The answer starts with the project folder it read and ends with the other known projects that have lines waiting: pass `project` when the folder is not the one you work on. Call it at the start of a task and whenever the user says a test was done.", json!({}), &[]),
-        tool("turingcheck_add_checklist", "Creates a checklist of manual tests after an update that needs a human check. Use mode \"double\" when the user must confirm your work line by line.",
+        tool("turingcheck_add_checklist", "Creates a checklist of manual tests after any change the user can see, hear or install, even small. Use mode \"double\" when the user must confirm your work line by line.",
             json!({ "title": text("Title, for example the version and the feature"), "context": text("What changed, in one or two sentences"), "mode": { "type": "string", "enum": ["simple", "double"] }, "version": text("Version the checklist belongs to (optional)"), "tags": tags("Labels of the checklist (optional)"), "items": items.clone() }), &["title", "items"]),
         tool("turingcheck_add_lines", "Adds lines to an existing checklist.", json!({ "checklist": text("Checklist id (the file name without .json)"), "items": items }), &["checklist", "items"]),
         tool("turingcheck_line", "Returns one line with all its notes and embedded files.", json!({ "checklist": text("Checklist id"), "item": text("Line id") }), &["checklist", "item"]),
@@ -58,7 +58,7 @@ fn tools() -> Value {
             json!({ "tag": text("Only list what carries this label"), "add": tags("Labels to add"), "remove": tags("Labels to remove"), "checklist": text("Checklist id"), "item": text("Line id"), "note": text("Note id"), "section": text("Section name"), "entry": text("Journal entry id") }), &[]),
         tool("turingcheck_organize", "Moves lines, with their notes and files, to another checklist (`to`), to a new one (`new_title`) or only to another section (`section`). Use it to tidy long lists, for example by label.",
             json!({ "targets": { "type": "array", "description": "Lines to move", "items": { "type": "object", "properties": { "checklist": text("Checklist id"), "item": text("Line id") }, "required": ["checklist", "item"] } }, "to": text("Checklist id that receives the lines"), "new_title": text("Title of a new checklist that receives the lines"), "section": text("Section of the lines (empty text: no section)") }), &["targets"]),
-        tool("turingcheck_close", "Closes a line once you have read its notes and files and dealt with them. Depending on the checklist and the user's settings the line is archived, or sent back to the user to confirm or test again.",
+        tool("turingcheck_close", "Closes a line once you have read its notes and files and dealt with them. If a new line follows it, create that one first (`follows`) and write its #id in the text of this note and in your answer. Depending on the checklist and the user's settings the line is archived, or sent back to the user to confirm or test again.",
             json!({ "checklist": text("Checklist id"), "item": text("Line id"), "text": text("What you changed or tested") }), &["checklist", "item", "text"]),
     ])
 }
@@ -104,7 +104,7 @@ fn handle(ctx: &Ctx, message: &Value) -> Option<Value> {
             "protocolVersion": params["protocolVersion"].as_str().unwrap_or("2024-11-05"),
             "capabilities": { "tools": {} },
             "serverInfo": { "name": "turingcheck", "version": env!("CARGO_PKG_VERSION") },
-            "instructions": "Manual test checklists shared with the user. Call turingcheck_todo before working; create a checklist after every update that needs a human check."
+            "instructions": "Manual test checklists shared with the user. Call turingcheck_todo before working; create a checklist after any change the user can see, hear or install, even small."
         }),
         "ping" => json!({}),
         "tools/list" | "tools/call" => relay(message).unwrap_or_else(|| answer(ctx, message)),

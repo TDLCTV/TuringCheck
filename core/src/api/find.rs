@@ -100,5 +100,6 @@ pub fn open(ctx: &Ctx, cfg: &Config, path: &str) -> Res<Project> {
         "never" => Some(false),
         _ => cfg.pointer_choice.get(&path_key(path)).copied(),
     };
+    p.light_guide = cfg.guide_choice.get(&path_key(path)).unwrap_or(&cfg.settings.guide_style) == "light";
     Ok(p)
 }

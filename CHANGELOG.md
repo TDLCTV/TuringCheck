@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.11.2 — 2026-12-23
+
+- **Search**: a cross in the search field (tests and archive) empties it in one click, and the text typed is no longer grey.
+- **Long lists**: lines far from the screen are no longer drawn, and only the first lines are animated.
+- **Changed settings**: a category of the settings shows only what differs from the normal value.
+- **Updates** have their own category in the settings, with a button that opens the page of the versions; they are no longer presented as a module. Modules are sorted by group.
+- **Mention of an archived line**: its `#` is copied with a button or a right click. When the AI adds a line that follows another one, the `#` of that line is written in it.
+- **Cross of the labels**: it takes the place of the dot, and no longer covers the name.
+
+## 0.11.1 — 2026-12-23
+
+- **Menu of labels**: it stays open and still while labels are chosen, and closes with a click outside it, also in the pinned window, or with Esc.
+- **Smoother**: the background and the cards no longer compute a blur at each frame, long lists appear at once, and the details of a line are only drawn when it opens.
+- **Labels at hand**: a small "+" beside the labels of a line, a checklist or a section; a cross on the label under the mouse removes it.
+- **Mentions**: one or several selected lines dropped in a text field write their `#` mentions there. Mentions also show in the text of a line.
+- **Adding a line**: the field stays at the bottom of the window while its checklist is on the screen (setting). Pictures and files can be pasted or dropped in it: they join the first note of the line.
+- **Mentions of archived lines**: they show the text of the line and open it in the archive, instead of a bare identifier.
+- **Pinch**: two fingers on a touchpad or a touch screen change the size of the lists (settings: on or off, speed).
+- **Light guide for the AI**: a short guide read only when it is needed, with the details in a second file, to save tokens. Chosen for each project ("AI instruction" screen), with a general setting; the full guide stays the default.
+- **Clearer rule for the AI**: any change the user can see, hear or install requires a checklist, even a small one, and a screenshot made by the AI does not replace it (full and light guides).
+- **Updates**: after an update of a copy installed for all users, TuringCheck opens again with normal rights, no longer as an administrator.
+- **Settings in a file**: the settings, labels and models can be exported to a file, and imported, without any project.
+
 ## 0.11.0 — 2026-12-23
 
 - **Several elements at once**: lines, checklists, archived lines, journal entries and projects can be selected together (the button beside the zoom, Ctrl + click, Shift + click, Ctrl+A), then validated, moved, labelled, archived or deleted in one action that Ctrl+Z takes back. Selected lines are dragged together.

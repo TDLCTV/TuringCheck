@@ -11,7 +11,7 @@ impl Project {
         }
         let dir = if name_taken(&path.join(DIR)) { HIDDEN_DIR } else { DIR };
         let files = path.join(dir);
-        let project = Project { root: path, dir, files, other_files: Vec::new(), pointers: Some(true), undoable: false };
+        let project = Project { root: path, dir, files, other_files: Vec::new(), pointers: Some(true), light_guide: false, undoable: false };
         project.adopt_old_folders();
         Ok(project)
     }
@@ -90,7 +90,7 @@ impl Project {
             let text = "# Embedded files of notes are local evidence, not source code\nattachments/\narchive/files/\n";
             io("init", fs::write(&ignore, text))?;
         }
-        instructions::apply(&self.root, self.dir, settings, self.pointers, &self.files_label())
+        instructions::apply(&self.root, self.dir, settings, self.pointers, &self.files_label(), self.light_guide)
     }
 
     /// Both the old hidden folder and the new one exist: moves the checklists and the archive that only the old one has,

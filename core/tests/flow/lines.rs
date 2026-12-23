@@ -225,3 +225,17 @@ fn a_line_can_be_added_in_a_section_and_a_reply_marks_the_entry_read() {
     env.call("journal_update", json!({ "entry": entry, "reply": "Seen" }));
     assert_eq!(env.call("journal", json!({}))["result"][0]["read"], true);
 }
+
+/// A line of the AI that follows another one shows the `#` of that line, once, and a wrong identifier is ignored.
+#[test]
+fn follow_up_line_shows_the_mention() {
+    let env = Env::new();
+    let items = json!([{ "text": "Old" }]);
+    let cl = env.call("ai_add_checklist", json!({ "title": "A", "items": items }))["result"].clone();
+    let old = cl["lines"][0].as_str().unwrap().to_string();
+    let items = json!([{ "text": "New", "follows": old }, { "text": format!("Again #{old}"), "follows": format!("#{old}") }, { "text": "Bad", "follows": "no such/id" }]);
+    let state = env.call("ai_add_lines", json!({ "checklist": cl["checklist"], "items": items }))["state"].clone();
+    let texts: Vec<&str> = state["checklists"][0]["items"].as_array().unwrap().iter().filter_map(|i| i["text"].as_str()).collect();
+    assert_eq!(texts, ["Old", &format!("New (#{old})"), &format!("Again #{old}"), "Bad"]);
+    assert_eq!(env.call("ai_close", json!({ "checklist": cl["checklist"], "item": old }))["result"]["mention"], format!("#{old}"));
+}

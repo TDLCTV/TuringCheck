@@ -54,9 +54,10 @@ async function extraAction(name, el, ctx) {
     case 'sev': { const item = findItem(ctx.checklist, ctx.item); if (item && (await act('set_severity', { checklist: ctx.checklist, item: ctx.item, severity: item.severity === el.dataset.sev ? '' : el.dataset.sev }))) render(); break; }
     case 'toggle-sec': { const key = `${ctx.checklist}|${el.closest('[data-sec]').dataset.sec}`; S.closedSecs.has(key) ? S.closedSecs.delete(key) : S.closedSecs.add(key); render(); break; }
     case 'sec-add': {
-      const out = await modal({ title: t('add_line'), ok: t('create'), fields: [{ key: 'text', label: t('line_text'), area: true, rows: 2 }] });
+      HELD.delete(heldKey('dialog'));
+      const out = await modal({ title: t('add_line'), text: t('held_hint'), ok: t('create'), fields: [{ key: 'text', label: t('line_text'), area: true, rows: 2 }], after: heldBox('dialog') });
       if (!out || !out.text.trim()) break;
-      if (await act('add_item', { checklist: ctx.checklist, text: out.text, section: el.closest('[data-sec]').dataset.sec })) render();
+      if (await addLineWithFiles('dialog', { checklist: ctx.checklist, text: out.text, section: el.closest('[data-sec]').dataset.sec })) render();
       break;
     }
     case 'goto': gotoLine(el.dataset.goto, el.dataset.gnote); break;
@@ -92,6 +93,12 @@ async function extraAction(name, el, ctx) {
   }
   return true;
 }
+
+document.addEventListener('change', async (e) => {
+  if (!e.target.matches || !e.target.matches('[data-guide]')) return;
+  if (await act('set_guide', { style: e.target.value })) toast(t('guide_done'), { id: 'set' });
+  showView('ai');
+});
 
 /** Gives the pinned widget the height of its content; the window never grows past the screen, the view scrolls instead. */
 function fitOverlay() {

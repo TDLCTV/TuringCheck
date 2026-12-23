@@ -8,7 +8,7 @@ function entryHtml(e, i) {
     <div class="entry-head" data-act="entry-toggle"><span class="badge ${e.reason === 'ai_resolved' ? 'ai' : e.reason === 'ignored' || e.reason === 'abandoned' ? '' : 'ok'}">${esc(t(`reason_${e.reason}`))}</span>
       <span class="t">${esc(e.item.text)}</span>${tagsHtml(e.item.tags)}
       ${e.item.notes.length ? `<span class="chip">${ICON.note}${e.item.notes.length}</span>` : ''}<span class="from">${esc(e.checklist_title)}${e.version ? ` · v${esc(e.version)}` : ''}</span><time>${esc(when(e.archived_at))}</time>
-      <button class="icon-btn" data-act="restore" title="${esc(t('restore'))}">${ICON.undo}</button><button class="icon-btn" data-act="delete-entry" title="${esc(t('delete'))}">${ICON.trash}</button></div>
+      <button class="icon-btn" data-act="copy-text" data-text="#${esc(e.item.id)}" title="${esc(t('copy_mention'))}">${ICON.copy}</button><button class="icon-btn" data-act="restore" title="${esc(t('restore'))}">${ICON.undo}</button><button class="icon-btn" data-act="delete-entry" title="${esc(t('delete'))}">${ICON.trash}</button></div>
     <div class="fold"><div><div class="inner">
       ${e.item.steps ? `<div><div class="label">${esc(t('steps'))}</div><div class="pre">${esc(e.item.steps)}</div></div>` : ''}
       ${e.item.expected ? `<div><div class="label">${esc(t('expected'))}</div><div class="pre">${esc(e.item.expected)}</div></div>` : ''}
@@ -26,7 +26,7 @@ function viewArchive() {
   let html = `<div class="toolbar stick"><div class="stats"><div class="stat arch"><b>${S.archive.length}</b><span>${esc(t('entries'))}</span></div></div>
     <div class="quota"><small>${esc(t('kept_files'))} — ${esc(rule)}</small><div class="bar"><i style="width:${pct}%"></i></div></div><span class="spacer"></span>
     <div class="seg">${['all', 'ok', 'ai', 'ignored', 'abandoned'].map((f) => `<button class="${X.archTab === f ? 'on' : ''}" data-act="arch-tab" data-f="${f}">${esc(t(`af_${f}`))}</button>`).join('')}</div>
-    <label class="search">${ICON.search}<input class="field" data-draft="search" placeholder="${esc(t('search'))}" spellcheck="false"></label>
+    ${searchHtml()}
     ${zoomHtml()}${selButtonHtml()}<button class="btn" data-act="export-report">${ICON.report}${esc(t('export_report'))}</button>
     ${S.archive.length ? `<button class="btn danger" data-act="clear-archive">${ICON.trash}${esc(t('clear_archive'))}</button>` : ''}</div>`;
   if (!S.archive.length) return `${html}<div class="empty"><div class="orb">${ICON.archive}</div><h2>${esc(t('archive_empty_t'))}</h2><p>${esc(t('archive_empty_d'))}</p></div>`;
@@ -44,6 +44,8 @@ function viewAi() {
     <div class="card side-card"><b>${esc(t('ai_title'))}</b><span class="hint">${esc(t('ai_intro'))}</span>
       <div><div class="label">${esc(t('instruction_file'))}</div><div class="mono">${esc(a.file)}</div></div>
       ${a.pointers.filter((p) => p.wanted || p.present).map((p) => `<div class="line"><span class="mono">${esc(p.file)}</span>${pointer(p.present)}</div>`).join('')}
+      <div><div class="label">${esc(t('guide_project'))}</div><select class="field guide-sel" data-guide>${[['', t('guide_general', { name: t(`guide_${S.config.settings.guide_style}`) })], ['full', t('guide_full')], ['light', t('guide_light')]].map(([v, l]) => `<option value="${v}" ${(a.guide || '') === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>
+        <span class="hint">${esc(t(a.light ? 'guide_light_d' : 'guide_full_d'))} ${a.first ? esc(t('guide_size', { n: Math.round(a.first / 400) * 100 })) : ''}</span></div>
       <button class="btn" data-act="pointers" data-allow="${any ? '0' : '1'}">${esc(t(any ? 'ptr_remove' : 'ptr_add'))}</button>
       <button class="btn primary" data-act="copy-instruction">${ICON.copy}${esc(t('copy'))}</button>
       ${T ? `<button class="btn" data-act="reveal-data">${ICON.folder}${esc(t('open_data_folder'))}</button>` : ''}
@@ -51,6 +53,18 @@ function viewAi() {
       <div class="chat-box"><b>${esc(t('chat_title'))}</b><span class="hint">${esc(t('chat_intro'))}</span>
         <button class="btn primary" data-act="chat-copy">${ICON.copy}${esc(t('chat_copy'))}</button>
         <button class="btn" data-act="chat-paste">${ICON.paste}${esc(t('chat_paste'))}</button></div></div></div>`;
+}
+
+/** Optional modules, by group: what they rely on. A new module only needs a line here. */
+const MODULE_GROUPS = [
+  { name: 'code', icon: 'branch', modules: [{ key: 'module_git', access: 'read', options: ['git_stamp', 'git_stale'] }] },
+];
+
+/** Returns the optional modules under the title of their group, each with what it reaches and its own settings. */
+function modulesHtml(sw) {
+  const s = S.config.settings;
+  return MODULE_GROUPS.map((g) => `<div class="mod-group"><h3>${ICON[g.icon]}${esc(t(`mg_${g.name}`))}</h3><span class="hint">${esc(t(`mg_${g.name}_d`))}</span></div>
+    ${g.modules.map((m) => `${sw(m.key)}<div class="hint mod-hint"><span class="chip">${esc(t(`ma_${m.access}`))}</span> ${esc(t(`${m.key}_hint`))}</div>${s[m.key] ? m.options.map(sw).join('') : ''}`).join('')}`).join('');
 }
 
 /** Returns the HTML of the Settings screen. */
@@ -70,8 +84,7 @@ function viewSettings() {
       ${sw('animations')}${sw('zebra')}</div>
     ${layoutSettings(sw, num)}${tagSettings()}
     <div class="card" data-cat="modules"><h2>${esc(t('s_modules'))}</h2><div class="hint" style="margin:-2px 0 10px">${esc(t('modules_hint'))}</div>
-      ${sw('module_git')}<div class="hint" style="margin:-4px 0 10px">${esc(t('module_git_hint'))}</div>
-      ${s.module_git ? `${sw('git_stamp')}${sw('git_stale')}` : ''}${updateSettings(sw, num)}</div>
+      ${modulesHtml(sw)}</div>
     <div class="card" data-cat="tests"><h2>${esc(t('s_tests'))}</h2>${sw('archive_on_pass')}${sw('archive_on_resolved')}
       ${sel('resolved_action', [['archive', t('ra_archive')], ['retest', t('ra_retest')]])}${sel('group_by', [['version_branch', t('gb_version_branch')], ['version', t('gb_version')], ['branch', t('gb_branch')], ['none', t('gb_none')]])}
       ${sw('remove_empty_checklists')}${sw('confirm_delete')}${num('undo_limit')}${num('drag_scroll')}</div>
@@ -88,9 +101,10 @@ function viewSettings() {
         <select class="field" style="width:110px" data-set="archive_expire_unit"><option value="hours" ${s.archive_expire_unit === 'hours' ? 'selected' : ''}>${esc(t('unit_hours'))}</option><option value="days" ${s.archive_expire_unit === 'days' ? 'selected' : ''}>${esc(t('unit_days'))}</option></select></div>
       ${num('max_attachment_mb')}
       ${sel('quote_extension', [['md', 'Markdown (.md)'], ['txt', 'Text (.txt)']])}</div>
-    <div class="card" data-cat="ai"><h2>${esc(t('s_ai'))}</h2>${sel('pointer_mode', [['ask', t('pm_ask')], ['auto', t('pm_auto')], ['never', t('pm_never')]])}${sw('instruction_claude_md')}${sw('instruction_agents_md')}${sw('instruction_gemini_md')}${sw('instruction_copilot')}${sw('instruction_cursor')}
+    <div class="card" data-cat="ai"><h2>${esc(t('s_ai'))}</h2>${sel('pointer_mode', [['ask', t('pm_ask')], ['auto', t('pm_auto')], ['never', t('pm_never')]])}${sel('guide_style', [['full', t('guide_full')], ['light', t('guide_light')]])}${sw('instruction_claude_md')}${sw('instruction_agents_md')}${sw('instruction_gemini_md')}${sw('instruction_copilot')}${sw('instruction_cursor')}
       <div class="set col"><div class="txt">${esc(t('custom_instructions'))}</div><textarea class="field" rows="3" data-set="custom_instructions" placeholder="${esc(t('custom_ph'))}">${esc(s.custom_instructions)}</textarea></div></div>
     ${extraSettings(sw, sel)}
+    ${updateSettings(sw, num)}
     <div class="card" data-cat="advanced"><h2>${esc(t('s_advanced'))}</h2>${num('refresh_seconds')}${num('workspace_scan_depth')}${sw('restore_session')}</div>
     <div><button class="btn danger" data-act="reset-settings">${ICON.undo}${esc(t('reset_defaults'))}</button></div></div>`;
 }
@@ -103,6 +117,36 @@ function viewWelcome() {
     <div class="row"><button class="btn primary" data-act="open-project">${ICON.folder}${esc(t('open_project'))}</button><button class="btn" data-act="open-workspace">${ICON.layers}${esc(t('open_workspace'))}</button><button class="btn ghost" data-act="view" data-view="help">${ICON.eye}${esc(t('help'))}</button></div>
     <p class="hint" style="max-width:560px;text-align:center">${esc(t('welcome_which'))}</p>
     <div class="flow view swap" style="overflow:visible;padding:0">${step(1, 'bot')}${step(2, 'list')}${step(3, 'eye')}${step(4, 'archive')}</div></div>`;
+}
+
+/** Last known height of each line of the lists, by identifier. */
+const SIZES = new Map();
+
+/** Returns the identifier under which the height of a line is kept. */
+function sizeKey(el) {
+  return el.dataset.item || el.dataset.entry;
+}
+
+/** Keeps the height of the lines before a redraw: the ones far from the screen are not measured again by the browser. */
+function keepSizes(main) {
+  // Exact heights: rounding hundreds of lines would move the page.
+  for (const kind of ['.item', '.entry']) {
+    let edge = null;
+    $$(kind, main).forEach((el) => {
+      const css = getComputedStyle(el);
+      if (edge === null) edge = ['paddingTop', 'paddingBottom', 'borderTopWidth', 'borderBottomWidth'].reduce((n, k) => n + parseFloat(css[k]), 0);
+      const size = parseFloat(css.height) - edge;
+      if (size > 0) SIZES.set(sizeKey(el), size);
+    });
+  }
+}
+
+/** Gives the redrawn lines their last known height, so the page stays at the same place. */
+function restoreSizes(main) {
+  $$('.item, .entry', main).forEach((el) => {
+    const size = SIZES.get(sizeKey(el));
+    if (size) el.style.containIntrinsicHeight = `auto ${size}px`;
+  });
 }
 
 /** Redraws the whole window; `swap` plays the entrance animation of a new screen. */
@@ -120,10 +164,12 @@ function render({ swap = false } = {}) {
   else body = S.view === 'quick' ? viewQuick() : S.view === 'archive' ? viewArchive() : S.view === 'ai' ? viewAi() : viewTests(swap);
   const tab = (view, icon, label, count) => `<button class="tab ${S.view === view ? 'on' : ''}" data-act="view" data-view="${view}">${ICON[icon]}${esc(t(label))}${count ? `<span class="count">${count}</span>` : ''}</button>`;
   const p = S.project;
+  keepSizes(main);
   main.innerHTML = `<div class="topbar"><button class="icon-btn side-btn" data-act="side-toggle" title="${esc(t(S.config.settings.sidebar_hidden ? 'side_show' : 'side_hide'))} (Ctrl+B)">${ICON.side}</button><div class="who" style="min-width:0"><h1>${esc(settings && !p ? t(S.view === 'help' ? 'help' : 'settings') : p ? p.name : 'TuringCheck')}</h1>${p ? `<div class="path">${esc(p.path)}</div>` : ''}</div>
     ${p ? `${historyHtml()}<div class="tabs"><i class="tab-pill"></i>${tab('tests', 'list', 'tab_tests', p.waiting + p.counts.failed)}${tab('archive', 'archive', 'tab_archive', p.archive_count)}${tab('ai', 'bot', 'tab_ai')}${tab('settings', 'gear', 'settings')}</div>` : ''}</div>
     <div class="view ${swap ? 'swap' : ''}">${body}</div>`;
   $$('[data-draft]', main).forEach((el) => { el.value = el.dataset.draft === 'search' ? S.search : (S.drafts[el.dataset.draft] || ''); });
+  restoreSizes(main);
   if (!swap) $('.view', main).scrollTop = scroll;
   if (focus) {
     const el = $$('[data-draft]', main).find((x) => x.dataset.draft === focus);

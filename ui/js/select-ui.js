@@ -38,7 +38,7 @@ function selTargets() {
 
 /** Returns what a click asks to select: `{ kind, el }`, or `null`. */
 function selHit(target) {
-  if (target.closest('#menu, .veil, #selbar, .grip, .toolbar, .topbar')) return null;
+  if (target.closest('#menu, .veil, #selbar, .grip, .toolbar, .topbar, .tag-x')) return null;
   const proj = target.closest('#sidebar .proj[data-path]');
   if (proj) return target.closest('.icon-btn') ? null : { kind: 'proj', el: proj };
   if (target.closest('button, a, input, textarea, select, label')) return null;
@@ -116,17 +116,17 @@ function subMenu(entries) {
 function selActions() {
   const targets = selTargets(), n = targets.length;
   const remove = (action) => ({ id: 'delete', main: true, label: t('delete'), icon: 'trash', cls: 'danger', fn: async () => { if (await confirmDelete(t('sel_delete_q', { n }))) selRun(action); } });
-  const tags = { id: 'tags', main: true, label: t('tags_edit'), icon: 'tag', fn: (x, y) => {
+  const tags = { id: 'tags', main: true, label: t('tags_edit'), icon: 'tag', stay: true, fn: (x, y) => {
     const target = SEL.kind === 'proj' ? { paths: targets.map((p) => p.path) } : { targets };
-    if (x !== undefined) showMenu(x, y, tagMenu(target, x, y)); else tagEntry(target).fn();
+    if (x !== undefined) showMenu(x, y, tagMenu(target)); else tagEntry(target).fn();
   } };
   if (SEL.kind === 'item') {
     const status = (id, value, label, icon) => ({ id, main: true, label: t(label), icon, fn: () => selRun('status', { status: value }) });
     return [status('pass', 'passed', 'validate', 'check'), status('fail', 'failed', 'problem', 'alert'), status('todo', 'todo', 'reset', 'undo'), tags,
-      { id: 'move', main: true, label: t('sel_move'), icon: 'arrow', fn: (x, y) => { const m = selMoveMenu(); if (x !== undefined) showMenu(x, y, m); else subMenu(m); } }, '-',
+      { id: 'move', main: true, label: t('sel_move'), icon: 'arrow', stay: true, fn: (x, y) => { const m = selMoveMenu(); if (x !== undefined) showMenu(x, y, m); else subMenu(m); } }, '-',
       { label: t('ignore'), icon: 'skip', fn: () => selRun('ignore') }, { label: t('abandon'), icon: 'x', fn: () => selRun('abandon') }, { label: t('sel_seen'), icon: 'eye', fn: () => selRun('seen') }, '-',
       { label: t('section_edit'), icon: 'layers', fn: () => selAsk('section', 'section', t('section')) }, { label: t('zone_edit'), icon: 'layers', fn: () => selAsk('zone', 'zone', t('zone')) },
-      { label: t('sel_sev'), icon: 'alert', fn: () => subMenu(['blocking', 'annoying', 'cosmetic', ''].map((s) => ({ label: t(s ? `sev_${s}` : 'sel_sev_none'), icon: 'alert', fn: () => selRun('severity', { severity: s }) }))) }, '-', remove('delete')];
+      { label: t('sel_sev'), icon: 'alert', stay: true, fn: () => subMenu(['blocking', 'annoying', 'cosmetic', ''].map((s) => ({ label: t(s ? `sev_${s}` : 'sel_sev_none'), icon: 'alert', fn: () => selRun('severity', { severity: s }) }))) }, '-', remove('delete')];
   }
   if (SEL.kind === 'list') {
     const fold = (on) => () => { targets.forEach((x) => (on ? S.closed.add(x.checklist) : S.closed.delete(x.checklist))); render(); };
@@ -176,6 +176,7 @@ function entryMenu(ctx) {
   if (card) { const button = $('[data-j="menu"]', card); if (button) button.click(); return $('#menu')._entries || []; }
   return [
     { label: t('restore'), icon: 'undo', cls: 'strong', fn: async () => { if (await act('restore_entry', { entry: ctx.entry })) { S.seen.clear(); toast(t('restored')); reloadArchive(); } } },
+    ...S.archive.filter((e) => e.id === ctx.entry).map((e) => ({ label: t('copy_mention'), icon: 'copy', fn: () => copyText(`#${e.item.id}`) })),
     tagEntry({ kind: 'archive', entry: ctx.entry }), '-',
     { label: t('delete'), icon: 'trash', cls: 'danger', fn: async () => { if (await confirmDelete(t('del_entry_q')) && (await act('delete_entry', { entry: ctx.entry }))) reloadArchive(); } },
   ];

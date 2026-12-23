@@ -86,6 +86,20 @@ pub(super) fn run(job: &mut Job) -> Res<Option<Out>> {
             **project = open(ctx, cfg, path)?;
             project.ensure(&settings)?;
         }
+        "set_guide" => {
+            // An empty style gives the project back to the general setting.
+            let style = opt(args, "style");
+            if style.is_empty() {
+                cfg.guide_choice.remove(&path_key(&path));
+            } else if ["full", "light"].contains(&style) {
+                cfg.guide_choice.insert(path_key(&path), style.to_string());
+            } else {
+                return err("bad_argument", "Unknown guide");
+            }
+            cfg.save(&ctx.data_dir)?;
+            **project = open(ctx, cfg, path)?;
+            project.ensure(&settings)?;
+        }
         "set_severity" => project.set_severity(cl, item, opt(args, "severity"))?,
         "set_tags" => bulk::set_tags(&project, args, args)?,
         "batch" => result = bulk::run(&project, args, &settings, "user")?,

@@ -241,6 +241,15 @@ fn export_then_import() {
     assert_eq!(again["lines"].as_u64().unwrap() + again["archived"].as_u64().unwrap() + again["journal"].as_u64().unwrap(), 0);
     let state = e.on("beta", "undo", json!({}))["state"].clone();
     assert_eq!((state["checklists"].as_array().unwrap().len(), state["archive_count"].clone()), (0, json!(0)));
+    // The settings alone: no project and no folder name in the file, and they come back as they were.
+    e.settings(json!({ "undo_limit": 7, "pinch_speed": 2.5 }));
+    let out = dispatch(&e.ctx, "export_data", &json!({ "scope": "settings", "file": e.root.join("set.zip").to_string_lossy() })).unwrap();
+    assert_eq!(out["projects"], json!(0));
+    let info = dispatch(&e.ctx, "import_info", &json!({ "file": out["file"] })).unwrap();
+    assert_eq!((info["projects"].clone(), info["settings"].clone()), (json!([]), json!(true)));
+    e.settings(json!({ "undo_limit": 50, "pinch_speed": 99 }));
+    let back = dispatch(&e.ctx, "import_data", &json!({ "file": out["file"], "settings": true })).unwrap()["config"]["settings"].clone();
+    assert_eq!((back["undo_limit"].clone(), back["pinch_speed"].clone()), (json!(7.0), json!(2.5)));
     // Any other file is refused.
     let other = e.root.join("other.zip");
     fs::write(&other, b"no").unwrap();

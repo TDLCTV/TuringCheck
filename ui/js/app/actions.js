@@ -45,7 +45,7 @@ async function openProject(path, force = false) {
       if (S.project) X.projView[S.project.path] = projectView();
       const kept = X.projView[out.state.path] || {};
       S.files.clear(); S.open.clear(); S.seen.clear(); S.active = null; S.counts = {};
-      S.archive = [];
+      S.archive = []; X.archAsked.clear();
       S.closed = new Set(kept.closed || []); S.closedSecs = new Set(kept.closedSecs || []);
       Object.keys(S.drafts).filter((k) => k.startsWith('line:')).forEach((k) => delete S.drafts[k]);
       Object.assign(S.drafts, kept.lines || {});

@@ -60,6 +60,8 @@ pub struct Settings {
     pub files_location: String,
     /// Pointers in `CLAUDE.md` / `AGENTS.md`: `ask` at the first opening, `auto` or `never`.
     pub pointer_mode: String,
+    /// Guide written for the AI in the projects without a choice of their own: `full` or `light`.
+    pub guide_style: String,
     /// What happens when the AI closes a line: `archive` or `retest` (back to the user first).
     pub resolved_action: String,
     /// Separators between checklists: `none`, `version`, `branch` or `version_branch`.
@@ -125,6 +127,12 @@ pub struct Settings {
     pub zoom_wheel: bool,
     /// What one notch of the wheel changes, 0.01 to 0.5.
     pub zoom_step: f64,
+    /// A pinch with two fingers changes `lists_scale`.
+    pub pinch_zoom: bool,
+    /// Speed of the pinch, 0.1 to 5 (1: follows the fingers).
+    pub pinch_speed: f64,
+    /// The field that adds a line stays on the screen while its checklist is visible.
+    pub sticky_add: bool,
     /// Width of the left column in pixels, 180 to 700.
     pub sidebar_width: f64,
     pub sidebar_hidden: bool,
@@ -171,6 +179,7 @@ impl Default for Settings {
             workspace_scan_depth: 2.0,
             files_location: "app".into(),
             pointer_mode: "ask".into(),
+            guide_style: "full".into(),
             resolved_action: "archive".into(),
             group_by: "version_branch".into(),
             notify_enabled: true,
@@ -208,6 +217,9 @@ impl Default for Settings {
             top_scale: 1.0,
             zoom_wheel: true,
             zoom_step: 0.05,
+            pinch_zoom: true,
+            pinch_speed: 1.0,
+            sticky_add: true,
             sidebar_width: 272.0,
             sidebar_hidden: false,
             ai_side_width: 300.0,

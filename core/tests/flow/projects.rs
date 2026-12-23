@@ -2,6 +2,50 @@
 
 use super::*;
 
+/// Each project chooses the full or the light guide; without a choice it follows the general setting.
+#[test]
+fn the_guide_is_chosen_for_each_project() {
+    let env = Env::new();
+    env.settings(json!({ "pointer_mode": "auto", "custom_instructions": "Two screens." }));
+    env.call("open_project", json!({}));
+    let read = |name: &str| fs::read_to_string(env.data(name)).unwrap_or_default();
+    let claude = || fs::read_to_string(env.project.join("CLAUDE.md")).unwrap();
+    let full = read("AI_INSTRUCTIONS.md");
+    assert!(full.contains("## 6. Rules added by the user") && !env.data("AI_DETAILS.md").exists() && claude().contains("Read and follow") && claude().contains("REQUIRES a checklist"));
+
+    env.call("set_guide", json!({ "style": "light" }));
+    let (short, more) = (read("AI_INSTRUCTIONS.md"), read("AI_DETAILS.md"));
+    assert!(short.len() * 2 < full.len(), "the light guide is less than half of the full one: {} / {}", short.len(), full.len());
+    assert!(short.contains("MUST create") && short.contains("AI_DETAILS.md") && short.contains("Two screens."));
+    for rule in ["\"status\": \"failed\"", "attachments", "turingcheck_organize", "rework", "highlight_important", "relevance"] {
+        assert!(more.contains(rule), "{rule}");
+    }
+    assert!(!more.contains("## 1.") && !more.contains("Two screens."));
+    assert!(claude().contains("only then") && !claude().contains("Read and follow") && claude().matches("turingcheck:start").count() == 1);
+    // The short block defines the rule by itself: an assistant may never open the guide.
+    assert!(claude().contains("even small or temporary, REQUIRES a checklist"));
+    let shown = env.call("get_instructions", json!({}));
+    assert_eq!((&shown["guide"], &shown["light"]), (&json!("light"), &json!(true)));
+
+    // The choice of the project wins over the general setting, and is kept by a refresh.
+    env.settings(json!({ "pointer_mode": "auto", "guide_style": "full" }));
+    env.call("open_project", json!({}));
+    assert!(env.data("AI_DETAILS.md").exists());
+    env.call("set_guide", json!({ "style": "" }));
+    assert!(!env.data("AI_DETAILS.md").exists() && claude().contains("Read and follow") && claude().contains("REQUIRES a checklist"));
+    env.settings(json!({ "pointer_mode": "auto", "guide_style": "light" }));
+    env.call("open_project", json!({}));
+    assert!(env.data("AI_DETAILS.md").exists());
+    let path = json!({ "path": env.project.to_string_lossy(), "style": "x" });
+    assert!(dispatch(&env.ctx, "set_guide", &path).unwrap_err().starts_with("bad_argument"));
+
+    // A file of the user with that name is left alone.
+    fs::write(env.data("AI_DETAILS.md"), "mine").unwrap();
+    env.call("open_project", json!({}));
+    env.call("set_guide", json!({ "style": "full" }));
+    assert_eq!(read("AI_DETAILS.md"), "mine");
+}
+
 #[test]
 fn opening_a_project_creates_its_files_and_the_ai_instructions() {
     let env = Env::new();

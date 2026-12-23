@@ -4,7 +4,7 @@ use super::*;
 
 /// Runs a command of this group; returns nothing when the command belongs to another group.
 pub(super) fn run(job: &mut Job) -> Res<Option<Out>> {
-    let Job { ctx, settings, project, cmd, args, .. } = job;
+    let Job { ctx, cfg, path, settings, project, cmd, args } = job;
     let (ctx, settings, cmd, args): (&Ctx, &Settings, &str, &Value) = (ctx, settings, cmd, args);
     let (cl, item, note) = (opt(args, "checklist"), opt(args, "item"), opt(args, "note"));
     let mut result = Value::Null;
@@ -127,9 +127,15 @@ pub(super) fn run(job: &mut Job) -> Res<Option<Out>> {
                 .iter()
                 .map(|t| json!({ "file": t.0, "wanted": t.1, "present": instructions::has_pointer(&project.root().join(t.0)) }))
                 .collect();
+            // `first` is what the AI reads each time it needs the guide; the details of the light one come after it.
+            let (label, dir) = (project.files_label(), project.dir_name());
+            let (first, more) = if project.light_guide { instructions::light(&settings, &label, dir) } else { (instructions::text(&settings, &label, dir), String::new()) };
             return Ok(Some(Out::Plain(json!({
                 "file": project.base().join("AI_INSTRUCTIONS.md").to_string_lossy(),
-                "text": instructions::text(&settings, &project.files_label(), project.dir_name()),
+                "first": first.chars().count(),
+                "text": if more.is_empty() { first } else { format!("{first}\n\n{more}") },
+                "guide": cfg.guide_choice.get(&path_key(path)),
+                "light": project.light_guide,
                 "pointers": pointers,
             }))));
         }

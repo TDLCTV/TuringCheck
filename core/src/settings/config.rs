@@ -2,6 +2,9 @@
 
 use super::*;
 
+/// The two versions of the guide written for the AI.
+pub const GUIDES: [&str; 2] = ["full", "light"];
+
 /// What the software remembers between two launches.
 #[derive(Clone, Debug, Default)]
 pub struct Config {
@@ -11,6 +14,8 @@ pub struct Config {
     pub last_project: String,
     /// Answer given, per project folder, to "add the pointers to CLAUDE.md / AGENTS.md?".
     pub pointer_choice: BTreeMap<String, bool>,
+    /// Guide chosen per project folder, `full` or `light`; a project without a choice follows the setting `guide_style`.
+    pub guide_choice: BTreeMap<String, String>,
     /// Projects hidden in each workspace (keys of the workspace, then of the projects).
     pub hidden: BTreeMap<String, Vec<String>>,
     /// Workspaces whose hidden projects are shown for now.
@@ -48,6 +53,11 @@ impl Config {
                 .and_then(Value::as_object)
                 .map(|o| o.iter().filter_map(|(k, b)| b.as_bool().map(|b| (k.clone(), b))).collect())
                 .unwrap_or_default(),
+            guide_choice: v
+                .get("guide_choice")
+                .and_then(Value::as_object)
+                .map(|o| o.iter().filter_map(|(k, s)| s.as_str().filter(|s| GUIDES.contains(s)).map(|s| (k.clone(), s.to_string()))).collect())
+                .unwrap_or_default(),
             hidden: list_map(v.get("hidden")),
             show_hidden: string_list(v.get("show_hidden")),
             place_tags: list_map(v.get("place_tags")),
@@ -67,6 +77,7 @@ impl Config {
             "workspaces": self.workspaces,
             "last_project": self.last_project,
             "pointer_choice": self.pointer_choice,
+            "guide_choice": self.guide_choice,
             "hidden": self.hidden,
             "show_hidden": self.show_hidden,
             "place_tags": self.place_tags,

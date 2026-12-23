@@ -48,7 +48,8 @@ Name: "{autodesktop}\TuringCheck"; Filename: "{app}\TuringCheck.exe"; Tasks: des
 [Run]
 Filename: "{app}\TuringCheck.exe"; Description: "{cm:LaunchProgram,TuringCheck}"; Flags: nowait postinstall skipifsilent
 ; An update asked from TuringCheck itself is silent: the program opens again when it is done.
-Filename: "{app}\TuringCheck.exe"; Flags: nowait; Check: AskedToRelaunch
+; It opens with the rights of the user: with those of an administrator, Windows blocks files dropped from the Explorer.
+Filename: "{app}\TuringCheck.exe"; Flags: nowait runasoriginaluser; Check: AskedToRelaunch
 
 [CustomMessages]
 english.DeleteData=Also delete your TuringCheck settings and the files attached to your notes?%n%n%1%n%nThe checklists stay in your projects.

@@ -99,6 +99,8 @@ pub struct Project {
     pub other_files: Vec<PathBuf>,
     /// Pointers in `CLAUDE.md` / `AGENTS.md`: write them, remove them, or leave the files untouched.
     pub pointers: Option<bool>,
+    /// The guide written for the AI is the light one (two files, read only when needed).
+    pub light_guide: bool,
     /// True while a command that can be undone runs: deleted files are put aside instead of being erased.
     pub undoable: bool,
 }

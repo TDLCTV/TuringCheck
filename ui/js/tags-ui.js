@@ -4,7 +4,7 @@
 
 Object.assign(window.I18N.en, {
   tag_bug: 'bug', tag_critical: 'critical', 'tag_to-test': 'to test', 'tag_in-progress': 'in progress', tag_done: 'done', tag_cosmetic: 'cosmetic', tag_question: 'question',
-  tag_quick: 'Put a label', tag_other: 'Other labels…', tag_manage: 'Manage the labels…', tag_all: 'All labels', tag_filter: 'Only show what carries this label',
+  tag_remove: 'Remove this label', tag_quick: 'Put a label', tag_other: 'Other labels…', tag_manage: 'Manage the labels…', tag_all: 'All labels', tag_filter: 'Only show what carries this label',
   s_tags: 'Labels', cat_tags_d: 'Names and colours of your labels', tm_hint: 'Labels can be put on everything: lines, checklists, sections, notes, files, journal, projects. The AI can use them too.',
   tm_quick: 'In the quick menu', tm_uses: '{n} use(s)', tm_new: 'New label', tm_add: 'Add', tm_unlisted: 'Used but not in the list', tm_color: 'Colour', tm_up: 'Move up',
   tm_del_t: 'Delete the label "{name}"?', tm_del_where: 'Where', tm_del_list: 'From the list only (what carries it keeps it)', tm_del_all: 'From the list and from everything that carries it',
@@ -13,7 +13,7 @@ Object.assign(window.I18N.en, {
 });
 Object.assign(window.I18N.fr, {
   tag_bug: 'bug', tag_critical: 'critique', 'tag_to-test': 'à tester', 'tag_in-progress': 'en cours', tag_done: 'terminé', tag_cosmetic: 'cosmétique', tag_question: 'question',
-  tag_quick: 'Poser une étiquette', tag_other: 'Autres étiquettes…', tag_manage: 'Gérer les étiquettes…', tag_all: 'Toutes les étiquettes', tag_filter: 'Ne montrer que ce qui porte cette étiquette',
+  tag_remove: 'Retirer cette étiquette', tag_quick: 'Poser une étiquette', tag_other: 'Autres étiquettes…', tag_manage: 'Gérer les étiquettes…', tag_all: 'Toutes les étiquettes', tag_filter: 'Ne montrer que ce qui porte cette étiquette',
   s_tags: 'Étiquettes', cat_tags_d: 'Noms et couleurs de vos étiquettes', tm_hint: 'Une étiquette se pose partout : lignes, checklists, catégories, notes, fichiers, journal, projets. L\'IA peut aussi s\'en servir.',
   tm_quick: 'Dans le menu rapide', tm_uses: '{n} utilisation(s)', tm_new: 'Nouvelle étiquette', tm_add: 'Ajouter', tm_unlisted: 'Utilisées mais absentes de la liste', tm_color: 'Couleur', tm_up: 'Monter',
   tm_del_t: 'Supprimer l\'étiquette « {name} » ?', tm_del_where: 'Où', tm_del_list: 'De la liste seulement (ce qui la porte la garde)', tm_del_all: 'De la liste et de tout ce qui la porte',
@@ -48,9 +48,30 @@ function tagFromText(text) {
   return known ? known.name : clean;
 }
 
-/** Returns the coloured chips of some labels. */
+/** Returns the coloured chips of some labels, each with the cross that removes it. */
 function tagsHtml(tags) {
-  return (tags || []).map((x) => { const d = tagDef(x); return `<span class="tag" ${d ? `style="--tag:${esc(d.color)}"` : ''}>${esc(tagName(x))}</span>`; }).join('');
+  // "To do now" shows lines of other projects: nothing is changed from there.
+  const cross = S.view === 'now' ? '' : `<span class="tag-x" role="button" data-act="untag" title="${esc(t('tag_remove'))}">${ICON.x}</span>`;
+  return (tags || []).map((x) => { const d = tagDef(x); return `<span class="tag" data-tag="${esc(x)}" ${d ? `style="--tag:${esc(d.color)}"` : ''}><span class="tag-n">${esc(tagName(x))}</span>${cross}</span>`; }).join('');
+}
+
+/** Returns the small "+" that opens the quick menu of labels, beside the labels of an element. */
+function tagAddHtml() {
+  return `<button class="tag add mini" data-act="tag-menu" title="${esc(t('tag_quick'))}" aria-label="${esc(t('tag_quick'))}">${ICON.plus}</button>`;
+}
+
+/** Returns what the labels drawn around an element of the page belong to, as `changeTags` expects it, or `null`. */
+function tagTarget(el) {
+  if (el.closest('#sidebar')) return { paths: [el.closest('[data-path]').dataset.path] };
+  const { checklist, item, note, file, entry } = contextOf(el);
+  // The notes and files of an archived line only show their labels.
+  if (entry) return note ? null : { kind: el.closest('.jr') ? 'journal' : 'archive', entry };
+  if (!checklist) return null;
+  if (file) return { kind: 'file', checklist, item, file };
+  if (note) return { kind: 'note', checklist, item, note };
+  if (item) return { kind: 'item', checklist, item };
+  const sec = el.closest('.sec-head');
+  return sec ? { kind: 'section', checklist, section: sec.closest('[data-sec]').dataset.sec } : { kind: 'checklist', checklist };
 }
 
 /** Returns the folder of the configuration a path names: a project or a workspace. */
@@ -95,15 +116,19 @@ async function changeTags(target, change) {
 }
 
 /** Returns the quick menu of labels: one click puts or removes a label, the menu stays open. */
-function tagMenu(target, x, y) {
+function tagMenu(target) {
   const now = tagsOf(target).map((n) => n.toLowerCase());
-  const again = () => showMenu(x, y, tagMenu(target, x, y));
   const quick = S.config.settings.tag_catalog.filter((d) => d.quick || now.includes(d.name.toLowerCase()));
   const extra = tagsOf(target).filter((n) => !tagDef(n)).map((name) => ({ name, color: '' }));
   return [
     ...[...quick, ...extra].map((d) => {
       const on = now.includes(d.name.toLowerCase());
-      return { label: tagName(d.name), color: d.color || '#8d92a6', cls: on ? 'tag-on' : '', fn: async () => { await changeTags(target, on ? { remove: [d.name] } : { add: [d.name] }); again(); } };
+      return { label: tagName(d.name), color: d.color || '#8d92a6', cls: on ? 'tag-on' : '', stay: true, fn: async () => {
+        const seq = $('#menu')._seq;
+        const has = tagsOf(target).some((n) => n.toLowerCase() === d.name.toLowerCase());
+        await changeTags(target, has ? { remove: [d.name] } : { add: [d.name] });
+        if (!$('#menu').hidden && $('#menu')._seq === seq) fillMenu(tagMenu(target));
+      } };
     }),
     '-',
     { label: t('tag_other'), icon: 'edit', fn: () => typeTags(target) },
@@ -122,10 +147,10 @@ async function typeTags(target) {
 
 /** Returns the entry "Labels" of a right-click menu; it opens the quick menu at the same place. */
 function tagEntry(target) {
-  return { label: t('tags_edit'), icon: 'tag', fn: () => {
+  return { label: t('tags_edit'), icon: 'tag', stay: true, fn: () => {
     const menu = $('#menu'), zoom = S.config.settings.ui_scale;
     const x = parseFloat(menu.style.left) * zoom, y = parseFloat(menu.style.top) * zoom;
-    showMenu(x, y, tagMenu(target, x, y));
+    showMenu(x, y, tagMenu(target));
   } };
 }
 
