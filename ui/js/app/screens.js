@@ -103,8 +103,8 @@ document.addEventListener('change', (e) => {
 /** Returns the optional modules under the title of their group, each with what it reaches and its own settings. */
 function modulesHtml(sw) {
   const s = S.config.settings;
-  return (isNightly() ? `<div class="hint mod-hint">${esc(t('demo_note'))}</div>` : '') + [...MODULE_GROUPS, ...demoGroups()].map((g) => `<div class="mod-group"><h3>${ICON[g.icon]}${esc(t(`mg_${g.name}`))}</h3><span class="hint">${esc(t(`mg_${g.name}_d`))}</span></div>
-    <div class="mod-grid">${g.modules.map((m) => moduleCard(m.key, { icon: g.icon, on: s[m.key], head: sw(m.key), badges: accessBadge(m.access), options: m.options.map(sw).join('') })).join('')}${demoModulesHtml(g.name, g.icon)}</div>`).join('');
+  return MODULE_GROUPS.map((g) => `<div class="mod-group"><h3>${ICON[g.icon]}${esc(t(`mg_${g.name}`))}</h3><span class="hint">${esc(t(`mg_${g.name}_d`))}</span></div>
+    <div class="mod-grid">${g.modules.map((m) => moduleCard(m.key, { icon: g.icon, on: s[m.key], head: sw(m.key), badges: accessBadge(m.access), options: m.options.map(sw).join('') })).join('')}</div>`).join('');
 }
 
 /** Returns the HTML of the Settings screen. */
