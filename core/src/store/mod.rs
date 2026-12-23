@@ -4,11 +4,13 @@
 mod archive;
 mod checklists;
 mod folders;
+mod inbox;
 mod items;
 mod journal;
 mod notes;
 mod reports;
 
+pub use inbox::{inbox_level, is_inbox, tokens};
 use crate::clip::encode_png;
 use crate::instructions;
 use crate::model::{ArchiveEntry, Attachment, Checklist, ClipContent, Item, Note, Status, JournalEntry};
@@ -101,6 +103,9 @@ pub struct Project {
     pub pointers: Option<bool>,
     /// The guide written for the AI is the light one (two files, read only when needed).
     pub light_guide: bool,
+    /// Version of `AI_TODO.md` written for this project (1 for the oldest), and the longest text it copies in full.
+    pub inbox: usize,
+    pub inbox_cut: usize,
     /// True while a command that can be undone runs: deleted files are put aside instead of being erased.
     pub undoable: bool,
 }

@@ -16,6 +16,8 @@ pub struct Config {
     pub pointer_choice: BTreeMap<String, bool>,
     /// Guide chosen per project folder, `full` or `light`; a project without a choice follows the setting `guide_style`.
     pub guide_choice: BTreeMap<String, String>,
+    /// Version of `AI_TODO.md` chosen per project folder, or `latest`; without a choice the setting `inbox_style` decides.
+    pub inbox_choice: BTreeMap<String, String>,
     /// Projects hidden in each workspace (keys of the workspace, then of the projects).
     pub hidden: BTreeMap<String, Vec<String>>,
     /// Workspaces whose hidden projects are shown for now.
@@ -58,6 +60,11 @@ impl Config {
                 .and_then(Value::as_object)
                 .map(|o| o.iter().filter_map(|(k, s)| s.as_str().filter(|s| GUIDES.contains(s)).map(|s| (k.clone(), s.to_string()))).collect())
                 .unwrap_or_default(),
+            inbox_choice: v
+                .get("inbox_choice")
+                .and_then(Value::as_object)
+                .map(|o| o.iter().filter_map(|(k, s)| s.as_str().filter(|s| crate::store::is_inbox(s)).map(|s| (k.clone(), s.to_string()))).collect())
+                .unwrap_or_default(),
             hidden: list_map(v.get("hidden")),
             show_hidden: string_list(v.get("show_hidden")),
             place_tags: list_map(v.get("place_tags")),
@@ -78,6 +85,7 @@ impl Config {
             "last_project": self.last_project,
             "pointer_choice": self.pointer_choice,
             "guide_choice": self.guide_choice,
+            "inbox_choice": self.inbox_choice,
             "hidden": self.hidden,
             "show_hidden": self.show_hidden,
             "place_tags": self.place_tags,

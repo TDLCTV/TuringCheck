@@ -13,6 +13,8 @@
 - **Mention of a journal entry**: its `#` is copied with a button, or written in the note of the open line from its menu. It becomes a link in the notes, and the AI can read what it points at.
 - **Problem without a note**: in the quick tests and the pinned window, "Without a note" sends a line back as it is. A question asks first; it can be turned off in the settings.
 - **Order of the labels**: drag a label to change its place, on a line, a checklist, a section, a note, a file, a journal entry, an archived line or a project, and in the list of the settings.
+- **Complete list for the AI**: `AI_TODO.md` now gives the steps, the expected result, the last answer of the AI, what the `#` mentions point at, the context and the full text of the ideas. The AI no longer has to open the checklists.
+- **Versions of that list**: each project can go back to an older one ("AI instruction" screen), with a general setting. A window compares them: what they hold, the version, branch and commit that brought them, and the estimated tokens for Claude.
 - **Nightlies**: a test version looks for the next test versions and for the final ones. A final version is never offered a test version. A test version says so in red, and gives way to a newer final version.
 - **Mention of an archived line**: its `#` is copied with a button or a right click. When the AI adds a line that follows another one, the `#` of that line is written in it.
 - **Cross of the labels**: it takes the place of the dot, and no longer covers the name.

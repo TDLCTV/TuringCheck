@@ -64,6 +64,10 @@ pub struct Settings {
     pub pointer_mode: String,
     /// Guide written for the AI in the projects without a choice of their own: `full` or `light`.
     pub guide_style: String,
+    /// Version of `AI_TODO.md` in the projects without a choice of their own: `latest`, or the name of a version.
+    pub inbox_style: String,
+    /// Longest text (steps, answers, context) copied in full in `AI_TODO.md`, in characters.
+    pub inbox_cut: f64,
     /// What happens when the AI closes a line: `archive` or `retest` (back to the user first).
     pub resolved_action: String,
     /// Separators between checklists: `none`, `version`, `branch` or `version_branch`.
@@ -183,6 +187,8 @@ impl Default for Settings {
             files_location: "app".into(),
             pointer_mode: "ask".into(),
             guide_style: "full".into(),
+            inbox_style: "latest".into(),
+            inbox_cut: 1200.0,
             resolved_action: "archive".into(),
             group_by: "version_branch".into(),
             notify_enabled: true,

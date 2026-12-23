@@ -101,5 +101,7 @@ pub fn open(ctx: &Ctx, cfg: &Config, path: &str) -> Res<Project> {
         _ => cfg.pointer_choice.get(&path_key(path)).copied(),
     };
     p.light_guide = cfg.guide_choice.get(&path_key(path)).unwrap_or(&cfg.settings.guide_style) == "light";
+    p.inbox = crate::store::inbox_level(cfg.inbox_choice.get(&path_key(path)).unwrap_or(&cfg.settings.inbox_style));
+    p.inbox_cut = cfg.settings.inbox_cut as usize;
     Ok(p)
 }

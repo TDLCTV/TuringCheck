@@ -124,3 +124,18 @@ body.picking .item-row:hover, body.picking .note:hover { box-shadow: inset 0 0 0
 
 /* Just after a redraw: no hover effect played again under the mouse. The mark of the tabs still slides. */
 .redrawn :is(#sidebar, #main) :not(.tab-pill), .redrawn :is(#sidebar, #main) *::before, .redrawn :is(#sidebar, #main) *::after { transition: none !important; }
+
+/* Versions of the list for the AI */
+.ib-side { display: grid; gap: 6px; }
+.modal.ib-modal { width: min(680px, calc(100vw - 40px)); max-height: calc(100vh - 40px); grid-template-rows: auto auto minmax(0, 1fr) auto; }
+.ib-list { display: grid; gap: 8px; overflow-y: auto; padding-right: 4px; }
+.modal .ib-row { display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); cursor: pointer; }
+.modal .ib-row:hover { border-color: var(--line-2); }
+.modal .ib-row:has(input:checked) { border-color: var(--accent); }
+.ib-row input { margin: 2px 0 0; accent-color: var(--accent); }
+.ib-txt { display: grid; gap: 4px; min-width: 0; }
+.ib-txt b { color: var(--text); font-size: 13.5px; }
+.ib-txt small { color: var(--faint); }
+.ib-cost { display: flex; flex-wrap: wrap; gap: 6px; }
+/* Narrow window: the choices come before the long text of the guide. */
+@media (max-width: 1100px) { .ai-grid .side-card { order: -1; } }

@@ -45,7 +45,8 @@ function viewAi() {
       <div><div class="label">${esc(t('instruction_file'))}</div><div class="mono">${esc(a.file)}</div></div>
       ${a.pointers.filter((p) => p.wanted || p.present).map((p) => `<div class="line"><span class="mono">${esc(p.file)}</span>${pointer(p.present)}</div>`).join('')}
       <div><div class="label">${esc(t('guide_project'))}</div><select class="field guide-sel" data-guide>${[['', t('guide_general', { name: t(`guide_${S.config.settings.guide_style}`) })], ['full', t('guide_full')], ['light', t('guide_light')]].map(([v, l]) => `<option value="${v}" ${(a.guide || '') === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>
-        <span class="hint">${esc(t(a.light ? 'guide_light_d' : 'guide_full_d'))} ${a.first ? esc(t('guide_size', { n: Math.round(a.first / 400) * 100 })) : ''}</span></div>
+        <span class="hint">${esc(t(a.light ? 'guide_light_d' : 'guide_full_d'))} ${a.first ? esc(t('guide_size', { n: roundTokens(a.first) })) : ''}</span></div>
+      ${inboxCard(a)}
       <button class="btn" data-act="pointers" data-allow="${any ? '0' : '1'}">${esc(t(any ? 'ptr_remove' : 'ptr_add'))}</button>
       <button class="btn primary" data-act="copy-instruction">${ICON.copy}${esc(t('copy'))}</button>
       ${T ? `<button class="btn" data-act="reveal-data">${ICON.folder}${esc(t('open_data_folder'))}</button>` : ''}
@@ -140,7 +141,7 @@ function viewSettings() {
         <select class="field" style="width:110px" data-set="archive_expire_unit"><option value="hours" ${s.archive_expire_unit === 'hours' ? 'selected' : ''}>${esc(t('unit_hours'))}</option><option value="days" ${s.archive_expire_unit === 'days' ? 'selected' : ''}>${esc(t('unit_days'))}</option></select></div>
       ${num('max_attachment_mb')}
       ${sel('quote_extension', [['md', 'Markdown (.md)'], ['txt', 'Text (.txt)']])}</div>
-    <div class="card" data-cat="ai"><h2>${esc(t('s_ai'))}</h2>${sel('pointer_mode', [['ask', t('pm_ask')], ['auto', t('pm_auto')], ['never', t('pm_never')]])}${sel('guide_style', [['full', t('guide_full')], ['light', t('guide_light')]])}${sw('instruction_claude_md')}${sw('instruction_agents_md')}${sw('instruction_gemini_md')}${sw('instruction_copilot')}${sw('instruction_cursor')}
+    <div class="card" data-cat="ai"><h2>${esc(t('s_ai'))}</h2>${sel('pointer_mode', [['ask', t('pm_ask')], ['auto', t('pm_auto')], ['never', t('pm_never')]])}${sel('guide_style', [['full', t('guide_full')], ['light', t('guide_light')]])}${sel('inbox_style', inboxChoices())}${num('inbox_cut')}${sw('instruction_claude_md')}${sw('instruction_agents_md')}${sw('instruction_gemini_md')}${sw('instruction_copilot')}${sw('instruction_cursor')}
       <div class="set col"><div class="txt">${esc(t('custom_instructions'))}</div><textarea class="field" rows="3" data-set="custom_instructions" placeholder="${esc(t('custom_ph'))}">${esc(s.custom_instructions)}</textarea></div></div>
     ${extraSettings(sw, sel)}
     ${updateSettings(sw, num)}

@@ -100,6 +100,19 @@ pub(super) fn run(job: &mut Job) -> Res<Option<Out>> {
             **project = open(ctx, cfg, path)?;
             project.ensure(&settings)?;
         }
+        "set_inbox" => {
+            // An empty style gives the project back to the general setting; the list is written again at the end of the command.
+            let style = opt(args, "style");
+            if style.is_empty() {
+                cfg.inbox_choice.remove(&path_key(&path));
+            } else if crate::store::is_inbox(style) {
+                cfg.inbox_choice.insert(path_key(&path), style.to_string());
+            } else {
+                return err("bad_argument", "Unknown list");
+            }
+            cfg.save(&ctx.data_dir)?;
+            **project = open(ctx, cfg, path)?;
+        }
         "set_severity" => project.set_severity(cl, item, opt(args, "severity"))?,
         "set_tags" => bulk::set_tags(&project, args, args)?,
         "batch" => result = bulk::run(&project, args, &settings, "user")?,

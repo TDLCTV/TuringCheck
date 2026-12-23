@@ -132,10 +132,12 @@ pub(super) fn run(job: &mut Job) -> Res<Option<Out>> {
             let (first, more) = if project.light_guide { instructions::light(&settings, &label, dir) } else { (instructions::text(&settings, &label, dir), String::new()) };
             return Ok(Some(Out::Plain(json!({
                 "file": project.base().join("AI_INSTRUCTIONS.md").to_string_lossy(),
-                "first": first.chars().count(),
+                "first": crate::store::tokens(&first),
                 "text": if more.is_empty() { first } else { format!("{first}\n\n{more}") },
                 "guide": cfg.guide_choice.get(&path_key(path)),
                 "light": project.light_guide,
+                "inbox": cfg.inbox_choice.get(&path_key(path)),
+                "inboxes": project.inbox_versions(),
                 "pointers": pointers,
             }))));
         }

@@ -73,6 +73,11 @@ async function flickerWindows() {
   showMenu(200, 200, [{ label: 'A', fn() {} }]);
   out.menu = await flickerTest('#menu', () => fillMenu([{ label: 'B', fn() {} }]), { replaced: false, still: true });
   hideMenu();
+  await showView('ai');
+  compareInboxes();
+  out.lists = await flickerTest('.ib-modal', behind, { still: true });
+  document.querySelectorAll('#modal-root .veil').forEach((el) => el.remove());
+  await showView('tests');
   toast('Flicker', { type: 'info', id: 'flicker' });
   out.toast = await flickerTest('#toasts', behind, { times: 3, still: true });
   document.querySelector('[data-act="sel-mode"]').click();

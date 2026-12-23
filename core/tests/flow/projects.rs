@@ -350,3 +350,53 @@ fn data_written_under_the_former_name_is_taken_over() {
     assert!(claude.starts_with("# Mine") && claude.contains("turingcheck:start") && !claude.contains("checkdeck"));
     fs::remove_dir_all(root).unwrap();
 }
+
+/// Each project chooses the version of `AI_TODO.md`; the newest is the default, and the older ones keep writing what they wrote.
+#[test]
+fn the_list_for_the_ai_is_chosen_for_each_project() {
+    let env = Env::new();
+    let read = || fs::read_to_string(env.data("AI_TODO.md")).unwrap();
+    env.call("open_project", json!({}));
+    let entry = env.call("ai_journal", json!({ "title": "Limit", "text": "Two columns at most." }))["result"]["id"].as_str().unwrap().to_string();
+    env.call("journal_add", json!({ "kind": "idea", "title": "Mail", "text": "Send the file every month." }));
+    let cl = env.call("create_checklist", json!({ "title": "Release", "context": "New export." }))["result"].as_str().unwrap().to_string();
+    let long = "x".repeat(1500);
+    let item = env.call("add_item", json!({ "checklist": cl, "text": "Export", "steps": "Click Export.", "expected": long }))["result"].as_str().unwrap().to_string();
+    env.call("ai_note", json!({ "checklist": cl, "item": item, "text": "Fixed the accents." }));
+    env.call("add_note", json!({ "checklist": cl, "item": item, "text": format!("Still wrong, see #{entry}") }));
+    env.call("set_status", json!({ "checklist": cl, "item": item, "status": "failed" }));
+    env.call("set_severity", json!({ "checklist": cl, "item": item, "severity": "blocking" }));
+
+    let complete = read();
+    for part in ["Context: New export.", "steps: Click Export.", "your last answer: Fixed the accents.", "is: journal entry \"Limit\": Two columns", "text: Send the file every month.", "(cut: the rest is in the file)", "Still wrong"] {
+        assert!(complete.contains(part), "{part}\n{complete}");
+    }
+
+    env.call("set_inbox", json!({ "style": "labels" }));
+    let labels = read();
+    assert!(labels.contains("Mail") && labels.contains("severity: **blocking**") && !labels.contains("Click Export.") && !labels.contains("Fixed the accents."));
+    env.call("set_inbox", json!({ "style": "essential" }));
+    let old = read();
+    assert!(old.contains("Still wrong") && !old.contains("severity") && !old.contains("Mail"));
+
+    // The choice is kept, and each version tells where it comes from and what it costs.
+    env.call("open_project", json!({}));
+    assert_eq!(read(), old);
+    let shown = env.call("get_instructions", json!({}));
+    let all = shown["inboxes"]["all"].as_array().unwrap();
+    assert_eq!((&shown["inbox"], &shown["inboxes"]["used"], all.len()), (&json!("essential"), &json!("essential"), 7));
+    assert_eq!((&all[0]["id"], &all[6]["commit"]), (&json!("complete"), &json!("83b0e3f")));
+    for key in ["now", "example"] {
+        assert!(all[0][key].as_u64() > all[1][key].as_u64() && all[1][key].as_u64() > all[6][key].as_u64() && all[6][key].as_u64() > Some(0), "{key}");
+    }
+    assert!(shown["inboxes"]["open"].as_u64() > Some(100));
+
+    // Without a choice the general setting decides; a wrong value changes nothing.
+    env.settings(json!({ "inbox_style": "labels" }));
+    env.call("set_inbox", json!({ "style": "" }));
+    assert_eq!(read(), labels);
+    assert_eq!(env.settings(json!({ "inbox_style": "nothing", "inbox_cut": "NaN" })).inbox_style, "latest");
+    env.call("open_project", json!({}));
+    assert_eq!(read(), complete);
+    assert_eq!(env.fail("set_inbox", json!({ "style": "nothing" })), "bad_argument");
+}
