@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.11.2 — 2026-12-23
+## 0.11.3 — 2026-12-23
 
 - **Search**: a cross in the search field (tests and archive) empties it in one click, and the text typed is no longer grey.
 - **Long lists**: lines far from the screen are no longer drawn, and only the first lines are animated.
