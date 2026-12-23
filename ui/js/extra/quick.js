@@ -49,6 +49,7 @@ function viewQuick() {
   // The card only enters for another line, not when the same line is drawn again.
   const fresh = X.quick.drawn !== item.id;
   X.quick.drawn = item.id;
+  const pinned = item.id === X.quick.pin && !pend, asking = pinned && X.quick.ask;
   const noting = X.quick.note || item.id === X.quick.pin || !!pend;
   return `<div class="quick"><div class="quick-top"><span class="badge">${esc(t('quick_of', { i: X.quick.i + 1, n: queue.length }))}</span><span class="from">${esc(c.title)}</span>${originHtml(c)}<span class="spacer"></span>${exit}</div>
     <div class="card quick-card ${fresh ? 'fresh' : ''} s-${item.status}" data-cl="${esc(c.id)}" data-item="${esc(item.id)}">
@@ -59,7 +60,8 @@ function viewQuick() {
       ${noting ? `${mine.length ? `<div class="notes">${mine.map((n) => noteHtml(n, false, pend && pend.id === n.id)).join('')}</div>` : ''}${item.status === 'failed' ? severityHtml(item) : ''}
         <div class="composer"><textarea class="field" rows="2" data-draft="note:${esc(item.id)}" data-enter="add-note" placeholder="${esc(t('note_placeholder'))}"></textarea>
         <div class="row"><button class="btn small primary" data-act="add-note">${ICON.note}${esc(t('add_note'))}</button><button class="btn small" data-act="paste">${ICON.paste}${esc(t('paste_file'))}</button>
-        ${pend ? citeHtml(item.id, pend) : ''}</div></div>` : (mine.length ? `<span class="chip">${ICON.note}${mine.length}</span>` : '')}
+        ${pinned && !asking ? `<button class="btn small" data-act="quick" data-q="nonote">${ICON.check}${esc(t('nn_btn'))}</button>` : ''}${pend ? citeHtml(item.id, pend) : ''}</div>
+        ${asking ? `<div class="row nn-ask" role="alert"><b>${esc(t('nn_ask'))}</b><button class="btn small danger solid" data-act="quick" data-q="nonote-yes">${esc(t('nn_yes'))}</button><button class="btn small" data-act="quick" data-q="nonote-never">${esc(t('nn_never'))}</button><button class="btn small ghost" data-act="quick" data-q="nonote-no">${esc(t('cancel'))}</button></div>` : ''}</div>` : (mine.length ? `<span class="chip">${ICON.note}${mine.length}</span>` : '')}
     </div>
     <div class="quick-keys">${key('V', item.status === 'review' ? 'confirm' : 'k_validate', 'validate', 'ok')}${key('P', c.mode === 'double' ? 'rework' : 'k_fail', 'fail', 'bad')}${key('S', 'k_skip', 'skip')}${key('B', 'k_back', 'back')}${key('I', 'k_ignore', 'ignore')}${key('N', 'k_note', 'note')}${T ? key('C', 'k_capture', 'capture') : ''}</div></div>`;
 }
@@ -78,9 +80,20 @@ function giveFocusBack() {
 /** Closes the note of the quick screen and moves on. */
 function quickAfterNote() {
   X.quick.note = false;
+  X.quick.ask = false;
   X.quick.pin = '';
   render();
   giveFocusBack();
+}
+
+/** Leaves a line marked as a problem without a note: asks first, in the card itself, unless the user turned the question off. */
+async function quickNoNote(name, ctx) {
+  // Something is written after all: it becomes the note.
+  if ((S.drafts[`note:${ctx.item}`] || '').trim()) return addNote(ctx);
+  if (name === 'nonote' && S.config.settings.confirm_no_note && !X.quick.ask) { X.quick.ask = true; return render(); }
+  if (name === 'nonote-no') { X.quick.ask = false; render(); return focusQuickNote(); }
+  if (name === 'nonote-never') await quietSettings({ confirm_no_note: false });
+  return quickAfterNote();
 }
 
 /** Runs one action of the quick screen; `silent` is true for a global shortcut pressed from another program. */
@@ -93,6 +106,8 @@ async function quickDo(name, silent = false) {
   const { queue, cur } = quickCurrent();
   if (!cur) return;
   const ctx = { checklist: cur.c.id, item: cur.item.id, note: '', el: null };
+  if (name.startsWith('nonote')) return quickNoNote(name, ctx);
+  X.quick.ask = false;
   const step = (d) => { X.quick.note = false; X.quick.pin = ''; X.quick.i = (X.quick.i + d + queue.length) % queue.length; X.quick.id = queue[X.quick.i].item.id; render(); };
   if (name === 'skip') return step(1);
   if (name === 'back') return step(-1);

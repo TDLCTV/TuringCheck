@@ -65,11 +65,45 @@ function accessBadge(access) {
   return `<span class="badge ${access === 'net' ? 'ai' : 'ok'}">${esc(t(`ma_${access}`))}</span>`;
 }
 
+/** Modules whose tile is unfolded, kept from one start to the next. */
+const MODS_OPEN = new Set((localStorage.getItem('turingcheck.modules') || '').split(',').filter(Boolean));
+
+/** Folds or unfolds the tile of a module in place, and remembers it. */
+function foldModule(key, open = !MODS_OPEN.has(key)) {
+  if (open) MODS_OPEN.add(key); else MODS_OPEN.delete(key);
+  localStorage.setItem('turingcheck.modules', [...MODS_OPEN].join(','));
+  const card = $(`.mod-card[data-mod="${key}"]`);
+  if (!card) return;
+  card.classList.toggle('open', open);
+  $('.mod-fold', card).setAttribute('aria-expanded', open);
+}
+
+/** Returns the tile of a module: its switch and what it reaches, then its explanation and its settings once unfolded. */
+function moduleCard(key, { icon, on, head, badges, options }) {
+  const open = MODS_OPEN.has(key);
+  return `<div class="mod-card ${open ? 'open' : ''} ${on ? 'on' : ''}" data-mod="${key}">
+    <div class="mod-head"><span class="ic">${ICON[icon] || ICON.gear}</span>${head}<button class="icon-btn mod-fold" aria-expanded="${open}" title="${esc(t('mod_fold'))}" aria-label="${esc(t('mod_fold'))}"><span class="chev">${ICON.chev}</span></button></div>
+    <div class="mod-badges">${badges}</div>
+    <div class="mod-body"><div class="hint">${esc(t(`${key}_hint`))}</div>${on ? options : ''}</div></div>`;
+}
+
+document.addEventListener('click', (e) => {
+  const head = e.target.closest && e.target.closest('.mod-head, .mod-badges');
+  if (!head || e.target.closest('.switch, .set-reset')) return;
+  foldModule(head.closest('.mod-card').dataset.mod);
+});
+
+// Turning a module on shows its settings at once; before the change is saved and the screen drawn again.
+document.addEventListener('change', (e) => {
+  const head = e.target.closest && e.target.closest('.mod-head');
+  if (head && e.target.type === 'checkbox' && e.target.checked) foldModule(head.closest('.mod-card').dataset.mod, true);
+}, true);
+
 /** Returns the optional modules under the title of their group, each with what it reaches and its own settings. */
 function modulesHtml(sw) {
   const s = S.config.settings;
   return (isNightly() ? `<div class="hint mod-hint">${esc(t('demo_note'))}</div>` : '') + [...MODULE_GROUPS, ...demoGroups()].map((g) => `<div class="mod-group"><h3>${ICON[g.icon]}${esc(t(`mg_${g.name}`))}</h3><span class="hint">${esc(t(`mg_${g.name}_d`))}</span></div>
-    ${g.modules.map((m) => `${sw(m.key)}<div class="hint mod-hint">${accessBadge(m.access)} ${esc(t(`${m.key}_hint`))}</div>${s[m.key] ? m.options.map(sw).join('') : ''}`).join('')}${demoModulesHtml(g.name)}`).join('');
+    <div class="mod-grid">${g.modules.map((m) => moduleCard(m.key, { icon: g.icon, on: s[m.key], head: sw(m.key), badges: accessBadge(m.access), options: m.options.map(sw).join('') })).join('')}${demoModulesHtml(g.name, g.icon)}</div>`).join('');
 }
 
 /** Returns the HTML of the Settings screen. */
@@ -92,7 +126,7 @@ function viewSettings() {
       ${modulesHtml(sw)}</div>
     <div class="card" data-cat="tests"><h2>${esc(t('s_tests'))}</h2>${sw('archive_on_pass')}${sw('archive_on_resolved')}
       ${sel('resolved_action', [['archive', t('ra_archive')], ['retest', t('ra_retest')]])}${sel('group_by', [['version_branch', t('gb_version_branch')], ['version', t('gb_version')], ['branch', t('gb_branch')], ['none', t('gb_none')]])}
-      ${sw('remove_empty_checklists')}${sw('confirm_delete')}${num('undo_limit')}${num('drag_scroll')}</div>
+      ${sw('remove_empty_checklists')}${sw('confirm_delete')}${sw('confirm_no_note')}${num('undo_limit')}${num('drag_scroll')}</div>
     <div class="card" data-cat="files"><h2>${esc(t('s_files'))}</h2>
       ${dataFolderHtml()}
       ${sel('files_location', [['app', t('fl_app')], ['appdata', t('fl_appdata')], ['temp', t('fl_temp')], ['project', t('fl_project')]])}

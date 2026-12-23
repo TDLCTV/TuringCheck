@@ -172,7 +172,10 @@ document.addEventListener('dblclick', async (e) => {
 /** Shows or hides the left column. The rest of the window stays as it is: nothing is drawn again. */
 async function toggleSide() {
   $$('#sidebar .fresh').forEach((el) => el.classList.remove('fresh'));
+  // What comes under a mouse that did not move plays no hover effect.
+  calmRedraw();
   await quietSettings({ sidebar_hidden: !S.config.settings.sidebar_hidden });
+  calmRedraw();
   const button = $('#main .side-btn');
   if (button) button.title = `${t(S.config.settings.sidebar_hidden ? 'side_show' : 'side_hide')} (Ctrl+B)`;
   syncSetting('sidebar_hidden');

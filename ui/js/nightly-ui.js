@@ -49,10 +49,12 @@ function demoRow(key, kind, extra) {
 }
 
 /** Returns the sample modules of a group, or nothing outside a nightly. */
-function demoModulesHtml(group) {
+function demoModulesHtml(group, icon) {
   if (!isNightly()) return '';
-  return DEMO_MODULES.filter((m) => m.group === group).map((m) => `${demoRow(m.key, 'switch')}<div class="hint mod-hint"><span class="badge warn">${esc(t('demo_tag'))}</span> ${accessBadge(m.access)} ${esc(t(`${m.key}_hint`))}</div>
-    ${DEMO[m.key] ? m.options.map((o) => demoRow(...o)).join('') : ''}`).join('');
+  return DEMO_MODULES.filter((m) => m.group === group).map((m) => moduleCard(m.key, {
+    icon, on: DEMO[m.key], head: demoRow(m.key, 'switch'), options: m.options.map((o) => demoRow(...o)).join(''),
+    badges: `<span class="badge warn">${esc(t('demo_tag'))}</span>${accessBadge(m.access)}`,
+  })).join('');
 }
 
 /** Returns the groups that only hold sample modules. */

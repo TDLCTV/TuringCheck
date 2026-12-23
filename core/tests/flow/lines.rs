@@ -239,3 +239,18 @@ fn follow_up_line_shows_the_mention() {
     assert_eq!(texts, ["Old", &format!("New (#{old})"), &format!("Again #{old}"), "Bad"]);
     assert_eq!(env.call("ai_close", json!({ "checklist": cl["checklist"], "item": old }))["result"]["mention"], format!("#{old}"));
 }
+
+#[test]
+fn a_mention_leads_to_a_line_an_archived_line_or_a_journal_entry() {
+    let env = Env::new();
+    env.settings(json!({ "archive_on_resolved": true, "resolved_action": "archive" }));
+    let made = env.call("ai_add_checklist", json!({ "title": "Mentions", "items": [{ "text": "Stays" }, { "text": "Leaves" }] }));
+    let made = &made["result"];
+    let (cl, stays, leaves) = (made["checklist"].as_str().unwrap(), made["lines"][0].as_str().unwrap(), made["lines"][1].as_str().unwrap());
+    let entry = env.call("ai_journal", json!({ "title": "Limit", "text": "Text" }))["result"]["id"].as_str().unwrap().to_string();
+    env.call("ai_close", json!({ "checklist": cl, "item": leaves, "note": "Done" }));
+    env.call("open_project", json!({}));
+    assert_eq!(env.call("ai_line", json!({ "item": format!("#{stays}") }))["text"], "Stays");
+    assert_eq!(env.call("ai_line", json!({ "item": format!("#{leaves}.abc123") }))["archived"]["item"]["text"], "Leaves");
+    assert_eq!(env.call("ai_line", json!({ "item": entry }))["journal"]["title"], "Limit");
+}

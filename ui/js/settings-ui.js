@@ -13,7 +13,7 @@ Object.assign(window.I18N.en, {
   h_ui_scale: 'Makes everything bigger or smaller.', h_animations: 'Small movements when something changes. Turn off if they bother you.', h_zebra: 'One line out of two is a bit darker, to read more easily.',
   h_archive_on_pass: 'A validated line goes to the Archive and leaves the list.', h_archive_on_resolved: 'A line the AI says it fixed goes to the Archive.',
   h_resolved_action: 'When the AI says "fixed": put it away, or ask you to test again.', h_group_by: 'Puts the checklists of the same version or branch together.',
-  h_remove_empty_checklists: 'A checklist with no line left disappears by itself.', h_confirm_delete: 'Asks "are you sure?" before deleting.',
+  h_remove_empty_checklists: 'A checklist with no line left disappears by itself.', h_confirm_delete: 'Asks "are you sure?" before deleting.', confirm_no_note: 'Ask before sending a problem without a note', h_confirm_no_note: 'In the quick tests and the pinned window: the AI will not know what is wrong.', nn_btn: 'Without a note', nn_ask: 'Send it back without a note?', nn_yes: 'Yes, without a note', nn_never: 'Yes, and do not ask again', mod_fold: 'Show or hide the settings of this module',
   h_files_location: 'Where the pictures and files of the notes are stored.', h_attachment_policy: 'What happens to the files of a line once it is finished.',
   h_max_attachment_mb: 'A bigger file is refused.', h_quote_extension: 'The kind of file made when you paste a text as a file.',
   h_guide_style: 'The light one saves tokens. Each project can have its own choice, on its "AI instruction" screen.', h_pointer_mode: 'TuringCheck can write one line in the AI files so the AI knows where to look.', h_custom_instructions: 'Your own rules, added to what the AI reads.',
@@ -38,7 +38,7 @@ Object.assign(window.I18N.fr, {
   h_ui_scale: 'Rend tout plus grand ou plus petit.', h_animations: 'Petits mouvements quand quelque chose change. À couper s\'ils gênent.', h_zebra: 'Une ligne sur deux est un peu plus foncée, pour lire plus facilement.',
   h_archive_on_pass: 'Une ligne validée part dans l\'Archive et quitte la liste.', h_archive_on_resolved: 'Une ligne que l\'IA dit avoir corrigée part dans l\'Archive.',
   h_resolved_action: 'Quand l\'IA dit « corrigé » : ranger la ligne, ou vous demander de retester.', h_group_by: 'Met ensemble les checklists de la même version ou de la même branche.',
-  h_remove_empty_checklists: 'Une checklist qui n\'a plus de ligne disparaît toute seule.', h_confirm_delete: 'Demande « êtes-vous sûr ? » avant de supprimer.',
+  h_remove_empty_checklists: 'Une checklist qui n\'a plus de ligne disparaît toute seule.', h_confirm_delete: 'Demande « êtes-vous sûr ? » avant de supprimer.', confirm_no_note: 'Demander avant d\'envoyer un problème sans note', h_confirm_no_note: 'Dans les tests rapides et la fenêtre épinglée : l\'IA ne saura pas ce qui ne va pas.', nn_btn: 'Sans note', nn_ask: 'Envoyer à retravailler sans note ?', nn_yes: 'Oui, sans note', nn_never: 'Oui, ne plus demander', mod_fold: 'Afficher ou cacher les réglages de ce module',
   h_files_location: 'L\'endroit où sont rangés les images et fichiers des notes.', h_attachment_policy: 'Ce que deviennent les fichiers d\'une ligne une fois terminée.',
   h_max_attachment_mb: 'Un fichier plus gros est refusé.', h_quote_extension: 'Le type de fichier créé quand on colle un texte comme fichier.',
   h_guide_style: 'L\'allégé économise des tokens. Chaque projet peut avoir son propre choix, dans son écran « Instruction IA ».', h_pointer_mode: 'TuringCheck peut écrire une ligne dans les fichiers de l\'IA pour qu\'elle sache où regarder.', h_custom_instructions: 'Vos propres règles, ajoutées à ce que lit l\'IA.',
@@ -144,6 +144,11 @@ function filterSettings() {
     card.hidden = shown === 0;
     found += shown;
   });
+  // A search or "Changed" shows the settings it finds inside a folded module, and hides the modules and groups left empty.
+  const narrow = words.length > 0 || changed;
+  root.classList.toggle('narrow', narrow);
+  $$('.mod-card', root).forEach((m) => { m.hidden = narrow && $$('.set', m).every((r) => r.hidden); });
+  $$('.mod-group', root).forEach((g) => { g.hidden = narrow && $$('.mod-card', g.nextElementSibling).every((m) => m.hidden); });
   $$('.set-cat', root).forEach((b) => b.classList.toggle('on', !words.length && b.dataset.cat === SET.cat));
   const info = $('.set-info', root);
   if (info) { info.hidden = changed ? found > 0 : !words.length; info.textContent = changed ? t('set_changed_none') : found ? t('set_found', { n: found }) : t('set_none'); }

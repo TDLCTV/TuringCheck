@@ -54,6 +54,8 @@ pub struct Settings {
     /// Extension of quotation files: `md` or `txt`.
     pub quote_extension: String,
     pub confirm_delete: bool,
+    /// Ask before a line is sent back to the AI without a note, in the quick tests and the pinned window.
+    pub confirm_no_note: bool,
     /// Folder depth explored when a workspace is opened, 1 to 6.
     pub workspace_scan_depth: f64,
     /// Where embedded files are stored: `app` (next to the software), `appdata`, `temp` or `project`.
@@ -176,6 +178,7 @@ impl Default for Settings {
             custom_instructions: String::new(),
             quote_extension: "md".into(),
             confirm_delete: true,
+            confirm_no_note: true,
             workspace_scan_depth: 2.0,
             files_location: "app".into(),
             pointer_mode: "ask".into(),

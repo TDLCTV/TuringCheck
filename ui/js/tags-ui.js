@@ -52,7 +52,8 @@ function tagFromText(text) {
 function tagsHtml(tags) {
   // "To do now" shows lines of other projects: nothing is changed from there.
   const cross = S.view === 'now' ? '' : `<span class="tag-x" role="button" data-act="untag" title="${esc(t('tag_remove'))}">${ICON.x}</span>`;
-  return (tags || []).map((x) => { const d = tagDef(x); return `<span class="tag" data-tag="${esc(x)}" ${d ? `style="--tag:${esc(d.color)}"` : ''}><span class="tag-n">${esc(tagName(x))}</span>${cross}</span>`; }).join('');
+  const drag = S.view !== 'now' && (tags || []).length > 1 ? 'draggable="true"' : '';
+  return (tags || []).map((x) => { const d = tagDef(x); return `<span class="tag" data-tag="${esc(x)}" title="${esc(tagName(x))}${drag ? ` · ${esc(t('tag_drag'))}` : ''}" ${drag} ${d ? `style="--tag:${esc(d.color)}"` : ''}><span class="tag-n">${esc(tagName(x))}</span>${cross}</span>`; }).join('');
 }
 
 /** Returns the small "+" that opens the quick menu of labels, beside the labels of an element. */
@@ -171,7 +172,9 @@ function projectTags() {
     c.items.forEach((i) => { add(i.tags); i.notes.forEach((n) => { add(n.tags); n.attachments.forEach((a) => add(a.tags)); }); });
   }
   (S.archive || []).forEach((e) => add(e.item.tags));
-  return [...seen.values()].sort((a, b) => tagName(a).localeCompare(tagName(b)));
+  // Same order as the list of the settings, then the labels that are not in it.
+  const rank = (x) => { const i = S.config.settings.tag_catalog.findIndex((d) => d.name.toLowerCase() === x.toLowerCase()); return i < 0 ? 1e6 : i; };
+  return [...seen.values()].sort((a, b) => rank(a) - rank(b) || tagName(a).localeCompare(tagName(b)));
 }
 
 /** Returns true when a line carries the chosen label, itself or through its checklist, its section, a note or a file. */
@@ -198,7 +201,7 @@ function tagSettings() {
   const count = (name) => (TAGS.usage ? `<small class="tm-uses">${esc(t('tm_uses', { n: uses(name) }))}</small>` : '');
   const other = (TAGS.usage || []).filter((x) => !tagDef(x.name));
   return `<div class="card" data-cat="tags"><h2>${esc(t('s_tags'))}</h2><div class="hint" style="margin:-2px 0 10px">${esc(t('tm_hint'))}</div>
-    ${list.map((d, i) => `<div class="set tm-row" data-tm="${i}"><input type="color" data-tm-color value="${esc(d.color)}" title="${esc(t('tm_color'))}">
+    ${list.map((d, i) => `<div class="set tm-row" data-tm="${i}"><span class="tm-grip" draggable="true" title="${esc(t('tag_drag'))}">⠿</span><input type="color" data-tm-color value="${esc(d.color)}" title="${esc(t('tm_color'))}">
       <input class="field tm-name" data-tm-name value="${esc(tagName(d.name))}" maxlength="30" spellcheck="false">${count(d.name)}<span class="spacer"></span>
       <label class="tm-quick"><input type="checkbox" data-tm-quick ${d.quick ? 'checked' : ''}> ${esc(t('tm_quick'))}</label>
       <button class="icon-btn up" data-act="tm-up" title="${esc(t('tm_up'))}" ${i ? '' : 'disabled'}>${ICON.chev}</button><button class="icon-btn" data-act="tm-del" title="${esc(t('delete'))}">${ICON.trash}</button></div>`).join('')}

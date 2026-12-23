@@ -158,6 +158,7 @@ async function addNote(ctx) {
   const key = `note:${ctx.item}`;
   const text = (S.drafts[key] || '').trim();
   const pend = pendingNote(ctx.checklist, ctx.item);
+  if (!text && !pend && S.view === 'quick' && X.quick.pin === ctx.item) return quickNoNote('nonote', ctx);
   if (!text && !pend) return openItem(ctx);
   // The files pasted while writing and the text become one single note.
   if (text && pend && !(await act('update_note', { checklist: ctx.checklist, item: ctx.item, note: pend.id, text }))) return;

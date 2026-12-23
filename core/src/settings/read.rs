@@ -75,6 +75,7 @@ impl Settings {
                 .unwrap_or_default(),
             quote_extension: pick_choice(v, "quote_extension", &d.quote_extension, &["md", "txt"]),
             confirm_delete: pick_bool(v, "confirm_delete", d.confirm_delete),
+            confirm_no_note: pick_bool(v, "confirm_no_note", d.confirm_no_note),
             workspace_scan_depth: pick_num(v, "workspace_scan_depth", d.workspace_scan_depth, 1.0, 6.0).round(),
             files_location: pick_choice(v, "files_location", &d.files_location, &["app", "appdata", "temp", "project"]),
             pointer_mode: pick_choice(v, "pointer_mode", &d.pointer_mode, &["ask", "auto", "never"]),

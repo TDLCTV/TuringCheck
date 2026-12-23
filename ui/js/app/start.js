@@ -4,7 +4,7 @@
 
 /** Checks whether an AI changed the files, and redraws when it did. */
 async function poll() {
-  if (!S.project || document.hidden || $('.veil') || $('.item.passing')) return;
+  if (!S.project || document.hidden || $('.veil') || $('.item.passing') || DRAG || TAG_DRAG) return;
   try {
     const seq = X.actSeq || 0;
     const out = await api('open_project', { path: S.project.path });

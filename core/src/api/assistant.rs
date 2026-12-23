@@ -110,6 +110,7 @@ pub(super) fn run(job: &mut Job) -> Res<Option<Out>> {
             };
             result = json!({ "outcome": outcome, "mention": format!("#{item}") });
         }
+        "ai_line" if cl.is_empty() => return Ok(Some(Out::Plain(mentioned(&project, item)?))),
         "ai_line" => {
             let c = project.load_checklist(cl)?;
             let Some(it) = c.items.iter().find(|i| i.id == item) else { return err("item_missing", "This line no longer exists") };
@@ -121,6 +122,26 @@ pub(super) fn run(job: &mut Job) -> Res<Option<Out>> {
         _ => return Ok(None),
     }
     Ok(Some(Out::State(result)))
+}
+
+/// Returns what a `#` mention points at, wherever it is: a line of any checklist, an archived line or a journal entry.
+fn mentioned(project: &Project, mention: &str) -> Res<Value> {
+    let id = mention.trim().trim_start_matches('#').split('.').next().unwrap_or("");
+    for c in project.load_checklists().0 {
+        if let Some(it) = c.items.iter().find(|i| i.id == id) {
+            let mut v = json!(it);
+            v["files_folder"] = json!(project.files_label());
+            v["checklist"] = json!({ "id": c.id, "title": c.title, "mode": c.mode, "version": c.version, "branch": c.branch });
+            return Ok(v);
+        }
+    }
+    if let Some(e) = project.archive().into_iter().find(|e| e.item.id == id) {
+        return Ok(json!({ "archived": e }));
+    }
+    if let Some(e) = project.journal().into_iter().find(|e| e.id == id) {
+        return Ok(json!({ "journal": e }));
+    }
+    err("item_missing", "Nothing carries this number in the project")
 }
 
 /// Adds to the text of a new line the `#` mention of the line it follows, unless it is already there or is not an identifier.

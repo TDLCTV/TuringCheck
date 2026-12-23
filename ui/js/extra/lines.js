@@ -203,10 +203,40 @@ function archivedById(id) {
   return null;
 }
 
-/** Makes a note safe for HTML and turns `#line` and `#line.note` into links to that line or note. */
+/** Finds a journal entry by its identifier; the journal is read once for each unknown identifier, then the screen is drawn again. */
+function journalById(id) {
+  if (!S.project) return null;
+  const entry = J.path === S.project.path ? J.list.find((e) => e.id === id) : null;
+  const key = `journal|${S.project.path}|${id}`;
+  if (entry || X.archAsked.has(key)) return entry || null;
+  X.archAsked.add(key);
+  clearTimeout(X.jrTimer);
+  X.jrTimer = setTimeout(async () => { await loadJournal(); render(); }, 30);
+  return null;
+}
+
+/** Returns the link to a journal entry, with the start of its title. */
+function journalMention(entry) {
+  const name = entry.title || entry.text;
+  return `<a class="mention jr-mention" data-act="goto-journal" data-goto="${esc(entry.id)}" title="#${esc(entry.id)} · ${esc(t('tab_journal'))}">${ICON.note}${esc(name.length > 48 ? `${name.slice(0, 48)}…` : name)}</a>`;
+}
+
+/** Shows a journal entry on its screen and makes it blink once. */
+async function gotoJournal(id) {
+  if (X.overlay) return;
+  J.filter = 'all'; J.search = '';
+  await loadJournal();
+  J.unread = S.project.journal_unread || 0;
+  await showView('journal');
+  flashTarget($$('#main .jr[data-entry]').find((x) => x.dataset.entry === id));
+}
+
+/** Makes a note safe for HTML and turns `#line`, `#line.note` and `#journal entry` into links. */
 function rich(text) {
   return esc(text).replace(/(^|[\s(])#([a-z0-9]{6,24})(?:\.([a-z0-9]{6,24}))?/g, (all, pre, id, nid) => {
-    const live = lineById(id), hit = live || archivedById(id);
+    const live = lineById(id), entry = live ? null : journalById(id);
+    if (entry) return `${pre}${journalMention(entry)}`;
+    const hit = live || archivedById(id);
     // A line of the lists may be archived later: it will then be looked for again.
     if (live) X.archAsked.delete(`${S.project.path}|${id}`);
     if (!hit) return all;

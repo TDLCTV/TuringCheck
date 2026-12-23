@@ -7,14 +7,23 @@
 /** What the left column showed last: an animation there only plays for a change. */
 const SIDE = { active: '', badges: new Map() };
 
+/** Stops the transitions while a redraw settles: what is under the mouse would otherwise play its hover effect again. */
+function calmRedraw() {
+  const root = document.documentElement;
+  root.classList.add('redrawn');
+  clearTimeout(SIDE.calm);
+  SIDE.calm = setTimeout(() => root.classList.remove('redrawn'), 120);
+}
+
 /** Draws the left column: actions, projects and workspaces. */
 function renderSidebar() {
   const cur = S.project ? S.project.path.toLowerCase() : '';
   const moved = cur !== SIDE.active;
   SIDE.active = cur;
-  const row = (p, removable) => `<button class="proj ${p.hidden ? 'masked' : ''} ${p.path.toLowerCase() === cur ? `active ${moved ? 'fresh' : ''}` : ''} ${p.exists === false ? 'gone' : ''}" data-act="select-project" data-path="${esc(p.path)}" title="${esc(p.path)}${p.exists === false ? ` (${t('missing')})` : ''}">
+  const row = (p, removable) => `<div role="button" tabindex="0" class="proj ${p.hidden ? 'masked' : ''} ${p.path.toLowerCase() === cur ? `active ${moved ? 'fresh' : ''}` : ''} ${p.exists === false ? 'gone' : ''}" data-act="select-project" data-path="${esc(p.path)}" title="${esc(p.path)}${p.exists === false ? ` (${t('missing')})` : ''}">
       <i class="dot ${p.linked ? 'on' : p.initialized || removable ? 'half' : ''}" title="${esc(t(p.linked ? 'dot_linked' : p.initialized || removable ? 'dot_unlinked' : 'dot_none'))}"></i><span class="n">${esc(p.name)}</span>${tagsHtml(p.tags)}${badgeHtml(p.path)}
-      ${p.hidden ? `<span class="icon-btn x" data-act="unhide-project" title="${esc(t('proj_unhide'))}">${ICON.eye}</span>` : ''}${removable ? `<span class="icon-btn x" data-act="remove-project" title="${esc(t('remove_from_list'))}">${ICON.x}</span>` : ''}</button>`;
+      ${p.hidden ? `<span class="icon-btn x" data-act="unhide-project" title="${esc(t('proj_unhide'))}">${ICON.eye}</span>` : ''}${removable ? `<span class="icon-btn x" data-act="remove-project" title="${esc(t('remove_from_list'))}">${ICON.x}</span>` : ''}</div>`;
+  calmRedraw();
   $('#sidebar').innerHTML = `
     <div class="brand"><div class="brand-mark">${ICON.check}</div><div><b>TuringCheck</b><small>v${esc(S.config.version)}</small></div></div>${nightlyHtml(false)}
     <div class="side-actions">

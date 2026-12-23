@@ -71,6 +71,8 @@ only to change a line, found by its `id`.
 4. A new line that follows another one, closed or not, MUST show its number: `follows` (tool) or `(#<old line id>)` at the end
    of its text. Write the `#` of the new line in the note that closes the old one, and both numbers in your answer to the user.
 
+A `#` in a note points at a line or a journal entry: `turingcheck_line` without `checklist` returns it.
+
 Never delete a line, a file or a note of the user, and never set `passed` or `human_ok`: they belong to the user.
 
 ## Tell the user
@@ -228,7 +230,9 @@ you (add `"mode": "double"` next to `title`) when the user must confirm your wor
   `turingcheck_journal`), not only in the conversation: the user finds it there later, tied to the version and the
   commit. Write it in simple words, fill `relevance` (when it matters, what would make it obsolete) and set
   `importance` to `critical` when ignoring it can cause a loss or a wrong result. Ideas go there too (`kind: idea`).
-- In a text or a note, `#<line id>` points at another line, even archived, and `#<line id>.<note id>` at one of its notes.
+- In a text or a note, `#<line id>` points at another line, even archived, `#<line id>.<note id>` at one of its notes, and
+  `#<entry id>` at an entry of the journal. `turingcheck_line` without `checklist` returns whatever a `#` points at (without
+  the tool: look for the id in `{dir}/journal/journal.jsonl`).
 - Keep the JSON valid (UTF-8, double quotes, no trailing comma). An invalid file is shown as an error to the user.
 - Allowed `status` values: `todo`, `passed`, `failed`, `resolved`, `review` (double validation only).
 - The archive is history only: read `{dir}/archive/archive.jsonl` when the user asks about a past test.

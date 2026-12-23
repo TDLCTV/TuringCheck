@@ -71,7 +71,7 @@ html[data-theme="light"] .aurora i { opacity: .16; }
 .icon-btn:active { transform: scale(.9); }
 .side-scroll { flex: 1; overflow: auto; min-height: 0; margin: 0 -6px; padding: 0 6px; }
 .side-title { font-size: 11px; font-weight: 700; letter-spacing: .9px; text-transform: uppercase; color: var(--faint); padding: 12px 8px 6px; display: flex; align-items: center; justify-content: space-between; }
-.proj { position: relative; display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 10px; border-radius: 10px; text-align: left; color: var(--muted); transition: background .15s, color .15s, transform .2s var(--ease); }
+.proj { cursor: pointer; user-select: none; position: relative; display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 10px; border-radius: 10px; text-align: left; color: var(--muted); transition: background .15s, color .15s, transform .2s var(--ease); }
 .proj:hover { background: var(--panel-2); color: var(--text); transform: translateX(2px); }
 .proj.active { background: color-mix(in srgb, var(--accent), transparent 84%); color: var(--text); }
 .proj.active::before { content: ""; position: absolute; left: -6px; top: 9px; bottom: 9px; width: 3px; border-radius: 3px; background: linear-gradient(var(--accent), var(--accent-2)); }
@@ -80,7 +80,7 @@ html[data-theme="light"] .aurora i { opacity: .16; }
 .proj .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--faint); flex: none; }
 .proj .dot.half { background: var(--warn); box-shadow: 0 0 0 3px color-mix(in srgb, var(--warn), transparent 82%); }
 .proj .dot.on { background: var(--ok); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ok), transparent 80%); }
-.proj span.n { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 550; }
+.proj span.n { flex: 1 0 auto; min-width: 64px; max-width: 100%; width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 550; }
 .proj .x { opacity: 0; width: 22px; height: 22px; font-size: 13px; }
 .proj:hover .x { opacity: 1; }
 .proj.gone { opacity: .45; }

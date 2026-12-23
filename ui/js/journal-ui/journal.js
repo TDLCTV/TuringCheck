@@ -17,7 +17,7 @@ Object.assign(window.I18N.en, {
   zone: 'Zone', zone_edit: 'Zone…', zone_hint: 'The part of the product this line tests, in one or two words (settings, capture…). TuringCheck counts the problems per zone.', zone_known: 'Zones already used: {list}',
   zones_title: 'Fragile zones', zones_intro: 'The parts that break most often: problems reported per zone, archived lines included.', zones_none: 'No zone yet. The AI gives a zone to each new line; you can also set one from the menu of a line.',
   zones_no_zone: 'no zone', zones_fails: '{n} problem(s)', zones_lines: '{n} line(s)', zones_open: '{n} open now',
-  j_group_version: 'Version', j_no_version: 'No version', j_copy: 'Copy the text', dnd_hint: 'Drag to move',
+  j_group_version: 'Version', j_no_version: 'No version', j_copy: 'Copy the text', j_cite: 'Mention it in the note of the open line', dnd_hint: 'Drag to move',
 });
 Object.assign(window.I18N.fr, {
   tab_journal: 'Journal', j_intro: 'Ce que l\'IA veut que vous reteniez (conseils, avertissements, limites, choses qu\'elle n\'a pas pu vérifier) et les idées, gardés avec la version et le commit du moment.',
@@ -34,7 +34,7 @@ Object.assign(window.I18N.fr, {
   zone: 'Zone', zone_edit: 'Zone…', zone_hint: 'La partie du produit que cette ligne teste, en un ou deux mots (réglages, capture…). TuringCheck compte les problèmes par zone.', zone_known: 'Zones déjà utilisées : {list}',
   zones_title: 'Zones fragiles', zones_intro: 'Les parties qui cassent le plus souvent : problèmes signalés par zone, lignes archivées comprises.', zones_none: 'Aucune zone pour l\'instant. L\'IA donne une zone à chaque nouvelle ligne ; vous pouvez aussi en mettre une depuis le menu d\'une ligne.',
   zones_no_zone: 'sans zone', zones_fails: '{n} problème(s)', zones_lines: '{n} ligne(s)', zones_open: '{n} en cours',
-  j_group_version: 'Version', j_no_version: 'Sans version', j_copy: 'Copier le texte', dnd_hint: 'Glisser pour déplacer',
+  j_group_version: 'Version', j_no_version: 'Sans version', j_copy: 'Copier le texte', j_cite: 'La citer dans la note de la ligne ouverte', dnd_hint: 'Glisser pour déplacer',
 });
 
 /** State of the Journal screen. */
@@ -71,7 +71,7 @@ function journalEntryHtml(e) {
       <div class="grow"><h3>${esc(e.title || e.text.slice(0, 80))}</h3>
         <div class="item-sub"><span class="badge ${idea ? 'warn' : 'ai'}">${esc(t(idea ? 'j_idea' : 'j_note'))}</span>${e.importance && e.importance !== 'info' ? `<span class="badge ${e.importance === 'critical' ? 'bad' : 'warn'}">${esc(t(`j_imp_${e.importance}`))}</span>` : ''}
           ${closed ? `<span class="badge">${esc(t(`j_state_${e.state}`))}</span>` : ''}${tagsHtml(e.tags)}<span class="chip">${esc(t(e.author === 'ai' ? 'j_by_ai' : 'j_by_user'))} · ${esc(when(e.created))}</span>${origin}${line}</div></div>
-      <button class="icon-btn" data-j="menu">${ICON.dots}</button></header>
+      <button class="icon-btn" data-act="copy-text" data-text="#${esc(e.id)}" title="${esc(t('copy_mention'))}">${ICON.copy}</button><button class="icon-btn" data-j="menu">${ICON.dots}</button></header>
     ${e.title && e.text ? `<div class="jr-text">${rich(e.text)}</div>` : ''}
     ${e.relevance ? `<div class="jr-when"><b>${esc(t('j_when'))}</b><span>${rich(e.relevance)}</span></div>` : ''}
     ${e.replies.length ? `<div class="jr-replies">${e.replies.map((r) => `<div class="jr-reply ${r.author === 'ai' ? 'ai' : ''}"><b>${esc(t(r.author === 'ai' ? 'j_by_ai' : 'j_by_user'))}</b><span>${rich(r.text)}</span><small>${esc(when(r.created))}</small></div>`).join('')}</div>` : ''}
@@ -111,6 +111,15 @@ async function journalAct(cmd, args) {
   J.unread = S.project.journal_unread || 0;
   render();
   return out;
+}
+
+/** Writes the mention of an entry in the note field of the line opened last, and goes back to that line. */
+function citeEntry(id) {
+  const key = `note:${S.active.item}`, text = (S.drafts[key] || '').trimEnd();
+  S.drafts[key] = `${text}${text ? ' ' : ''}#${id} `;
+  gotoLine(S.active.item, '');
+  openItem(S.active);
+  sessionSoon();
 }
 
 /** Runs the action of a button of the Journal screen. */
@@ -153,6 +162,8 @@ async function journalClick(el) {
       const r = el.getBoundingClientRect();
       showMenu(r.left, r.bottom + 4, [
         { label: t('j_copy'), icon: 'paste', fn: () => copyText([e.title, e.text, e.relevance].filter(Boolean).join('\n\n')) },
+        { label: t('copy_mention'), icon: 'copy', fn: () => copyText(`#${id}`) },
+        ...(S.active && findItem(S.active.checklist, S.active.item) ? [{ label: t('j_cite'), icon: 'note', fn: () => citeEntry(id) }] : []),
         tagEntry({ kind: 'journal', entry: id }),
         ...(e.kind === 'note' && e.state !== 'obsolete' ? [{ label: t('j_obsolete'), icon: 'skip', fn: () => journalAct('journal_update', { entry: id, state: 'obsolete' }) }] : []),
         '-', { label: t('j_delete'), icon: 'trash', cls: 'danger', fn: async () => { if (await confirmDelete(t('j_delete'))) journalAct('journal_delete', { entry: id }); } },

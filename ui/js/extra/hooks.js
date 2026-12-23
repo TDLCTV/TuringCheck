@@ -60,6 +60,7 @@ async function extraAction(name, el, ctx) {
       if (await addLineWithFiles('dialog', { checklist: ctx.checklist, text: out.text, section: el.closest('[data-sec]').dataset.sec })) render();
       break;
     }
+    case 'goto-journal': await gotoJournal(el.dataset.goto); break;
     case 'goto': gotoLine(el.dataset.goto, el.dataset.gnote); break;
     case 'arch-tab': X.archTab = el.dataset.f; render(); break;
     case 'capture': S.active = { checklist: ctx.checklist, item: ctx.item }; startCapture(false); break;
