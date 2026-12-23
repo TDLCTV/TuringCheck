@@ -11,6 +11,15 @@ $match = Select-String -Path 'Cargo.toml' -Pattern '^version\s*=\s*"([^"]+)"' | 
 if (-not $match) { throw 'Version not found in Cargo.toml' }
 $version = $match.Matches[0].Groups[1].Value
 
+# The programs given to others must not carry the folders of the machine that built them.
+$cargoHome = if ($env:CARGO_HOME) { $env:CARGO_HOME } else { Join-Path $env:USERPROFILE '.cargo' }
+$env:CARGO_ENCODED_RUSTFLAGS = @(
+    "--remap-path-prefix=$cargoHome=cargo",
+    "--remap-path-prefix=$root=.",
+    "--remap-path-prefix=$env:USERPROFILE=home",
+    '-Clink-arg=/PDBALTPATH:%_PDB%'
+) -join [char]0x1f
+
 if (-not $SkipBuild) {
     cargo build --release -p turingcheck -p turingcheck-mcp
     if ($LASTEXITCODE -ne 0) { throw 'Build failed' }
