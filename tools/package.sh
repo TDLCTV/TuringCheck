@@ -2,6 +2,7 @@
 # Builds TuringCheck on Linux, then writes the portable package (tar.gz) and the Debian/Ubuntu package (deb)
 # in the folder of the version: dist/<version>/, or dist/nightly/<name>/ for a nightly.
 # Usage: tools/package.sh [--skip-build]
+# TURINGCHECK_ARCH=arm64 builds for 64-bit ARM (Raspberry Pi) from a PC; it needs the arm64 libraries and compiler.
 # Build on the oldest system to support: the programs also run on newer ones, not on older ones.
 set -euo pipefail
 cd "$(dirname "$(readlink -f "$0")")/.."
@@ -12,17 +13,30 @@ version="$(sed -n 's/^version *= *"\([^"]*\)".*/\1/p' Cargo.toml | head -n 1)"
 [ -n "$version" ] || { echo "Version not found in Cargo.toml" >&2; exit 1; }
 # A nightly is built and named with its full name; Debian puts "~" before the final version.
 version="${TURINGCHECK_NIGHTLY:-$version}"
-[ "$(uname -m)" = "x86_64" ] || { echo "Only x86_64 is packaged for now" >&2; exit 1; }
+case "$(uname -m)" in
+    x86_64) machine=amd64 ;;
+    aarch64) machine=arm64 ;;
+    *) echo "Only x86_64 and aarch64 are packaged" >&2; exit 1 ;;
+esac
+arch="${TURINGCHECK_ARCH:-$machine}"
+case "$arch" in
+    amd64) label=x64; target=x86_64-unknown-linux-gnu ;;
+    arm64) label=arm64; target=aarch64-unknown-linux-gnu ;;
+    *) echo "Unknown architecture: $arch" >&2; exit 1 ;;
+esac
+# A build for the other architecture goes in the folder of its target.
+cross=(); folder=release
+if [ "$arch" != "$machine" ]; then cross=(--target "$target"); folder="$target/release"; fi
 
 # The programs given to others must not carry the folders of the machine that built them.
 sep=$'\x1f'
 export CARGO_ENCODED_RUSTFLAGS="--remap-path-prefix=$HOME=home${sep}--remap-path-prefix=$root=.${sep}--remap-path-prefix=${CARGO_HOME:-$HOME/.cargo}=cargo"
 if [ "${1:-}" != "--skip-build" ]; then
-    cargo build --release -p turingcheck -p turingcheck-mcp
+    cargo build --release ${cross[@]+"${cross[@]}"} -p turingcheck -p turingcheck-mcp
 fi
 
-bin="${CARGO_TARGET_DIR:-target}/release"
-name="TuringCheck-$version-linux-x64"
+bin="${CARGO_TARGET_DIR:-target}/$folder"
+name="TuringCheck-$version-linux-$label"
 stage="$(mktemp -d)"
 trap 'rm -rf "$stage"' EXIT
 chmod 755 "$stage"
@@ -58,8 +72,8 @@ install -Dm644 LICENSE "$deb/usr/share/doc/turingcheck/copyright"
 
 # The libraries really used by the programs give the dependencies.
 mkdir -p "$stage/shlibs/debian"
-printf 'Source: turingcheck\n\nPackage: turingcheck\nArchitecture: amd64\n' > "$stage/shlibs/debian/control"
-depends="$(cd "$stage/shlibs" && dpkg-shlibdeps -O "$deb/usr/lib/turingcheck/turingcheck" "$deb/usr/lib/turingcheck/turingcheck-mcp" | sed -n 's/^shlibs:Depends=//p')"
+printf 'Source: turingcheck\n\nPackage: turingcheck\nArchitecture: %s\n' "$arch" > "$stage/shlibs/debian/control"
+depends="$(cd "$stage/shlibs" && DEB_HOST_ARCH="$arch" dpkg-shlibdeps -O "$deb/usr/lib/turingcheck/turingcheck" "$deb/usr/lib/turingcheck/turingcheck-mcp" | sed -n 's/^shlibs:Depends=//p')"
 [ -n "$depends" ] || { echo "Dependencies not found" >&2; exit 1; }
 mkdir -p "$deb/DEBIAN"
 cat > "$deb/DEBIAN/control" <<EOF
@@ -67,7 +81,7 @@ Package: turingcheck
 Version: ${version/-nightly/~nightly}
 Section: devel
 Priority: optional
-Architecture: amd64
+Architecture: $arch
 Maintainer: TDLCTV <noreply@users.noreply.github.com>
 Installed-Size: $(du -sk "$deb/usr" | cut -f1)
 Depends: $depends
