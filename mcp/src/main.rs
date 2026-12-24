@@ -155,7 +155,7 @@ fn restart_notice(ctx: &Ctx, args: &Value) -> Option<String> {
             "TuringCheck {version} a de nouveaux outils pour l'IA ({list}). Une conversation ouverte avant la mise à jour ne les voit pas : elle garde la liste d'outils de son démarrage. Le reste fonctionne normalement et rien n'est effacé. Pour que l'IA voie les nouveaux outils : fermez puis rouvrez votre assistant (Claude, etc.).\n\nTuringCheck {version} has new AI tools. A conversation opened before the update cannot see them. Close and reopen your assistant.",
             list = missing.join(", ")
         );
-        let relevance = "Seulement pour les conversations ouvertes avant la mise à jour de TuringCheck. Périmé dès que l'assistant a été redémarré : vous pouvez alors marquer cette note comme lue.";
+        let relevance = "Seulement pour les conversations ouvertes avant la mise à jour de TuringCheck. Périmé dès que l'assistant a été redémarré : vous pouvez alors marquer cette note comme lue.\n\nOnly for conversations opened before the TuringCheck update. Obsolete once the assistant has been restarted: you can then mark this note as read.";
         let _ = dispatch(ctx, "ai_journal", &json!({ "path": path, "title": title, "text": text, "relevance": relevance, "importance": "critical" }));
     }
     Some(format!("TuringCheck note: this conversation started before an update and cannot see these newer tools: {}. Tell the user to restart the assistant to get them (a critical entry was written in the TuringCheck journal).", missing.join(", ")))

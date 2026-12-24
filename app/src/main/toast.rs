@@ -10,7 +10,7 @@ pub(super) fn notify(app: AppHandle, state: State<AppState>, title: String, body
         let _ = app.notification().builder().title(title.clone()).body(body.clone()).show();
     }
     if s.notify_style != "windows" {
-        show_toast(&app, &title, &body, s.notify_seconds);
+        show_toast(&app, &title, &body, &s.language, s.notify_seconds);
     }
 }
 
@@ -18,13 +18,13 @@ pub(super) fn notify(app: AppHandle, state: State<AppState>, title: String, body
 pub(super) static TOAST_TURN: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
 /// Shows TuringCheck's own notification: a small window in the bottom right corner that never takes the keyboard
-/// and is not hidden by the "do not disturb" mode of Windows.
-pub(super) fn show_toast(app: &AppHandle, title: &str, body: &str, seconds: f64) {
+/// and is not hidden by the "do not disturb" mode of Windows. `lang` is the language of the settings (`auto`, `en` or `fr`).
+pub(super) fn show_toast(app: &AppHandle, title: &str, body: &str, lang: &str, seconds: f64) {
     if let Some(old) = app.get_webview_window("toast") {
         let _ = old.destroy();
     }
     let turn = TOAST_TURN.fetch_add(1, Ordering::SeqCst) + 1;
-    let data = serde_json::json!({ "title": title, "body": body }).to_string();
+    let data = serde_json::json!({ "title": title, "body": body, "lang": lang }).to_string();
     let (w, h) = (380.0, 96.0);
     let mut builder = WebviewWindowBuilder::new(app, "toast", WebviewUrl::App("toast.html".into()))
         .title("TuringCheck — notification")

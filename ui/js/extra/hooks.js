@@ -86,7 +86,7 @@ async function extraAction(name, el, ctx) {
       break;
     }
     case 'copy-text':
-      try { await navigator.clipboard.writeText(el.dataset.text); toast(t('copied')); } catch { toast('Clipboard unavailable', { type: 'bad' }); }
+      try { await navigator.clipboard.writeText(el.dataset.text); toast(t('copied')); } catch { toast(t('copy_failed'), { type: 'bad' }); }
       break;
     case 'open-path': if (T) T.core.invoke('reveal_path', { file: el.dataset.text }); break;
     case 'pointers': if (await act('set_pointer_choice', { allow: el.dataset.allow === '1' })) showView('ai'); break;

@@ -170,7 +170,7 @@ async function onAction(el, event) {
     case 'delete-entry': if (await confirmDelete(t('del_entry_q')) && (await act('delete_entry', { entry: ctx.entry }))) reloadArchive(); break;
     case 'clear-archive': if ((await modal({ title: t('clear_archive_q'), ok: t('clear_archive'), danger: true })) && (await act('clear_archive'))) showView('archive'); break;
     case 'copy-instruction':
-      try { await navigator.clipboard.writeText(S.ai.text); toast(t('copied')); } catch { toast('Clipboard unavailable', { type: 'bad' }); }
+      try { await navigator.clipboard.writeText(S.ai.text); toast(t('copied')); } catch { toast(t('copy_failed'), { type: 'bad' }); }
       break;
     case 'reveal-data': T.core.invoke('reveal', { path: S.project.path, file: '' }); break;
     case 'reset-settings':

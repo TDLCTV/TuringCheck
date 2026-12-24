@@ -23,9 +23,13 @@
   <button id="close" title="Close">×</button>
 </div>
 <script>
-  /** Fills the notification and wires its two clicks: the card opens TuringCheck, the cross only closes. */
+  /** Fills the notification, in the language of the settings, and wires its two clicks: the card opens TuringCheck, the cross only closes. */
   (function () {
     const data = window.__TOAST__ || {};
+    const auto = data.lang !== 'en' && data.lang !== 'fr';
+    const lang = auto ? ((navigator.language || 'en').toLowerCase().startsWith('fr') ? 'fr' : 'en') : data.lang;
+    document.documentElement.lang = lang;
+    document.getElementById('close').title = lang === 'fr' ? 'Fermer' : 'Close';
     document.getElementById('title').textContent = data.title || 'TuringCheck';
     document.getElementById('body').textContent = data.body || '';
     const send = (open) => window.__TAURI__ && window.__TAURI__.core.invoke('toast_click', { open }).catch(() => {});

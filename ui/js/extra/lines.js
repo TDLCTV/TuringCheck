@@ -184,7 +184,7 @@ async function editSection(ctx) {
 
 /** Copies a text to the clipboard and says so. */
 async function copyText(text) {
-  try { await navigator.clipboard.writeText(text); toast(t('copied')); } catch { toast('Clipboard unavailable', { type: 'bad' }); }
+  try { await navigator.clipboard.writeText(text); toast(t('copied')); } catch { toast(t('copy_failed'), { type: 'bad' }); }
 }
 
 /** Finds a line of the open project by its identifier alone. */
