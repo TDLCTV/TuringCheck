@@ -13,6 +13,16 @@ Object.assign(window.I18N.en, {
   tm_renamed: 'Label renamed on {n} element(s)', tm_deleted: 'Label deleted from {n} element(s)', tm_exists: 'This label already exists.', tm_reset: 'Put the first labels back', u_replace_tag: 'label changed everywhere', u_batch: 'action on several elements',
   err_section_missing: 'This section no longer exists.', err_entry_missing: 'This entry no longer exists.', err_note_missing: 'This note no longer exists.',
 });
+Object.assign(window.I18N.en, {
+  tr_button: 'Rule', tr_hint: 'What the AI must do with what carries this label. A label put on a checklist counts for all its lines.', tr_place: 'For example: answer in one sentence', tr_on: 'Rule active', tr_ask: 'Give the element to the AI until it has answered',
+  tr_ask_d: 'Without this second box, the rule only applies to what already waits for the AI.', tr_first: 'The labels TuringCheck comes with never carry a rule: they are too general.',
+  tag_details: 'Details wanted', tag_details_rule: 'When this label is seen, always answer by detailing the element it is attached to. Write nothing if the last answer of the element comes from an AI, or if the detail was already given.',
+});
+Object.assign(window.I18N.fr, {
+  tr_button: 'Règle', tr_hint: 'Ce que l\'IA doit faire avec ce qui porte cette étiquette. Posée sur une checklist, elle vaut pour toutes ses lignes.', tr_place: 'Par exemple : répondre en une phrase', tr_on: 'Règle active', tr_ask: 'Donner l\'élément à l\'IA tant qu\'elle n\'a pas répondu',
+  tr_ask_d: 'Sans cette seconde case, la règle ne s\'applique qu\'à ce qui attend déjà l\'IA.', tr_first: 'Les étiquettes de départ ne portent jamais de règle : elles sont trop générales.',
+  tag_details: 'Détails demandés', tag_details_rule: 'Quand ce tag est vu, toujours répondre en détaillant l\'élément auquel il est rattaché. Ne rien écrire si la dernière réponse de l\'élément vient d\'une IA, ou si le détail a déjà été communiqué.',
+});
 Object.assign(window.I18N.fr, {
   tag_bug: 'Bug', tag_critical: 'Critique', 'tag_to-test': 'À tester', 'tag_in-progress': 'En cours', tag_done: 'Terminé', tag_cosmetic: 'Cosmétique', tag_question: 'Question',
   tag_new_t: 'Nouvelle étiquette', tag_new_d: 'Nom de l\'étiquette', tag_edit_t: 'Modifier l\'étiquette', tag_edit_ok: 'Enregistrer', tag_here: 'Ici seulement', tag_everywhere: 'Partout où elle est utilisée',
@@ -26,7 +36,7 @@ Object.assign(window.I18N.fr, {
 });
 
 /** Number of uses of each label, read when the manager opens: `null` until then. */
-const TAGS = { usage: null, busy: false };
+const TAGS = { usage: null, busy: false, rule: '' };
 
 /** Returns the entry of a label in the catalogue, if it is there. */
 function tagDef(name) {
@@ -261,6 +271,34 @@ function tagFilterHtml() {
 
 /* ---------- Manager ---------- */
 
+/** Returns the label "Details wanted", in the language of the user, with the rule TuringCheck proposes. */
+function detailsTag() {
+  return { name: t('tag_details'), color: '#ff8ad1', quick: true, rule: t('tag_details_rule'), rule_on: true, rule_ask: true };
+}
+
+/** Adds the label "Details wanted" once; a user who deletes it does not see it again. */
+async function seedDetailsTag() {
+  const s = S.config.settings;
+  if (s.details_tag_added || X.overlay) return;
+  const own = [window.I18N.en.tag_details, window.I18N.fr.tag_details].some((n) => tagDef(n));
+  await quietSettings({ details_tag_added: true, ...(own ? {} : { tag_catalog: [...s.tag_catalog, detailsTag()] }) });
+}
+
+/** Returns the button that opens the rule of a label; the labels TuringCheck comes with have none. */
+function ruleButton(d) {
+  if (TAG_FIRST.includes(d.name.toLowerCase())) return '';
+  return `<button class="btn small ${d.rule && d.rule_on ? 'primary' : 'ghost'}" data-act="tm-rule" aria-expanded="${TAGS.rule === d.name}" title="${esc(d.rule || t('tr_hint'))}">${esc(t('tr_button'))}</button>`;
+}
+
+/** Returns the rule of a label, open under its row. */
+function rulePanel(d, i) {
+  if (TAGS.rule !== d.name || TAG_FIRST.includes(d.name.toLowerCase())) return '';
+  return `<div class="set tm-rule" data-tm-of="${i}"><textarea class="field" data-tm-rule rows="3" maxlength="2000" placeholder="${esc(t('tr_place'))}">${esc(d.rule || '')}</textarea>
+      <label class="tm-quick"><input type="checkbox" data-tm-on ${d.rule_on || !d.rule ? 'checked' : ''}> ${esc(t('tr_on'))}</label>
+      <label class="tm-quick" title="${esc(t('tr_ask_d'))}"><input type="checkbox" data-tm-ask ${d.rule_ask ? 'checked' : ''}> ${esc(t('tr_ask'))}</label>
+      <small class="tm-uses">${esc(t('tr_hint'))} ${esc(t('tr_ask_d'))}</small></div>`;
+}
+
 /** Returns the settings card that manages the labels. */
 function tagSettings() {
   const list = S.config.settings.tag_catalog;
@@ -269,9 +307,10 @@ function tagSettings() {
   const other = (TAGS.usage || []).filter((x) => !tagDef(x.name));
   return `<div class="card" data-cat="tags"><h2>${esc(t('s_tags'))}</h2><div class="hint" style="margin:-2px 0 10px">${esc(t('tm_hint'))}</div>
     ${list.map((d, i) => `<div class="set tm-row" data-tm="${i}"><span class="tm-grip" draggable="true" title="${esc(t('tag_drag'))}">⠿</span><input type="color" data-tm-color value="${esc(d.color)}" title="${esc(t('tm_color'))}">
-      <input class="field tm-name" data-tm-name value="${esc(tagName(d.name))}" maxlength="300" spellcheck="false">${count(d.name)}<span class="spacer"></span>
+      <input class="field tm-name" data-tm-name value="${esc(tagName(d.name))}" maxlength="300" spellcheck="false">${count(d.name)}<span class="spacer"></span>${ruleButton(d)}
       <label class="tm-quick"><input type="checkbox" data-tm-quick ${d.quick ? 'checked' : ''}> ${esc(t('tm_quick'))}</label>
-      <button class="icon-btn up" data-act="tm-up" title="${esc(t('tm_up'))}" ${i ? '' : 'disabled'}>${ICON.chev}</button><button class="icon-btn" data-act="tm-del" title="${esc(t('delete'))}">${ICON.trash}</button></div>`).join('')}
+      <button class="icon-btn up" data-act="tm-up" title="${esc(t('tm_up'))}" ${i ? '' : 'disabled'}>${ICON.chev}</button><button class="icon-btn" data-act="tm-del" title="${esc(t('delete'))}">${ICON.trash}</button></div>${rulePanel(d, i)}`).join('')}
+    <div class="hint" style="margin:8px 0">${esc(t('tr_first'))}</div>
     <div class="set tm-row"><input type="color" id="tm-color" value="#7c6cff" title="${esc(t('tm_color'))}"><input class="field tm-name" id="tm-new" placeholder="${esc(t('tm_new'))}" maxlength="300" spellcheck="false"><button class="btn small primary" data-act="tm-add">${ICON.plus}${esc(t('tm_add'))}</button><span class="spacer"></span><button class="btn small ghost" data-act="tm-reset">${ICON.undo}${esc(t('tm_reset'))}</button></div>
     ${other.length ? `<div class="set"><div class="txt"><small>${esc(t('tm_unlisted'))}</small></div>${other.slice(0, 60).map((x) => `<button class="tag add" data-act="tm-list" data-name="${esc(x.name)}">${ICON.plus}${esc(x.name)} · ${x.count}</button>`).join('')}</div>` : ''}</div>`;
 }
@@ -320,7 +359,12 @@ async function tagAction(name, el) {
     }
     case 'tm-list': await saveCatalog([...list, { name: el.dataset.name, color: '#7c6cff', quick: true }]); return true;
     case 'tm-up': list.splice(i - 1, 0, ...list.splice(i, 1)); await saveCatalog(list); return true;
-    case 'tm-reset': await saveCatalog([...S.config.defaults.tag_catalog, ...list.filter((d) => !S.config.defaults.tag_catalog.some((x) => x.name === d.name))]); return true;
+    case 'tm-reset': {
+      const first = S.config.defaults.tag_catalog, own = list.filter((d) => !first.some((x) => x.name === d.name));
+      await saveCatalog([...first, ...(own.some((d) => d.name === t('tag_details')) ? [] : [detailsTag()]), ...own]);
+      return true;
+    }
+    case 'tm-rule': TAGS.rule = TAGS.rule === list[i].name ? '' : list[i].name; render(); if (TAGS.rule) $('[data-tm-rule]').focus(); return true;
     case 'tm-del': {
       const out = await modal({ title: t('tm_del_t', { name: tagName(list[i].name) }), ok: t('delete'), danger: true, fields: [{ key: 'where', label: t('tm_del_where'), value: 'list', options: [['list', t('tm_del_list')], ['all', t('tm_del_all')]] }] });
       if (out) await replaceTag(list[i].name, '', out.where === 'list');
@@ -333,10 +377,19 @@ async function tagAction(name, el) {
 document.addEventListener('change', async (e) => {
   if (!e.target.matches) return;
   if (e.target.matches('[data-tag-filter]')) { S.tag = e.target.value; sessionSoon(); render(); return; }
-  const row = e.target.closest('[data-tm]');
+  const row = e.target.closest('[data-tm], [data-tm-of]');
   if (!row) return;
   const list = S.config.settings.tag_catalog.map((d) => ({ ...d }));
-  const d = list[Number(row.dataset.tm)];
+  const d = list[Number(row.dataset.tm ?? row.dataset.tmOf)];
+  if (row.matches('.tm-rule')) {
+    // The three fields are read together: what is typed is never lost by a click on a box.
+    Object.assign(d, { rule: $('[data-tm-rule]', row).value.trim(), rule_on: $('[data-tm-on]', row).checked, rule_ask: $('[data-tm-ask]', row).checked });
+    await quietSettings({ tag_catalog: list });
+    // Changed in place: the text field and its cursor stay.
+    const saved = tagDef(d.name), button = $(`[data-tm="${row.dataset.tmOf}"] [data-act="tm-rule"]`);
+    if (button && saved) { button.classList.toggle('primary', saved.rule_on); button.classList.toggle('ghost', !saved.rule_on); button.title = saved.rule || t('tr_hint'); }
+    return;
+  }
   if (e.target.matches('[data-tm-color]')) { d.color = e.target.value; await saveCatalog(list); }
   if (e.target.matches('[data-tm-quick]')) { d.quick = e.target.checked; await saveCatalog(list); }
   if (e.target.matches('[data-tm-name]')) {

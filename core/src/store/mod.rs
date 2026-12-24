@@ -115,6 +115,8 @@ pub struct Project {
     pub inbox: String,
     pub inbox_custom: InboxOptions,
     pub inbox_cut: usize,
+    /// The labels whose rule the assistants must follow.
+    pub rules: Vec<crate::settings::TagDef>,
     /// True while a command that can be undone runs: deleted files are put aside instead of being erased.
     pub undoable: bool,
 }

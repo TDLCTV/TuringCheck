@@ -122,6 +122,7 @@ async function start() {
     applyAppearance();
     bindEvents();
     initExtras();
+    await seedDetailsTag();
     render({ swap: true });
     const last = S.config.last_project;
     if (last) await openProject(last);

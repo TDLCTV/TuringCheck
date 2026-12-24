@@ -99,6 +99,14 @@ function badgeHtml(path) {
   return `<span class="pb ${fresh ? 'fresh' : ''}">${b.waiting ? `<b title="${esc(t('stat_todo'))}">${b.waiting}</b>` : ''}${b.failed ? `<b class="f" title="${esc(t('stat_failed'))}">${b.failed}</b>` : ''}</span>`;
 }
 
+/** Returns the counter of a folded workspace: the sum of the projects it would show. */
+function foldedBadge(w) {
+  const known = Object.fromEntries(Object.entries(X.badges.projects).map(([k, b]) => [k.toLowerCase(), b]));
+  const sum = { waiting: 0, failed: 0 };
+  w.projects.filter((p) => !p.hidden || w.show_hidden).forEach((p) => { const b = known[p.path.toLowerCase()]; if (b) { sum.waiting += b.waiting || 0; sum.failed += b.failed || 0; } });
+  return `${sum.waiting || sum.failed ? `<span class="pb">${sum.waiting ? `<b title="${esc(t('stat_todo'))}">${sum.waiting}</b>` : ''}${sum.failed ? `<b class="f" title="${esc(t('stat_failed'))}">${sum.failed}</b>` : ''}</span>` : ''}`;
+}
+
 /** Counts the lines to test in every project, then updates the left column, the title and the taskbar icon. */
 async function refreshBadges() {
   try { X.badges = await api('get_counts'); } catch { return; }

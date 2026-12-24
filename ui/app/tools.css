@@ -27,6 +27,8 @@ button.tag.add.mini:hover, button.tag.add.mini:focus-visible { opacity: 1; }
 .att .meta .tag { flex: none; }
 .tm-row { gap: 10px; }
 .tm-name { width: 190px; }
+.tm-rule { flex-wrap: wrap; gap: 8px 18px; padding-left: 34px; }
+.tm-rule textarea, .tm-rule small { flex: 1 0 100%; width: 100%; white-space: normal; }
 .tm-uses { color: var(--muted); white-space: nowrap; }
 .tm-quick { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--muted); }
 .icon-btn.up svg { transform: rotate(180deg); }

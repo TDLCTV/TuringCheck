@@ -150,6 +150,8 @@ pub struct Settings {
     pub hidden_silent: bool,
     /// Labels offered by the quick menu, with their colours.
     pub tag_catalog: Vec<TagDef>,
+    /// True once the interface added the label "Details wanted" with its rule: a user who deletes it does not see it again.
+    pub details_tag_added: bool,
     /// Optional module: looks for new versions on the GitHub page of the project.
     pub module_update: bool,
     /// True once the user answered whether TuringCheck may look for new versions.
@@ -239,6 +241,7 @@ impl Default for Settings {
             ai_side_width: 300.0,
             hidden_silent: true,
             tag_catalog: default_tags(),
+            details_tag_added: false,
             module_update: false,
             update_asked: false,
             nightly_quiet: false,

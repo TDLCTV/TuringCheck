@@ -74,6 +74,16 @@ pub(super) fn run(ctx: &Ctx, cfg: &mut Config, settings: &Settings, cmd: &str, a
             cfg.save(&ctx.data_dir)?;
             return Ok(Some(config_value(&cfg, ctx)));
         }
+        "fold_workspace" => {
+            // Folds or unfolds a workspace of the left column. The interface already shows it: nothing is read again.
+            let key = path_key(&tidy_path(arg(args, "path")?));
+            cfg.folded.retain(|w| *w != key);
+            if args.get("on").and_then(Value::as_bool).unwrap_or(true) {
+                cfg.folded.push(key);
+            }
+            cfg.save(&ctx.data_dir)?;
+            return Ok(Some(json!(true)));
+        }
         "set_place_tags" => {
             // Labels of projects and workspaces: `tags` replaces them, `add` and `remove` change them.
             let (add, remove) = (bulk::texts(args, "add"), bulk::texts(args, "remove"));
@@ -168,7 +178,7 @@ pub(super) fn run(ctx: &Ctx, cfg: &mut Config, settings: &Settings, cmd: &str, a
                     if !project.base().join("checklists").is_dir() {
                         return None;
                     }
-                    let (lists, _) = project.load_checklists();
+                    let (lists, _) = project.read_checklists();
                     let closed: Vec<Value> = project.archive().iter().filter(|e| e.reason == "ai_resolved").map(|e| json!({ "id": e.item.id, "text": e.item.text })).collect();
                     Some(json!({ "path": p, "name": folder_name(p), "checklists": lists, "closed": closed }))
                 })
@@ -178,7 +188,7 @@ pub(super) fn run(ctx: &Ctx, cfg: &mut Config, settings: &Settings, cmd: &str, a
         "get_counts" => {
             // Lines waiting for the user in every known project, for the badges.
             let paths = known_projects(&cfg);
-            let counted: Vec<String> = watched_projects(&cfg).iter().map(|p| path_key(p)).collect();
+            let counted: Vec<String> = without_hidden(&cfg, paths.clone()).iter().map(|p| path_key(p)).collect();
             let mut out = serde_json::Map::new();
             let mut total = 0;
             for p in paths {
@@ -189,7 +199,7 @@ pub(super) fn run(ctx: &Ctx, cfg: &mut Config, settings: &Settings, cmd: &str, a
                 if !project.base().join("checklists").is_dir() {
                     continue;
                 }
-                let (lists, _) = project.load_checklists();
+                let (lists, _) = project.read_checklists();
                 let todo = waiting(&lists);
                 let failed = crate::store::for_ai(&lists);
                 total += if counted.contains(&path_key(&p)) { todo } else { 0 };

@@ -31,16 +31,14 @@ pub(super) fn run(job: &mut Job) -> Res<Option<Out>> {
             // A background refresh never writes the configuration.
             if args.get("remember").and_then(Value::as_bool).unwrap_or(false) {
                 let listed = cfg.projects.iter().any(|p| same_path(p, &path));
-                let in_workspace = cfg.workspaces.iter().any(|w| {
-                    scan_workspace(Path::new(w), settings.workspace_scan_depth as usize)
-                        .iter()
-                        .any(|p| same_path(p["path"].as_str().unwrap_or(""), &path))
-                });
-                if !listed && !in_workspace {
+                let add = !listed && !cfg.workspaces.iter().any(|w| workspace_holds(w, path, settings.workspace_scan_depth as usize));
+                if add {
                     cfg.projects.push(path.to_string());
                 }
-                cfg.last_project = path.to_string();
-                cfg.save(&ctx.data_dir)?;
+                if add || cfg.last_project != path {
+                    cfg.last_project = path.to_string();
+                    cfg.save(&ctx.data_dir)?;
+                }
             }
         }
         "create_checklist" => result = json!(project.create_checklist(arg(args, "title")?, opt(args, "context"), opt(args, "mode"), "user")?.id),

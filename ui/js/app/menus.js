@@ -55,6 +55,31 @@ function fileMenu(ctx) {
   ];
 }
 
+/** Returns the entries that validate, ignore, abandon or reset every line of some checklists, as one step that can be undone. */
+function wholeActions(lists) {
+  const lines = lists.flatMap((c) => c.items.map((i) => ({ checklist: c.id, item: i.id, status: i.status })));
+  if (!lines.length) return [];
+  const ideas = lists.every((c) => c.mode === 'ideas');
+  const entry = (label, icon, action, args = {}) => ({ label: t(label), icon, fn: async () => {
+    // Without the history there is no way back: the user confirms first.
+    if (!S.config.settings.undo_limit && !(await modal({ title: t('whole_q', { what: t(label), n: lines.length }), ok: 'OK' }))) return;
+    for (const line of lines) await flushNote(line);
+    const out = await act('batch', { action, targets: lines.map(({ checklist, item }) => ({ checklist, item })), ...args });
+    if (!out) return;
+    if (SEL.on) selStop();
+    S.seen.clear();
+    render();
+    const { done, skipped } = out.result;
+    toast(t(skipped ? 'sel_some' : 'sel_done', { n: done, s: skipped }), { id: 'sel', ...(S.config.settings.undo_limit ? { action: { label: t('undo'), fn: () => goHistory('undo') } } : {}) });
+  } });
+  return [
+    entry(ideas ? 'whole_yes' : 'whole_pass', 'check', 'status', { status: 'passed' }),
+    entry('whole_ignore', 'skip', 'ignore'),
+    entry(ideas ? 'whole_no' : 'whole_abandon', 'x', 'abandon'),
+    ...(lines.some((l) => l.status !== 'todo') ? [entry('whole_reset', 'undo', 'status', { status: 'todo' })] : []),
+  ];
+}
+
 /** Returns the menu of a checklist (its button, or a right-click on it). */
 function checklistMenu(ctx) {
   const c = S.project.checklists.find((x) => x.id === ctx.checklist);
@@ -85,11 +110,7 @@ function checklistMenu(ctx) {
       { label: t('open_data_folder'), icon: 'folder', fn: () => T.core.invoke('reveal', { path: S.project.path, file: '' }) }] : []),
     { label: t('copy_path'), icon: 'copy', fn: () => copyText(joinPath(S.project.data_dir, 'checklists', `${c.id}.json`)) },
     '-',
-    ...(c.items.length ? [{ label: t('archive_cl'), icon: 'archive', fn: async () => {
-      if (!(await modal({ title: t('archive_cl_q', { n: c.items.length }), ok: t('archive_cl') }))) return;
-      const out = await act('archive_checklist', { checklist: c.id });
-      if (out) { render(); toast(t('archived_n', { n: out.result.archived })); }
-    } }] : []),
+    ...wholeActions([c]), ...(c.items.length ? ['-'] : []),
     { label: t('delete'), icon: 'trash', cls: 'danger', fn: async () => { if (await confirmDelete(t('del_cl_q')) && (await act('delete_checklist', { checklist: c.id }))) render(); } },
   ];
 }
@@ -174,7 +195,7 @@ async function onAction(el, event) {
       break;
     case 'reveal-data': T.core.invoke('reveal', { path: S.project.path, file: '' }); break;
     case 'reset-settings':
-      S.config = await api('set_settings', { settings: { ...S.config.defaults, tag_catalog: S.config.settings.tag_catalog, update_asked: S.config.settings.update_asked } });
+      S.config = await api('set_settings', { settings: { ...S.config.defaults, tag_catalog: S.config.settings.tag_catalog, details_tag_added: S.config.settings.details_tag_added, update_asked: S.config.settings.update_asked } });
       applyAppearance();
       if (S.project) await act('open_project', {});
       render();

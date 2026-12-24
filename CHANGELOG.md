@@ -2,6 +2,10 @@
 
 ## 0.11.4 — 2026-12-23
 
+- **Rules of the labels**: a label can carry a rule written by the user, which can be turned off. The AI finds the active rules in its guide and, in `AI_TODO.md`, beside the lines concerned. A label on a checklist counts for all its lines and comes first. A rule can also give the element to the AI until it has answered. The built-in labels never carry a rule. A new label, "Details wanted", comes with its rule.
+- **Whole checklists**: the right-click menu of a checklist, or of several, validates, ignores, abandons or resets all their lines, with one undo. It replaces "Archive every line".
+- **Workspaces** fold and unfold in the left column; once folded, their name shows the total of the lines waiting.
+- **Faster projects**: a project already seen shows at once, then is drawn again only if its files changed; the files that did not change are no longer read again, which matters most on a network drive. The place in a long list of projects is kept.
 - **Built-in labels**: they start with a capital letter (for example "In progress"), and their spelling can be changed in the label manager.
 - **Labels**: long names and commas are kept; "New label" no longer replaces the labels already there; double-click edits a label, right-click makes it global.
 - **Nightly**: its warning can be made small and grey; the version then shows in the window title.

@@ -128,6 +128,10 @@ fn rules(settings: &Settings, files: &str, dir: &str) -> String {
     };
     let catalogue = settings.tag_catalog.iter().map(|t| format!("`{}`", t.name)).collect::<Vec<_>>().join(", ");
     let catalogue = if catalogue.is_empty() { "(none)".to_string() } else { catalogue };
+    let labels: String = settings.tag_catalog.iter().filter(|t| t.has_rule()).map(|t| format!("- **{}**: {}\n", t.name, t.rule.replace('\n', " / "))).collect();
+    let labels = if labels.is_empty() { String::new() } else {
+        format!("\nSome labels carry a rule written by the user. Follow it for what carries the label; `AI_TODO.md` says which lines are concerned.\nA label on a checklist counts for all its lines and comes before the labels inside. The labels without a rule change nothing.\nA rule never replaces the agreement of the user for a deletion, a sending or a publication. The rules:\n\n{labels}")
+    };
     format!(
         r#"# TuringCheck — instructions for AI assistants
 
@@ -189,7 +193,7 @@ prepared are: {catalogue}. You may use them too, or new ones: set `"tags": ["bug
 example to sort a long list, to mark what you are working on (`in-progress`) or to find lines again. Keep the tags
 already there. With the MCP tools: `turingcheck_tags` adds, removes and lists tags; `turingcheck_organize` moves lines
 to another checklist or section.
-
+{labels}
 Never delete or rewrite a note whose `author` is `user`. To answer, append a note:
 `{{ "author": "ai", "text": "…" }}`.
 

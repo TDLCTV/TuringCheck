@@ -372,7 +372,7 @@ fn the_custom_list_holds_what_the_user_chose() {
     let parts = all["parts"].as_array().unwrap();
     let cost = |id: &str| parts.iter().find(|p| p["id"] == id).unwrap()["now"].as_i64().unwrap();
     assert!(cost("steps") > 3 && cost("notes") > 5 && cost("ideas") > 5 && cost("severity") == 0);
-    assert!(parts.iter().all(|p| p["on"] == true && (p["example"].as_i64() > Some(0) || ["sort", "quick_rank", "hidden"].contains(&p["id"].as_str().unwrap()))), "{parts:?}");
+    assert!(parts.iter().all(|p| p["on"] == true && (p["example"].as_i64() > Some(0) || ["sort", "quick_rank", "hidden", "rules"].contains(&p["id"].as_str().unwrap()))), "{parts:?}");
 
     // The choice is saved for the project, wrong values are replaced, and what is hidden is said.
     env.call("set_inbox_custom", json!({ "options": { "off": ["steps", "ideas", "generated", "nothing"], "note_cut": 5, "cut": -4, "max_lines": "x" } }));
@@ -427,10 +427,10 @@ fn the_list_for_the_ai_is_chosen_for_each_project() {
     assert_eq!(read(), old);
     let shown = env.call("get_instructions", json!({}));
     let all = shown["inboxes"]["all"].as_array().unwrap();
-    assert_eq!((&shown["inbox"], &shown["inboxes"]["used"], all.len()), (&json!("essential"), &json!("essential"), 8));
-    assert_eq!((&all[0]["id"], &all[6]["commit"]), (&json!("complete"), &json!("83b0e3f")));
+    assert_eq!((&shown["inbox"], &shown["inboxes"]["used"], all.len()), (&json!("essential"), &json!("essential"), 9));
+    assert_eq!((&all[0]["id"], &all[1]["id"], &all[7]["commit"]), (&json!("rules"), &json!("complete"), &json!("83b0e3f")));
     for key in ["now", "example"] {
-        assert!(all[0][key].as_u64() > all[1][key].as_u64() && all[1][key].as_u64() > all[6][key].as_u64() && all[6][key].as_u64() > Some(0), "{key}");
+        assert!(all[1][key].as_u64() > all[2][key].as_u64() && all[2][key].as_u64() > all[7][key].as_u64() && all[7][key].as_u64() > Some(0), "{key}");
     }
     assert!(shown["inboxes"]["open"].as_u64() > Some(100));
 

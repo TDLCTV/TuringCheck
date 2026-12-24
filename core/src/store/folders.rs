@@ -11,7 +11,7 @@ impl Project {
         }
         let dir = if name_taken(&path.join(DIR)) { HIDDEN_DIR } else { DIR };
         let files = path.join(dir);
-        let project = Project { root: path, dir, files, other_files: Vec::new(), pointers: Some(true), light_guide: false, inbox: "latest".into(), inbox_custom: InboxOptions::default(), inbox_cut: 1200, undoable: false };
+        let project = Project { root: path, dir, files, other_files: Vec::new(), pointers: Some(true), light_guide: false, inbox: "latest".into(), inbox_custom: InboxOptions::default(), inbox_cut: 1200, rules: Vec::new(), undoable: false };
         project.adopt_old_folders();
         Ok(project)
     }

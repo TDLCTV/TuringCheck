@@ -15,9 +15,26 @@ pub(super) fn has_data(dir: &Path) -> bool {
         || LEGACY_DIRS.iter().chain([&HIDDEN_DIR]).any(|n| dir.join(n).join("checklists").is_dir() && !name_taken(&dir.join(n)))
 }
 
-/// Lists the project folders found below a workspace folder.
-pub fn scan_workspace(root: &Path, depth: usize) -> Vec<Value> {
-    const SKIP: [&str; 6] = ["node_modules", "target", "dist", "build", "vendor", "release"];
+/// Returns true for a folder a workspace never looks into.
+fn is_skipped(name: &str) -> bool {
+    name.starts_with('.') || name.starts_with('_') || ["node_modules", "target", "dist", "build", "vendor", "release"].contains(&name)
+}
+
+/// Returns true when a workspace shows a project, without listing its other folders (slow on a network drive).
+pub(super) fn workspace_holds(root: &str, project: &str, depth: usize) -> bool {
+    let (root_key, key) = (path_key(root), path_key(project));
+    let Some(rest) = key.strip_prefix(&root_key).and_then(|r| r.strip_prefix(['\\', '/'])) else { return false };
+    let names: Vec<&str> = rest.split(['\\', '/']).filter(|n| !n.is_empty()).collect();
+    if names.is_empty() || names.len() > depth.max(1) || names.iter().any(|n| is_skipped(n)) {
+        return false;
+    }
+    // A project inside another project is not listed.
+    let above = Path::new(project).ancestors().skip(1).take(names.len() - 1).any(is_project_dir);
+    !above && is_project_dir(Path::new(project))
+}
+
+/// Lists the paths of the project folders found below a workspace folder.
+fn find_projects(root: &Path, depth: usize) -> Vec<PathBuf> {
     /// Walks one level of folders and collects the projects.
     fn walk(dir: &Path, left: usize, out: &mut Vec<PathBuf>) {
         let Ok(entries) = fs::read_dir(dir) else { return };
@@ -25,7 +42,7 @@ pub fn scan_workspace(root: &Path, depth: usize) -> Vec<Value> {
         dirs.sort();
         for d in dirs {
             let name = d.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
-            if name.starts_with('.') || name.starts_with('_') || SKIP.contains(&name.as_str()) || out.len() >= 500 {
+            if is_skipped(&name) || out.len() >= 500 {
                 continue;
             }
             if is_project_dir(&d) {
@@ -38,6 +55,11 @@ pub fn scan_workspace(root: &Path, depth: usize) -> Vec<Value> {
     let mut found = Vec::new();
     walk(root, depth.max(1), &mut found);
     found
+}
+
+/// Describes the project folders found below a workspace folder.
+pub fn scan_workspace(root: &Path, depth: usize) -> Vec<Value> {
+    find_projects(root, depth)
         .iter()
         .map(|p| {
             let path = p.to_string_lossy().to_string();
@@ -51,7 +73,7 @@ pub(super) fn known_projects(cfg: &Config) -> Vec<String> {
     let depth = cfg.settings.workspace_scan_depth as usize;
     let mut paths = cfg.projects.clone();
     for w in &cfg.workspaces {
-        paths.extend(scan_workspace(Path::new(w), depth).iter().filter(|p| p["initialized"] == true).filter_map(|p| p["path"].as_str().map(String::from)));
+        paths.extend(find_projects(Path::new(w), depth).iter().filter(|p| has_data(p)).map(|p| p.to_string_lossy().to_string()));
     }
     let mut seen = std::collections::HashSet::new();
     paths.retain(|p| seen.insert(path_key(p)));
@@ -61,14 +83,18 @@ pub(super) fn known_projects(cfg: &Config) -> Vec<String> {
 /// Lists the known projects without the ones that are only in a workspace where they are hidden (when the settings leave
 /// them out of the counters). The open project is always listed.
 pub(super) fn watched_projects(cfg: &Config) -> Vec<String> {
-    let mut all = known_projects(cfg);
+    without_hidden(cfg, known_projects(cfg))
+}
+
+/// Takes the silent hidden projects out of the known ones.
+pub(super) fn without_hidden(cfg: &Config, mut all: Vec<String>) -> Vec<String> {
     if cfg.settings.hidden_silent && !cfg.hidden.is_empty() {
         let depth = cfg.settings.workspace_scan_depth as usize;
         let mut hidden = Vec::new();
         let mut shown: Vec<String> = cfg.projects.iter().chain([&cfg.last_project]).map(|p| path_key(p)).collect();
         for w in &cfg.workspaces {
-            for p in scan_workspace(Path::new(w), depth).iter().filter_map(|p| p["path"].as_str()) {
-                if cfg.is_hidden(w, p) { hidden.push(path_key(p)) } else { shown.push(path_key(p)) }
+            for p in find_projects(Path::new(w), depth).iter().map(|p| p.to_string_lossy().to_string()) {
+                if cfg.is_hidden(w, &p) { hidden.push(path_key(&p)) } else { shown.push(path_key(&p)) }
             }
         }
         all.retain(|p| !hidden.contains(&path_key(p)) || shown.contains(&path_key(p)));
@@ -104,5 +130,6 @@ pub fn open(ctx: &Ctx, cfg: &Config, path: &str) -> Res<Project> {
     p.inbox = cfg.inbox_choice.get(&path_key(path)).unwrap_or(&cfg.settings.inbox_style).clone();
     p.inbox_custom = cfg.inbox_custom.get(&path_key(path)).unwrap_or(&cfg.settings.inbox_custom).clone();
     p.inbox_cut = cfg.settings.inbox_cut as usize;
+    p.rules = cfg.settings.tag_catalog.iter().filter(|t| t.has_rule()).cloned().collect();
     Ok(p)
 }

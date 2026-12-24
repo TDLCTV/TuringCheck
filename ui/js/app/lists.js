@@ -24,6 +24,7 @@ function renderSidebar() {
       <i class="dot ${p.linked ? 'on' : p.initialized || removable ? 'half' : ''}" title="${esc(t(p.linked ? 'dot_linked' : p.initialized || removable ? 'dot_unlinked' : 'dot_none'))}"></i><span class="n">${esc(p.name)}</span>${tagsHtml(p.tags)}${badgeHtml(p.path)}
       ${p.hidden ? `<span class="icon-btn x" data-act="unhide-project" title="${esc(t('proj_unhide'))}">${ICON.eye}</span>` : ''}${removable ? `<span class="icon-btn x" data-act="remove-project" title="${esc(t('remove_from_list'))}">${ICON.x}</span>` : ''}</div>`;
   calmRedraw();
+  const place = $('#sidebar .side-scroll'), scroll = place ? place.scrollTop : 0;
   $('#sidebar').innerHTML = `
     <div class="brand"><div class="brand-mark">${ICON.check}</div><div><b>TuringCheck</b><small>v${esc(S.config.version)}</small></div></div>${nightlyHtml(false)}
     <div class="side-actions">
@@ -34,11 +35,13 @@ function renderSidebar() {
       <div class="side-title">${esc(t('projects'))}</div>
       ${S.config.projects.map((p) => row(p, true)).join('') || `<div class="side-empty">${esc(t('no_projects'))}</div>`}
       ${S.config.workspaces.length ? `<div class="side-title">${esc(t('workspaces'))}</div>` : ''}
-      ${S.config.workspaces.map((w) => `<div class="ws" data-path="${esc(w.path)}"><div class="ws-name" title="${esc(w.path)}">${ICON.layers}<span>${esc(w.name)}</span>${tagsHtml(w.tags)}
+      ${S.config.workspaces.map((w) => `<div class="ws ${w.folded ? 'folded' : ''}" data-path="${esc(w.path)}"><div class="ws-name" data-act="ws-fold" title="${esc(w.path)}"><button class="icon-btn ws-chev" aria-expanded="${!w.folded}" title="${esc(t(w.folded ? 'ws_unfold' : 'ws_fold'))}">${ICON.chev}</button><span>${esc(w.name)}</span>${tagsHtml(w.tags)}${w.folded ? foldedBadge(w) : ''}
         <button class="icon-btn" data-act="remove-workspace" title="${esc(t('remove_from_list'))}">${ICON.x}</button></div>
-        <div class="ws-children">${w.projects.filter((p) => !p.hidden || w.show_hidden).map((p) => row(p, false)).join('') || `<div class="side-empty">—</div>`}${hiddenHtml(w)}</div></div>`).join('')}
+        ${w.folded ? '' : `<div class="ws-children">${w.projects.filter((p) => !p.hidden || w.show_hidden).map((p) => row(p, false)).join('') || `<div class="side-empty">—</div>`}${hiddenHtml(w)}</div>`}</div>`).join('')}
     </div>
     <div class="side-foot"><button class="btn ghost small" data-act="view" data-view="settings">${ICON.gear}${esc(t('settings'))}</button><button class="btn ghost small" data-act="view" data-view="help">${ICON.eye}${esc(t('help'))}</button></div>`;
+  // The place in a long list of projects is kept.
+  if (scroll) $('#sidebar .side-scroll').scrollTop = scroll;
 }
 
 /** Returns the HTML of one embedded file, from the cache when its content is already loaded. */

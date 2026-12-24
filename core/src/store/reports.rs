@@ -83,7 +83,8 @@ impl Project {
 
     /// Returns everything the interface shows for this project, with a fingerprint that changes with the content.
     pub fn state(&self) -> Value {
-        let (lists, errors) = self.load_checklists();
+        let (lists, errors) = self.read_checklists();
+        let (branch, commit) = git_head(&self.root);
         let archive = self.archive();
         let count = |s: Status| lists.iter().flat_map(|c| &c.items).filter(|i| i.status == s).count();
         let mut v = json!({
@@ -92,7 +93,7 @@ impl Project {
             "data_dir": self.base().to_string_lossy(),
             "files_dir": self.files.to_string_lossy(),
             "waiting": waiting(&lists),
-            "git": { "branch": git_head(&self.root).0, "commit": git_head(&self.root).1 },
+            "git": { "branch": branch, "commit": commit },
             "checklists": lists,
             "errors": errors,
             "counts": { "todo": count(Status::Todo), "failed": for_ai(&lists), "passed": count(Status::Passed), "resolved": count(Status::Resolved), "review": count(Status::Review) },

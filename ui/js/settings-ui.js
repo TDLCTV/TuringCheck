@@ -78,7 +78,10 @@ function changedKeys(row) {
 /** Returns true when the list of labels is no longer the one TuringCheck comes with. */
 function tagsChanged() {
   const d = (S.config.defaults || {}).tag_catalog;
-  return !!d && JSON.stringify(d) !== JSON.stringify(S.config.settings.tag_catalog);
+  const now = S.config.settings.tag_catalog, details = detailsTag();
+  // The label "Details wanted" as TuringCheck proposes it is not a change.
+  const own = now.filter((x) => !(x.name === details.name && x.rule === details.rule && x.color === details.color && x.quick && x.rule_on && x.rule_ask));
+  return !!d && JSON.stringify(d) !== JSON.stringify(own);
 }
 
 /** Returns true when a row belongs to the category "Changed"; the list of labels counts as one setting. */

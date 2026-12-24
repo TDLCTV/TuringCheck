@@ -130,6 +130,7 @@ impl Settings {
             ai_side_width: pick_num(v, "ai_side_width", d.ai_side_width, 220.0, 900.0).round(),
             hidden_silent: pick_bool(v, "hidden_silent", d.hidden_silent),
             tag_catalog: pick_tags(v),
+            details_tag_added: pick_bool(v, "details_tag_added", d.details_tag_added),
             module_update: pick_bool(v, "module_update", d.module_update),
             update_asked: pick_bool(v, "update_asked", d.update_asked),
             nightly_quiet: pick_bool(v, "nightly_quiet", d.nightly_quiet),

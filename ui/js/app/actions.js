@@ -33,41 +33,73 @@ function projectView() {
   return { filter: S.filter, search: S.search, origin: S.origin || '', tag: S.tag || '', closed: [...S.closed], closedSecs: [...S.closedSecs], lines: Object.fromEntries(Object.entries(S.drafts).filter(([k, v]) => k.startsWith('line:') && v)) };
 }
 
-/** Opens a project: its files are created if needed, then its checklists are shown. */
+/** Puts a project on the screen in place of the previous one, which keeps its filters, its folded parts and what was read of it. */
+function switchProject(state, archive) {
+  if (!S.project || S.project.path !== state.path) {
+    // Each project keeps its own filters, search, folded parts and lines being typed: two projects can have checklists of the same name.
+    if (S.project) {
+      X.projView[S.project.path] = projectView();
+      X.known.set(S.project.path.toLowerCase(), { state: S.project, archive: S.archive });
+    }
+    const kept = X.projView[state.path] || {};
+    S.files.clear(); S.open.clear(); S.seen.clear(); S.active = null; S.counts = {};
+    S.archive = archive || []; X.archAsked.clear();
+    S.closed = new Set(kept.closed || []); S.closedSecs = new Set(kept.closedSecs || []);
+    Object.keys(S.drafts).filter((k) => k.startsWith('line:')).forEach((k) => delete S.drafts[k]);
+    Object.assign(S.drafts, kept.lines || {});
+    S.search = typeof kept.search === 'string' ? kept.search : '';
+    S.filter = validFilter(kept.filter);
+    S.origin = typeof kept.origin === 'string' ? kept.origin : '';
+    S.tag = typeof kept.tag === 'string' ? kept.tag : '';
+  }
+  S.project = state;
+  S.view = X.overlay ? 'quick' : 'tests';
+  S.ai = null;
+}
+
+/** Reads the projects and the workspaces of the left column again, without holding the screen; the settings being changed are left alone. */
+async function refreshPlaces() {
+  const folds = X.foldSeq || 0;
+  const next = await api('get_config').catch(() => null);
+  if (next && folds === (X.foldSeq || 0)) Object.assign(S.config, { projects: next.projects, workspaces: next.workspaces, last_project: next.last_project });
+}
+
+/**
+ * Opens a project: its files are created if needed, then its checklists are shown. A project already seen is shown at once
+ * as it was, then drawn again only if its files changed in the meantime.
+ */
 async function openProject(path, force = false) {
   const turn = X.openSeq = (X.openSeq || 0) + 1;
+  const known = X.known.get(path.toLowerCase());
+  const early = !!known && !force && (!S.project || S.project.path !== known.state.path);
+  if (early) {
+    switchProject(known.state, known.archive);
+    render({ swap: true });
+  }
+  const seq = X.actSeq || 0;
   try {
     const out = await api('open_project', { path, remember: true, force });
     // Another project was chosen in the meantime: only the last choice is shown.
     if (turn !== X.openSeq) return;
-    if (!S.project || S.project.path !== out.state.path) {
-      // Each project keeps its own filters, search, folded parts and lines being typed: two projects can have checklists of the same name.
-      if (S.project) X.projView[S.project.path] = projectView();
-      const kept = X.projView[out.state.path] || {};
-      S.files.clear(); S.open.clear(); S.seen.clear(); S.active = null; S.counts = {};
-      S.archive = []; X.archAsked.clear();
-      S.closed = new Set(kept.closed || []); S.closedSecs = new Set(kept.closedSecs || []);
-      Object.keys(S.drafts).filter((k) => k.startsWith('line:')).forEach((k) => delete S.drafts[k]);
-      Object.assign(S.drafts, kept.lines || {});
-      S.search = typeof kept.search === 'string' ? kept.search : '';
-      S.filter = validFilter(kept.filter);
-      S.origin = typeof kept.origin === 'string' ? kept.origin : '';
-      S.tag = typeof kept.tag === 'string' ? kept.tag : '';
+    if (!early) {
+      switchProject(out.state);
+      // The filter "All" also lists the archived lines: they are loaded with the project.
+      if (archFilter()) await loadArchive();
+      if (turn !== X.openSeq) return;
+      render({ swap: true });
+    } else if (seq === (X.actSeq || 0) && out.state.fingerprint !== S.project.fingerprint) {
+      S.project = out.state;
+      if (S.view === 'archive' || archFilter()) await loadArchive();
+      if (turn !== X.openSeq) return;
+      if (S.view !== 'settings' && S.view !== 'ai') render();
     }
-    S.project = out.state;
-    S.view = 'tests';
-    S.ai = null;
-    S.config = await api('get_config');
-    if (X.overlay) S.view = 'quick';
-    // The filter "All" also lists the archived lines: they are loaded with the project.
-    if (archFilter()) await loadArchive();
-    if (turn !== X.openSeq) return;
-    render({ swap: true });
     if (out.result.archived.length) toast(t('ai_archived', { n: out.result.archived.length }), { type: 'info' });
     if (out.result.ask_pointers && !X.overlay) await askPointers();
+    await refreshPlaces();
     refreshBadges();
   } catch (e) {
     if (String(e).startsWith('holds_projects')) return offerWorkspace(path);
+    if (early) X.known.delete(path.toLowerCase());
     toast(errText(e), { type: 'bad' });
   }
 }

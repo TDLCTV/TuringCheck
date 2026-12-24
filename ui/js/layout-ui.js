@@ -210,6 +210,14 @@ async function hideProjects(workspace, paths, hidden) {
   if (await send(hidden)) toast(t(hidden ? 'proj_hidden' : 'proj_shown', { n: paths.length }), { id: 'mask', action: { label: t('undo'), fn: () => send(!hidden) } });
 }
 
+/** Folds or unfolds a workspace of the left column; the choice is kept between two starts. */
+async function foldWorkspace(w) {
+  X.foldSeq = (X.foldSeq || 0) + 1;
+  w.folded = !w.folded;
+  renderSidebar();
+  try { await api('fold_workspace', { path: w.path, on: w.folded }); } catch (e) { toast(errText(e), { type: 'bad' }); }
+}
+
 /** Shows the hidden projects of a workspace for now, or filters them again. */
 async function showHidden(w) {
   try { S.config = await api('show_hidden', { path: w.path, on: !w.show_hidden }); } catch (e) { toast(errText(e), { type: 'bad' }); return; }
@@ -235,7 +243,8 @@ function projectMenu(path, w) {
 function workspaceMenu(w) {
   const masked = w.projects.filter((p) => p.hidden).map((p) => p.path);
   return [
-    ...(masked.length ? [{ label: t(w.show_hidden ? 'ws_filter' : 'ws_show', { n: masked.length }), icon: w.show_hidden ? 'eyeoff' : 'eye', cls: 'strong', fn: () => showHidden(w) }, { label: t('ws_unhide_all'), icon: 'undo', fn: () => hideProjects(w.path, masked, false) }, '-'] : []),
+    { label: t(w.folded ? 'ws_unfold' : 'ws_fold'), icon: 'chev', cls: 'strong', fn: () => foldWorkspace(w) },
+    ...(masked.length ? [{ label: t(w.show_hidden ? 'ws_filter' : 'ws_show', { n: masked.length }), icon: w.show_hidden ? 'eyeoff' : 'eye', fn: () => showHidden(w) }, { label: t('ws_unhide_all'), icon: 'undo', fn: () => hideProjects(w.path, masked, false) }, '-'] : []),
     tagEntry({ paths: [w.path] }),
     { label: t('copy_folder'), icon: 'copy', fn: () => copyText(w.path) },
     { label: t('remove_from_list'), icon: 'x', cls: 'danger', fn: () => removeWorkspace(w.path) },
@@ -270,6 +279,7 @@ async function toolAction(name, el, ctx) {
     case 'zoom-reset': setListScale(1); return true;
     case 'side-toggle': toggleSide(); return true;
     case 'ws-mask': showHidden(w); return true;
+    case 'ws-fold': foldWorkspace(w); return true;
     case 'unhide-project': hideProjects(w.path, [el.closest('[data-path]').dataset.path], false); return true;
     case 'tag-menu': {
       const r = el.getBoundingClientRect(), target = tagTarget(el);

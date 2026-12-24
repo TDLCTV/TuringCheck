@@ -13,6 +13,7 @@ Object.assign(window.I18N.en, {
   ib_zones: 'With zones', ib_zones_d: 'Adds the zones already used, so that the AI uses them again for new lines.',
   ib_labels: 'With all labels', ib_labels_d: 'Adds the labels of the notes and of the checklists; "critical" and "cosmetic" count for the order.',
   ib_complete: 'Complete', ib_complete_d: 'Adds the steps, the expected result, the last answer of the AI, what your # mentions point at, the context and the full text of the ideas. The AI no longer has to open the checklist.',
+  ib_rules: 'With the rules of the labels', ib_rules_d: 'Adds the rules you gave to your labels, and what they ask the AI to answer.',
   inbox_style: 'List for the AI (AI_TODO.md)', h_inbox_style: 'What the AI reads to know what waits for it. Each project can have its own choice, on its "AI instruction" screen.',
   inbox_cut: 'Longest text in the list (characters)', h_inbox_cut: 'Complete list only: longer steps, answers and contexts are cut. Your notes never are.',
 });
@@ -27,12 +28,13 @@ Object.assign(window.I18N.fr, {
   ib_zones: 'Avec les zones', ib_zones_d: 'Ajoute les zones déjà utilisées, pour que l\'IA les reprenne dans les nouvelles lignes.',
   ib_labels: 'Avec toutes les étiquettes', ib_labels_d: 'Ajoute les étiquettes des notes et des checklists ; « critique » et « cosmétique » comptent dans l\'ordre.',
   ib_complete: 'Complète', ib_complete_d: 'Ajoute les étapes, le résultat attendu, la dernière réponse de l\'IA, ce que désignent vos mentions #, le contexte et le texte entier des idées. L\'IA n\'a plus besoin d\'ouvrir la checklist.',
+  ib_rules: 'Avec les règles des étiquettes', ib_rules_d: 'Ajoute les règles données à vos étiquettes, et ce qu\'elles demandent à l\'IA.',
   inbox_style: 'Liste pour l\'IA (AI_TODO.md)', h_inbox_style: 'Ce que l\'IA lit pour savoir ce qui l\'attend. Chaque projet peut avoir son propre choix, dans son écran « Instruction IA ».',
   inbox_cut: 'Texte le plus long dans la liste (caractères)', h_inbox_cut: 'Liste complète seulement : les étapes, réponses et contextes plus longs sont coupés. Vos notes ne le sont jamais.',
 });
 
 /** Names of the versions of the list, the newest first and the custom one last (same names as in `core/src/store/inbox.rs`). */
-const INBOX_IDS = ['complete', 'labels', 'zones', 'journal', 'sections', 'sorted', 'essential', 'custom'];
+const INBOX_IDS = ['rules', 'complete', 'labels', 'zones', 'journal', 'sections', 'sorted', 'essential', 'custom'];
 
 /** Returns an estimated number of tokens, rounded and written for the user. */
 const roundTokens = (n) => (Math.round((n || 0) / 10) * 10).toLocaleString(S.lang);

@@ -88,7 +88,7 @@ pub(super) fn run(job: &mut Job) -> Res<Option<Out>> {
                 bulk::set_tags(&project, &target, &json!({ "add": args["add"], "remove": args["remove"] }))?;
                 result = json!({ "outcome": "labels changed" });
             } else {
-                return Ok(Some(Out::Plain(json!({ "catalogue": settings.tag_catalog.iter().map(|t| &t.name).collect::<Vec<_>>(), "tagged": tagged_lines(&project, opt(args, "tag")) }))));
+                return Ok(Some(Out::Plain(json!({ "catalogue": settings.tag_catalog.iter().map(|t| &t.name).collect::<Vec<_>>(), "rules": settings.tag_catalog.iter().filter(|t| t.has_rule()).map(|t| json!({ "label": t.name, "rule": t.rule, "answer_wanted": t.rule_ask })).collect::<Vec<_>>(), "tagged": tagged_lines(&project, opt(args, "tag")) }))));
             }
         }
         "ai_organize" => {

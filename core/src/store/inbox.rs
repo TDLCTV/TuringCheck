@@ -5,6 +5,7 @@
 //! `INBOXES` and its new parts: the older versions stay available and keep writing what they wrote.
 
 use super::*;
+use crate::settings::TagDef;
 use serde::Serialize;
 
 /// One version of the list, with where it comes from.
@@ -17,7 +18,7 @@ pub struct Inbox {
 }
 
 /// Every version of the list, the oldest first; the last one is used by default. Their names and descriptions are in the interface.
-pub const INBOXES: [Inbox; 7] = [
+pub const INBOXES: [Inbox; 8] = [
     Inbox { id: "essential", version: "0.1.0", branch: "local-history", commit: "83b0e3f" },
     Inbox { id: "sorted", version: "0.2.0", branch: "local-history", commit: "23bb225" },
     Inbox { id: "sections", version: "0.4.0", branch: "local-history", commit: "069eaf8" },
@@ -25,24 +26,26 @@ pub const INBOXES: [Inbox; 7] = [
     Inbox { id: "zones", version: "0.7.0", branch: "local-history", commit: "0ca5ca8" },
     Inbox { id: "labels", version: "0.11.0", branch: "main", commit: "ee1dc8c" },
     Inbox { id: "complete", version: "0.11.2", branch: "dev", commit: "4166b83" },
+    Inbox { id: "rules", version: "0.11.4", branch: "dev", commit: "" },
 ];
 
 /// The list whose parts are chosen by the user.
 pub const CUSTOM: Inbox = Inbox { id: "custom", version: "0.11.2", branch: "dev", commit: "02fcad5" };
 
-/// Every part of a list: its name, its group in the interface, and the level of the first list that holds it (8: the custom one only).
-pub const PARTS: [(&str, &str, usize); 35] = [
+/// Every part of a list: its name, its group in the interface, and the level of the first list that holds it (99: the custom one only).
+pub const PARTS: [(&str, &str, usize); 36] = [
     ("generated", "guide", 1),
     ("read_first", "guide", 1),
     ("order_note", "guide", 2),
     ("why", "guide", 1),
-    ("hidden", "guide", 8),
+    ("hidden", "guide", 99),
     ("problems", "lines", 1),
     ("reworks", "lines", 1),
     ("tasks", "lines", 1),
     ("remarks", "lines", 1),
     ("confirmed", "lines", 1),
     ("approved", "lines", 1),
+    ("rules", "lines", 8),
     ("sort", "lines", 2),
     ("quick_rank", "lines", 6),
     ("severity", "details", 2),
@@ -150,6 +153,7 @@ struct Source<'a> {
     lists: Vec<Checklist>,
     journal: Vec<JournalEntry>,
     zones: Vec<String>,
+    rules: &'a [TagDef],
     /// Says in a few words what a `#` mention points at.
     find: &'a dyn Fn(&str, usize) -> Option<String>,
 }
@@ -188,6 +192,36 @@ fn waiting(it: &Item, mode: &str) -> Option<(&'static str, &'static str, usize)>
         _ => return None,
     };
     Some((part, why, from))
+}
+
+/// Returns the rules that apply to something, from its labels. The first one wins when two disagree: the labels come from the outside in.
+fn rules_for<'a>(rules: &'a [TagDef], tags: &[&[String]]) -> Vec<&'a TagDef> {
+    let mut out: Vec<&TagDef> = Vec::new();
+    for tag in tags.iter().flat_map(|t| t.iter()) {
+        if let Some(rule) = rules.iter().find(|r| r.name.to_lowercase() == tag.to_lowercase()) {
+            if !out.iter().any(|r| r.name == rule.name) {
+                out.push(rule);
+            }
+        }
+    }
+    out
+}
+
+/// Returns the rules of a line: the labels of its checklist come first and count for every line, then its section, itself, its notes and their files.
+fn line_rules<'a>(rules: &'a [TagDef], c: &Checklist, it: &Item) -> Vec<&'a TagDef> {
+    let mut tags: Vec<&[String]> = vec![&c.tags];
+    tags.extend(c.sections.iter().filter(|s| !it.section.is_empty() && s.name == it.section).map(|s| s.tags.as_slice()));
+    tags.push(&it.tags);
+    for n in &it.notes {
+        tags.push(&n.tags);
+        tags.extend(n.attachments.iter().map(|a| a.tags.as_slice()));
+    }
+    rules_for(rules, &tags)
+}
+
+/// Writes the names of the rules that apply to something.
+fn rule_names(rules: &[&TagDef]) -> String {
+    rules.iter().map(|r| format!("`{}`", r.name)).collect::<Vec<_>>().join(", ")
 }
 
 /// Returns the place of a line in its checklist: the severity decides; without one, the quick labels do when that part is on.
@@ -250,9 +284,9 @@ fn line_text(src: &Source, it: &Item, double: bool, why: &str, from: usize, opt:
     block
 }
 
-/// Writes the part of the journal: what the user did not understand, and the ideas he wrote that nobody answered yet.
-/// Counts in `hidden` what waits but is turned off.
-fn journal_text(src: &Source, opt: &InboxOptions, hidden: &mut usize) -> String {
+/// Writes the part of the journal: what the user did not understand, the ideas he wrote that nobody answered yet, and the
+/// entries whose label has a rule that asks for an answer. Counts in `hidden` what waits but is turned off.
+fn journal_text(src: &Source, opt: &InboxOptions, hidden: &mut usize, used: &mut Vec<String>) -> String {
     let mut unclear: Vec<&JournalEntry> = src.journal.iter().filter(|e| e.unclear).collect();
     let mut ideas: Vec<&JournalEntry> = src.journal.iter().filter(|e| e.kind == "idea" && e.author == "user" && e.state == "open" && !e.replies.iter().any(|r| r.author == "ai")).collect();
     for (part, list) in [("unclear", &mut unclear), ("ideas", &mut ideas)] {
@@ -261,7 +295,19 @@ fn journal_text(src: &Source, opt: &InboxOptions, hidden: &mut usize) -> String 
             list.clear();
         }
     }
-    if unclear.is_empty() && ideas.is_empty() {
+    let mut asked: Vec<(&JournalEntry, Vec<&TagDef>)> = Vec::new();
+    for e in src.journal.iter().filter(|e| e.state != "obsolete" && e.replies.last().map_or(true, |r| r.author != "ai")) {
+        let rules = rules_for(src.rules, &[&e.tags]);
+        if rules.iter().any(|r| r.rule_ask) && !unclear.iter().chain(&ideas).any(|x| x.id == e.id) {
+            asked.push((e, rules));
+        }
+    }
+    if !opt.on("rules") {
+        // An older list keeps writing what it wrote; the custom one says that something is hidden.
+        *hidden += asked.len();
+        asked.clear();
+    }
+    if unclear.is_empty() && ideas.is_empty() && asked.is_empty() {
         return String::new();
     }
     let mut out = String::from("\n## Journal\n");
@@ -282,6 +328,12 @@ fn journal_text(src: &Source, opt: &InboxOptions, hidden: &mut usize) -> String 
         let name = if e.title.is_empty() { &e.text } else { &e.title };
         out.push_str(&format!("\n- `{}` — idea of the user: {} — **give your opinion in a reply**\n{}", e.id, name, full(e)));
     }
+    for (e, rules) in &asked {
+        used.extend(rules.iter().map(|r| r.name.clone()));
+        let name = if e.title.is_empty() { &e.text } else { &e.title };
+        let last = e.replies.last().map(|r| format!(" — user: {}", r.text.replace('\n', " "))).unwrap_or_default();
+        out.push_str(&format!("\n- `{}` — journal entry \"{}\" — **follow the rule of its label in a reply**: {}{}\n{}", e.id, short(name, opt.cut), rule_names(rules), last, full(e)));
+    }
     out
 }
 
@@ -296,12 +348,28 @@ fn list_text(src: &Source, opt: &InboxOptions, notice: bool) -> String {
         out.push_str(&format!("{}In each checklist the most serious problems come first.\n", if intro.is_empty() { "\n" } else { "" }));
     }
     let (mut shown, mut hidden) = (0, 0);
+    // The rules are written above the lines that need them, once each.
+    let head = std::mem::take(&mut out);
+    let mut used: Vec<String> = Vec::new();
     for c in &src.lists {
         let double = c.mode == "double";
-        let mut rows: Vec<(u8, String)> = Vec::new();
+        let mut rows: Vec<(u8, String, Vec<&TagDef>)> = Vec::new();
         for it in &c.items {
-            let Some((part, why, from)) = waiting(it, &c.mode) else { continue };
-            if opt.on(part) { rows.push((rank(it, opt), line_text(src, it, double, why, from, opt))) } else { hidden += 1 }
+            let rules = line_rules(src.rules, c, it);
+            // A line that only waits because of a rule leaves the list as soon as an assistant wrote the last note.
+            let asked = rules.iter().any(|r| r.rule_ask) && it.notes.last().map_or(true, |n| n.author != "ai");
+            let by_rule = || asked.then(|| ("rules", "its label has a rule that asks for an answer: follow it in a note, and leave the status as it is", it.notes.iter().rposition(|n| n.author == "ai").map_or(0, |p| p + 1)));
+            let Some((part, why, from)) = waiting(it, &c.mode).or_else(by_rule) else { continue };
+            if !opt.on(part) {
+                hidden += 1;
+                continue;
+            }
+            let mut text = line_text(src, it, double, why, from, opt);
+            let rules = if opt.on("rules") { rules } else { Vec::new() };
+            if !rules.is_empty() {
+                text.push_str(&format!("  - rules to follow: {}\n", rule_names(&rules)));
+            }
+            rows.push((rank(it, opt), text, rules));
         }
         rows.sort_by_key(|r| r.0);
         if opt.max_lines > 0 && shown + rows.len() > opt.max_lines {
@@ -333,10 +401,21 @@ fn list_text(src: &Source, opt: &InboxOptions, notice: bool) -> String {
         if !head.is_empty() {
             out.push_str(&format!("\n{}\n", head.join("\n")));
         }
-        rows.iter().for_each(|r| out.push_str(&r.1));
+        for r in &rows {
+            out.push_str(&r.1);
+            used.extend(r.2.iter().map(|t| t.name.clone()));
+        }
     }
-    let journal = journal_text(src, opt, &mut hidden);
+    let journal = journal_text(src, opt, &mut hidden, &mut used);
     out.push_str(&journal);
+    let mut rules = String::new();
+    for r in src.rules.iter().filter(|r| used.contains(&r.name)) {
+        rules.push_str(&format!("- **{}**: {}\n", r.name, r.rule.replace('\n', " / ")));
+    }
+    if !rules.is_empty() {
+        rules = format!("\n## Rules of the labels\n\nWritten by the user; each line says which ones to follow. When two disagree, the first one named wins. A rule never replaces the agreement of the user for a deletion, a sending or a publication.\n\n{rules}");
+    }
+    out = head + &rules + &out;
     let nothing = shown == 0 && journal.is_empty();
     if notice && hidden > 0 {
         // What the user turned off is never presented as finished.
@@ -409,19 +488,19 @@ impl Project {
 
     /// Gives what the list of this project is written from to `use_it`.
     fn with_source<T>(&self, use_it: impl FnOnce(&Source) -> T) -> T {
-        let (lists, journal) = (self.load_checklists().0, self.journal());
+        let (lists, journal) = (self.read_checklists().0, self.journal());
         // The archive is read once, and only when a mention needs it.
         let archive = std::cell::OnceCell::new();
         let find = |id: &str, max: usize| Self::mention_text(id, max, &lists, &journal, &[]).or_else(|| Self::mention_text(id, max, &[], &[], archive.get_or_init(|| self.archive())));
         let zones = self.zones().iter().filter_map(|z| z["zone"].as_str().filter(|s| !s.is_empty()).map(|s| format!("`{s}`"))).collect();
-        use_it(&Source { dir: self.dir, files: self.files_label(), lists: lists.clone(), journal: journal.clone(), zones, find: &find })
+        use_it(&Source { dir: self.dir, files: self.files_label(), lists: lists.clone(), journal: journal.clone(), zones, rules: &self.rules, find: &find })
     }
 
     /// Gives the invented example to `use_it`.
     fn with_example<T>(&self, use_it: impl FnOnce(&Source) -> T) -> T {
         let (lists, journal) = example();
         let find = |id: &str, max: usize| Self::mention_text(id, max, &lists, &journal, &[]);
-        use_it(&Source { dir: self.dir, files: self.files_label(), lists: lists.clone(), journal: journal.clone(), zones: vec!["`export`".into(), "`settings`".into()], find: &find })
+        use_it(&Source { dir: self.dir, files: self.files_label(), lists: lists.clone(), journal: journal.clone(), zones: vec!["`export`".into(), "`settings`".into()], rules: &[], find: &find })
     }
 
     /// Writes `AI_TODO.md`: the short list of what waits for the AI, so it never has to read every checklist.

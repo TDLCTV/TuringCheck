@@ -2,6 +2,21 @@
 
 use super::*;
 
+/// A checklist already read, with the date and the size its file had just before.
+type Known = (std::time::SystemTime, u64, Checklist);
+
+/// The checklists already read by this program: a network drive takes long to give the same files again and again.
+static KNOWN: std::sync::Mutex<std::collections::BTreeMap<PathBuf, Known>> = std::sync::Mutex::new(std::collections::BTreeMap::new());
+
+/// Runs something on the checklists already read; more than a thousand of them are forgotten together.
+fn known<T>(use_it: impl FnOnce(&mut std::collections::BTreeMap<PathBuf, Known>) -> T) -> T {
+    let mut map = KNOWN.lock().unwrap_or_else(|p| p.into_inner());
+    if map.len() > 1_000 {
+        map.clear();
+    }
+    use_it(&mut map)
+}
+
 impl Project {
     /// Loads one checklist, completing missing fields and saving the result if needed.
     pub fn load_checklist(&self, id: &str) -> Res<Checklist> {
@@ -20,21 +35,49 @@ impl Project {
     /// Saves a checklist to its file.
     pub(crate) fn save_checklist(&self, c: &Checklist) -> Res<()> {
         let text = serde_json::to_string_pretty(c).map_err(|e| format!("checklist_write|{e}"))?;
-        io("checklist_write", write_atomic(&self.checklist_path(&c.id)?, text.as_bytes()))
+        let path = self.checklist_path(&c.id)?;
+        let out = io("checklist_write", write_atomic(&path, text.as_bytes()));
+        known(|map| map.remove(&path));
+        out
     }
 
-    /// Loads every checklist; unreadable files are returned as errors instead of being lost.
+    /// Loads every checklist from the disk; unreadable files are returned as errors instead of being lost.
     pub fn load_checklists(&self) -> (Vec<Checklist>, Vec<Value>) {
+        self.all_checklists(false)
+    }
+
+    /// Gives every checklist to show or count them: a file whose date and size did not change is not read again.
+    /// Never used before a change is saved: that always starts from `load_checklists`.
+    pub fn read_checklists(&self) -> (Vec<Checklist>, Vec<Value>) {
+        self.all_checklists(true)
+    }
+
+    /// Lists the checklists, in the order they are shown.
+    fn all_checklists(&self, reuse: bool) -> (Vec<Checklist>, Vec<Value>) {
         let mut lists = Vec::new();
         let mut errors = Vec::new();
-        let mut names: Vec<String> = fs::read_dir(self.base().join("checklists"))
-            .map(|d| d.flatten().filter_map(|e| e.file_name().into_string().ok()).collect())
+        let mut files: Vec<(String, Option<(std::time::SystemTime, u64)>)> = fs::read_dir(self.base().join("checklists"))
+            .map(|d| d.flatten().filter_map(|e| Some((e.file_name().into_string().ok()?, e.metadata().ok().and_then(|m| Some((m.modified().ok()?, m.len())))))).collect())
             .unwrap_or_default();
-        names.sort();
-        for name in names {
+        files.sort();
+        for (name, stamp) in files {
             let Some(id) = name.strip_suffix(".json") else { continue };
+            let path = self.base().join("checklists").join(&name);
+            if reuse {
+                let kept = known(|map| map.get(&path).filter(|k| Some((k.0, k.1)) == stamp).map(|k| k.2.clone()));
+                if let Some(c) = kept {
+                    lists.push(c);
+                    continue;
+                }
+            }
             match self.load_checklist(id) {
-                Ok(c) => lists.push(c),
+                Ok(c) => {
+                    // A file changed a moment ago may change again within the same date: it is not kept yet.
+                    if let Some((date, size)) = stamp.filter(|s| s.0.elapsed().map(|t| t.as_secs() >= 2).unwrap_or(false)) {
+                        known(|map| map.insert(path, (date, size, c.clone())));
+                    }
+                    lists.push(c)
+                }
                 Err(e) => errors.push(json!({ "file": name, "message": e.split('|').nth(1).unwrap_or(&e) })),
             }
         }

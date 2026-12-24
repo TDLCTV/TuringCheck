@@ -24,6 +24,8 @@ pub struct Config {
     pub hidden: BTreeMap<String, Vec<String>>,
     /// Workspaces whose hidden projects are shown for now.
     pub show_hidden: Vec<String>,
+    /// Workspaces folded in the left column.
+    pub folded: Vec<String>,
     /// Labels of the projects and of the workspaces, by key of their folder.
     pub place_tags: BTreeMap<String, Vec<String>>,
 }
@@ -70,6 +72,7 @@ impl Config {
             inbox_custom: v.get("inbox_custom").and_then(Value::as_object).map(|o| o.iter().map(|(k, s)| (k.clone(), crate::store::InboxOptions::from_value(s))).collect()).unwrap_or_default(),
             hidden: list_map(v.get("hidden")),
             show_hidden: string_list(v.get("show_hidden")),
+            folded: string_list(v.get("folded")),
             place_tags: list_map(v.get("place_tags")),
         }
     }
@@ -92,6 +95,7 @@ impl Config {
             "inbox_custom": self.inbox_custom,
             "hidden": self.hidden,
             "show_hidden": self.show_hidden,
+            "folded": self.folded,
             "place_tags": self.place_tags,
         });
         let text = serde_json::to_string_pretty(&v).map_err(|e| format!("config_write|{e}"))?;

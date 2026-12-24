@@ -46,6 +46,7 @@ pub(super) fn config_value(cfg: &Config, ctx: &Ctx) -> Value {
             "path": w, "name": folder_name(w), "exists": Path::new(w).is_dir(),
             "tags": tags(w),
             "show_hidden": cfg.show_hidden.contains(&path_key(w)),
+            "folded": cfg.folded.contains(&path_key(w)),
             "projects": scan_workspace(Path::new(w), depth).into_iter().map(|mut p| {
                 let path = p["path"].as_str().unwrap_or("").to_string();
                 p["hidden"] = json!(cfg.is_hidden(w, &path));

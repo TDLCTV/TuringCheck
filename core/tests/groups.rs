@@ -189,3 +189,90 @@ fn new_settings_are_checked() {
     assert_eq!(kept["tag_catalog"][0]["label"], "en cours");
     assert_eq!(s["module_update"], false);
 }
+
+/// A rule of a label reaches the assistants: a labelled checklist counts for all its lines, an answer ends the request, a
+/// new note of the user starts it again, and a built-in label never carries a rule.
+#[test]
+fn rules_of_labels_reach_the_assistants() {
+    let env = Env::new();
+    let catalog = json!([
+        { "name": "bug", "color": "#ff5d73", "rule": "Never read", "rule_on": true, "rule_ask": true },
+        { "name": "Details", "color": "#112233", "rule": "Explain it at length", "rule_on": true, "rule_ask": true },
+        { "name": "Short", "color": "#112233", "rule": "One sentence", "rule_on": true }
+    ]);
+    let settings = |catalog: &Value| json!({ "settings": { "files_location": "project", "pointer_mode": "auto", "tag_catalog": catalog } });
+    let cfg = env.global("set_settings", settings(&catalog));
+    assert_eq!((&cfg["settings"]["tag_catalog"][0]["rule"], &cfg["settings"]["tag_catalog"][0]["rule_on"]), (&json!(""), &json!(false)));
+    let file = |name: &str| fs::read_to_string(env.root.join("space/one/turingcheck").join(name)).unwrap();
+    let (cl, ids) = env.list("one", &["first", "second"]);
+    env.call("open_project", json!({}));
+    assert!(file("AI_INSTRUCTIONS.md").contains("**Details**: Explain it at length") && !file("AI_INSTRUCTIONS.md").contains("Never read"));
+    assert!(file("AI_TODO.md").contains("Nothing is waiting for you"));
+
+    // Only the label that asks for an answer makes a line wait; a built-in one changes nothing.
+    env.call("set_tags", json!({ "checklist": cl, "item": ids[0], "tags": ["Short", "bug"] }));
+    assert!(file("AI_TODO.md").contains("Nothing is waiting for you"));
+
+    // The label of the checklist counts for the lines without a label, and comes first.
+    env.call("set_tags", json!({ "kind": "checklist", "checklist": cl, "tags": ["details"] }));
+    let todo = file("AI_TODO.md");
+    assert!(todo.contains(&ids[0]) && todo.contains(&ids[1]) && todo.contains("rules to follow: `Details`, `Short`"), "{todo}");
+    assert_eq!(todo.matches("Explain it at length").count(), 1);
+
+    // Answered: no longer asked. A new note of the user asks again.
+    env.call("ai_note", json!({ "checklist": cl, "item": ids[1], "text": "Here is the detail" }));
+    assert!(!file("AI_TODO.md").contains(&ids[1]));
+    env.call("add_note", json!({ "checklist": cl, "item": ids[1], "text": "And why?" }));
+    assert!(file("AI_TODO.md").contains(&ids[1]));
+
+    // A journal entry too; an older list stays as it was; a rule turned off is silent.
+    let entry = env.call("ai_journal", json!({ "title": "Limit", "text": "Two columns." }))["result"]["id"].as_str().unwrap().to_string();
+    env.call("set_tags", json!({ "kind": "journal", "entry": entry, "tags": ["Details"] }));
+    assert!(file("AI_TODO.md").contains(&entry));
+    env.call("ai_journal_reply", json!({ "entry": entry, "reply": "Because of the paper." }));
+    assert!(!file("AI_TODO.md").contains(&entry));
+    env.call("set_inbox", json!({ "style": "complete" }));
+    assert!(!file("AI_TODO.md").contains("Explain it"));
+    env.call("set_inbox", json!({ "style": "" }));
+    let mut off = catalog.clone();
+    off[1]["rule_on"] = json!(false);
+    env.global("set_settings", settings(&off));
+    env.call("open_project", json!({}));
+    assert!(!file("AI_TODO.md").contains("Explain it") && !file("AI_INSTRUCTIONS.md").contains("Explain it"));
+}
+
+/// What is shown always follows the files, even when an assistant writes them by hand, and a folded workspace is remembered.
+#[test]
+fn screens_follow_the_files_and_workspaces_fold() {
+    let env = Env::new();
+    let (cl, _) = env.list("one", &["a"]);
+    let space = env.root.join("space").to_string_lossy().to_string();
+    env.global("add_workspace", json!({ "path": space }));
+    let path = env.root.join("space/one/turingcheck/checklists").join(format!("{cl}.json"));
+    let old = std::time::SystemTime::now() - std::time::Duration::from_secs(60);
+    let write = |text: &str, date: std::time::SystemTime| {
+        fs::write(&path, text).unwrap();
+        fs::File::options().write(true).open(&path).unwrap().set_modified(date).unwrap();
+    };
+    let first = fs::read_to_string(&path).unwrap();
+    write(&first, old);
+    let total = || env.global("get_counts", json!({}))["total"].as_u64().unwrap();
+    assert_eq!((total(), total()), (1, 1));
+    // Same size, another date: read again.
+    write(&first.replace("\"text\": \"a\"", "\"text\": \"b\""), old + std::time::Duration::from_secs(5));
+    assert_eq!(env.load(&cl)["items"][0]["text"], "b");
+    fs::remove_file(&path).unwrap();
+    assert_eq!(total(), 0);
+
+    // A project of a workspace is not added to the list of projects; one below another project, or too deep, is.
+    env.on("one", "open_project", json!({ "remember": true }));
+    assert_eq!(env.global("get_config", json!({}))["projects"], json!([]));
+    fs::create_dir_all(env.root.join("space/one/inside/.git")).unwrap();
+    env.on("one/inside", "open_project", json!({ "remember": true }));
+    assert_eq!(env.global("get_config", json!({}))["projects"].as_array().unwrap().len(), 1);
+
+    env.global("fold_workspace", json!({ "path": space, "on": true }));
+    assert_eq!(env.global("get_config", json!({}))["workspaces"][0]["folded"], true);
+    env.global("fold_workspace", json!({ "path": space, "on": false }));
+    assert_eq!(env.global("get_config", json!({}))["workspaces"][0]["folded"], false);
+}

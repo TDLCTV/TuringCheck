@@ -131,9 +131,9 @@ function selActions() {
   if (SEL.kind === 'list') {
     const fold = (on) => () => { targets.forEach((x) => (on ? S.closed.add(x.checklist) : S.closed.delete(x.checklist))); render(); };
     return [tags, { id: 'pin', main: true, label: t('sel_pin'), icon: 'pin', fn: () => selRun('list_pin', { pinned: true }) }, { label: t('sel_unpin'), icon: 'pin', fn: () => selRun('list_pin', { pinned: false }) }, '-',
-      { label: t('sel_fold'), icon: 'chev', fn: fold(true) }, { label: t('sel_unfold'), icon: 'chev', fn: fold(false) },
+      { label: t('sel_fold'), icon: 'chev', fn: fold(true) }, { label: t('sel_unfold'), icon: 'chev', fn: fold(false) }, '-', ...wholeActions(S.project.checklists.filter((c) => targets.some((x) => x.checklist === c.id))), '-',
       { label: t('sel_simple'), icon: 'layers', fn: () => selRun('list_mode', { mode: 'simple' }) }, { label: t('sel_double'), icon: 'layers', fn: () => selRun('list_mode', { mode: 'double' }) }, { label: t('sel_ideas'), icon: 'layers', fn: () => selRun('list_mode', { mode: 'ideas' }) }, '-',
-      { id: 'archive', main: true, label: t('sel_archive'), icon: 'archive', fn: async () => { if (await modal({ title: t('sel_archive_q', { n }), ok: t('sel_archive') })) selRun('list_archive'); } }, remove('list_delete')];
+      remove('list_delete')];
   }
   if (SEL.kind === 'entry') return [{ id: 'restore', main: true, label: t('restore'), icon: 'undo', fn: () => selRun('restore') }, tags, remove('entry_delete')];
   if (SEL.kind === 'jr') return [{ id: 'read', main: true, label: t('sel_read'), icon: 'check', fn: () => selRun('journal_read', { read: true }) }, { id: 'unread', main: true, label: t('sel_unread'), icon: 'bell', fn: () => selRun('journal_read', { read: false }) }, tags, remove('journal_delete')];
