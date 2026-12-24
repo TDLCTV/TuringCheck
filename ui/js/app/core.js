@@ -2,7 +2,9 @@
 'use strict';
 
 const T = window.__TAURI__ || null;
+/** Returns the first element that matches a selector. */
 const $ = (sel, root = document) => root.querySelector(sel);
+/** Returns every element that matches a selector, as an array. */
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
 
 /** Everything the interface remembers while it runs. */
@@ -12,6 +14,7 @@ const S = {
   active: null, archive: [], ai: null, drafts: {}, pending: {}, files: new Map(), counts: {}, pill: null, timer: 0,
 };
 
+/** Wraps the drawing of an icon in its SVG element. */
 const P = (d) => `<svg viewBox="0 0 24 24">${d}</svg>`;
 const ICON = {
   check: P('<path d="M5 12.5l4.5 4.5L19 7.5"/>'), x: P('<path d="M6 6l12 12M18 6L6 18"/>'),

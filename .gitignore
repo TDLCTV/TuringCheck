@@ -10,6 +10,7 @@ CheckdeckData/
 
 # Local files, not published
 /PROMPTS.md
+/tools/local-env.bat
 CLAUDE.md
 AGENTS.md
 GEMINI.md

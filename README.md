@@ -84,6 +84,20 @@ tools/package.sh
 cargo test --workspace
 ```
 
+## Files
+
+| Folder or file | Role |
+|---|---|
+| `core/` | Engine: checklists, notes, archive, journal, settings, backup and updates; tests in `core/tests/` |
+| `app/` | Desktop window (Tauri): pinned widget, global shortcuts, screen capture, notifications |
+| `ui/` | Interface shown by the window (HTML, CSS, JavaScript), in English and French |
+| `mcp/` | Tools for assistants (Model Context Protocol server) |
+| `devserver/` | Test-only server, to use the interface in a browser |
+| `installer/` | Windows installer and Linux desktop entry |
+| `tools/` | Scripts that write the packages |
+| `docs/` | Documentation of the assistant tools |
+| `build.bat`, `build.sh` | Build the programs on Windows and Linux |
+
 ## Licence
 
 GPL-3.0-or-later. See [LICENSE](LICENSE).

@@ -35,6 +35,7 @@ mod linux {
     use x11rb::connection::Connection;
     use x11rb::protocol::xproto::{ConnectionExt, ImageFormat, ImageOrder};
 
+    /// Result of a capture step, with any kind of error.
     type Res<T> = Result<T, Box<dyn std::error::Error>>;
 
     /// Asks the desktop for a screenshot; it may ask the user first. The file it writes is deleted once read.

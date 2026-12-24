@@ -12,7 +12,9 @@ if errorlevel 1 (
     goto :end
 )
 
-rem Compiling on a network drive is slow: the work files stay on this PC.
+rem A local file, not published, can choose another work folder by setting CARGO_TARGET_DIR.
+if not defined CARGO_TARGET_DIR if exist "tools\local-env.bat" call "tools\local-env.bat"
+rem Compiling on a network drive is slow: by default the work files stay on this PC.
 if not defined CARGO_TARGET_DIR set "CARGO_TARGET_DIR=%LOCALAPPDATA%\turingcheck-build"
 
 echo Building TuringCheck, this can take several minutes...

@@ -26,6 +26,8 @@ $env:CARGO_ENCODED_RUSTFLAGS = @(
     "--remap-path-prefix=$env:USERPROFILE=home",
     '-Clink-arg=/PDBALTPATH:%_PDB%'
 ) -join [char]0x1f
+# The work folder can carry the name of the PC.
+if ($env:CARGO_TARGET_DIR) { $env:CARGO_ENCODED_RUSTFLAGS += "$([char]0x1f)--remap-path-prefix=$env:CARGO_TARGET_DIR=target" }
 
 if (-not $SkipBuild) {
     cargo build --release -p turingcheck -p turingcheck-mcp
