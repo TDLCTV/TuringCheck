@@ -129,7 +129,7 @@ pub(super) fn run(job: &mut Job) -> Res<Option<Out>> {
                 .map(|t| json!({ "file": t.0, "wanted": t.1, "present": instructions::has_pointer(&project.root().join(t.0)) }))
                 .collect();
             // `first` is what the AI reads each time it needs the guide; the details of the light one come after it.
-            let (label, dir) = (project.files_label(), project.dir_name());
+            let (label, dir) = (project.guide_files_label(), project.dir_name());
             let (first, more) = if project.light_guide { instructions::light(&settings, &label, dir) } else { (instructions::text(&settings, &label, dir), String::new()) };
             return Ok(Some(Out::Plain(json!({
                 "file": project.base().join("AI_INSTRUCTIONS.md").to_string_lossy(),

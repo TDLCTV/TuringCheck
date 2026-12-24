@@ -90,7 +90,7 @@ impl Project {
             let text = "# Embedded files of notes are local evidence, not source code\nattachments/\narchive/files/\n";
             io("init", fs::write(&ignore, text))?;
         }
-        instructions::apply(&self.root, self.dir, settings, self.pointers, &self.files_label(), self.light_guide)
+        instructions::apply(&self.root, self.dir, settings, self.pointers, &self.guide_files_label(), self.light_guide)
     }
 
     /// Both the old hidden folder and the new one exist: moves the checklists and the archive that only the old one has,
@@ -139,6 +139,11 @@ impl Project {
     /// Returns the folder of the embedded files as written for an AI: relative inside the project, full path elsewhere.
     pub fn files_label(&self) -> String {
         if self.files == self.base() { self.dir.to_string() } else { self.files.to_string_lossy().replace('\\', "/") }
+    }
+
+    /// Returns the folder of the embedded files as written in the guide, which is shared between PCs: never a path of this PC.
+    pub fn guide_files_label(&self) -> String {
+        if self.files == self.base() { self.dir.to_string() } else { instructions::FILES_FOLDER.to_string() }
     }
 
     /// Fills, once, the version, branch and commit a checklist comes from; returns true if it changed.

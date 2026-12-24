@@ -107,8 +107,12 @@ mentions, or the rules of the journal.
     (short, details)
 }
 
+/// Stands for the folder of the embedded files when it is outside of the project: its path differs on each PC.
+pub const FILES_FOLDER: &str = "<files_folder>";
+
 /// Returns the rules of the full guide, without those added by the user.
 fn rules(settings: &Settings, files: &str, dir: &str) -> String {
+    let elsewhere = if files == FILES_FOLDER { "; `<files_folder>` is outside of the project and differs on each PC (`files_folder` in the answer of `turingcheck_line`)" } else { "" };
     let cleaning = match settings.attachment_policy.as_str() {
         "delete" => "its embedded files are deleted".to_string(),
         "keep_all" => "its embedded files are kept in the archive".to_string(),
@@ -172,7 +176,7 @@ for the line `id`). In a checklist file, each line has:
 - `"status": "failed"` — the user found a problem. Read **every** entry of `notes`:
   the `text`, and each entry of `attachments`. An attachment is an embedded file; its `file` field
   is a path relative to `{files}/` (for example `{files}/attachments/<line-id>/screenshot-….png`);
-  `AI_TODO.md` gives the full path. A screenshot may carry drawings made by the user (circles,
+  `AI_TODO.md` gives the full path{elsewhere}. A screenshot may carry drawings made by the user (circles,
   arrows): they point at what matters. A quotation may mark lines with `>>`. Open each one: `kind: "image"` is a screenshot to look at, `kind: "quote"` is quoted text,
   `kind: "file"` is any other file (log, export, document).
 - A `todo` line that has notes also deserves a read: the user may have left a remark.

@@ -275,6 +275,9 @@ fn embedded_files_follow_the_storage_setting_and_the_old_folder_is_renamed() {
     assert_eq!(env.call("read_attachment", json!({ "file": "attachments/line1/a.txt" }))["text"], "hello");
     let inbox = fs::read_to_string(env.data("AI_TODO.md")).unwrap();
     assert!(inbox.contains(&format!("{}/attachments/line1/a.txt", files.to_string_lossy().replace('\\', "/"))), "the AI gets the full path");
+    let guide = fs::read_to_string(env.data("AI_INSTRUCTIONS.md")).unwrap();
+    let place = files.to_string_lossy().replace('\\', "/");
+    assert!(!guide.contains(&place) && guide.contains("<files_folder>/attachments/"), "the shared guide holds no path of this PC");
 
     // The pointers wait for the answer of the user.
     assert_eq!(out["result"]["ask_pointers"], true);
