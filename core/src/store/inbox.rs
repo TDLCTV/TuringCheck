@@ -26,7 +26,7 @@ pub const INBOXES: [Inbox; 8] = [
     Inbox { id: "zones", version: "0.7.0", branch: "local-history", commit: "0ca5ca8" },
     Inbox { id: "labels", version: "0.11.0", branch: "main", commit: "ee1dc8c" },
     Inbox { id: "complete", version: "0.11.2", branch: "dev", commit: "4166b83" },
-    Inbox { id: "rules", version: "0.11.4", branch: "dev", commit: "" },
+    Inbox { id: "rules", version: "0.11.4", branch: "dev", commit: "28e6b30" },
 ];
 
 /// The list whose parts are chosen by the user.
