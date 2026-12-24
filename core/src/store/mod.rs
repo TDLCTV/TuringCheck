@@ -57,11 +57,11 @@ const MAX_TEXT: usize = 20_000;
 /// Accepted values of the severity of a line (empty: not set).
 pub const SEVERITIES: [&str; 4] = ["", "blocking", "annoying", "cosmetic"];
 
-/// Trims labels, removes empty and repeated ones, and keeps at most 12 labels of 30 characters.
+/// Trims labels, removes empty and repeated ones, and keeps at most 12 labels of 300 characters.
 pub fn clean_tags(tags: &[String]) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
     for t in tags {
-        let t: String = t.trim().trim_start_matches('#').chars().filter(|c| !c.is_control() && *c != ',').take(30).collect();
+        let t: String = t.trim().trim_start_matches('#').chars().filter(|c| !c.is_control()).take(300).collect();
         if !t.is_empty() && !out.iter().any(|o| o.eq_ignore_ascii_case(&t)) && out.len() < 12 {
             out.push(t);
         }

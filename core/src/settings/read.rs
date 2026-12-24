@@ -132,6 +132,7 @@ impl Settings {
             tag_catalog: pick_tags(v),
             module_update: pick_bool(v, "module_update", d.module_update),
             update_asked: pick_bool(v, "update_asked", d.update_asked),
+            nightly_quiet: pick_bool(v, "nightly_quiet", d.nightly_quiet),
             update_auto: pick_bool(v, "update_auto", d.update_auto),
             update_hours: pick_num(v, "update_hours", d.update_hours, 1.0, 8_760.0),
             update_skip: v.get("update_skip").and_then(Value::as_str).filter(|s| s.len() <= 20 && s.chars().all(|c| c.is_ascii_digit() || c == '.')).unwrap_or("").to_string(),

@@ -33,7 +33,7 @@ pub(super) fn pick_tags(v: &Value) -> Vec<TagDef> {
         let Some(name) = crate::store::clean_tags(&[t["name"].as_str().unwrap_or("").to_string()]).pop() else { continue };
         if out.len() < MAX_TAGS && !out.iter().any(|o| o.name.to_lowercase() == name.to_lowercase()) {
             let color = t["color"].as_str().filter(|c| is_hex_color(c)).unwrap_or("#7c6cff").to_lowercase();
-            out.push(TagDef { name, color, quick: t["quick"].as_bool().unwrap_or(true), label: t["label"].as_str().unwrap_or("").trim().chars().take(30).filter(|c| !c.is_control()).collect() });
+            out.push(TagDef { name, color, quick: t["quick"].as_bool().unwrap_or(true), label: t["label"].as_str().unwrap_or("").trim().chars().take(300).filter(|c| !c.is_control()).collect() });
         }
     }
     out

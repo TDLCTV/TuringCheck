@@ -154,6 +154,8 @@ pub struct Settings {
     pub module_update: bool,
     /// True once the user answered whether TuringCheck may look for new versions.
     pub update_asked: bool,
+    /// Nightly versions: shows the warning small and grey, and names the version in the window title.
+    pub nightly_quiet: bool,
     /// Update module: looks by itself, every `update_hours`.
     pub update_auto: bool,
     /// Hours between two looks, 1 to 8760.
@@ -239,6 +241,7 @@ impl Default for Settings {
             tag_catalog: default_tags(),
             module_update: false,
             update_asked: false,
+            nightly_quiet: false,
             update_auto: true,
             update_hours: 24.0,
             update_skip: String::new(),

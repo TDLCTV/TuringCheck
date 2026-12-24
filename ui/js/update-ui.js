@@ -75,7 +75,7 @@ function updateButtonHtml() {
 /** Returns the category "Updates" of the settings. */
 function updateSettings(sw, num) {
   const s = S.config.settings, u = UPD.state;
-  const head = `<div class="card" data-cat="updates"><h2>${esc(t('s_updates'))}</h2>${nightlyHtml(true)}${sw('module_update')}<div class="hint" style="margin:-4px 0 10px">${esc(t('module_update_hint'))}</div>`;
+  const head = `<div class="card" data-cat="updates"><h2>${esc(t('s_updates'))}</h2>${nightlyHtml(true)}${isNightly() ? sw('nightly_quiet') : ''}${sw('module_update')}<div class="hint" style="margin:-4px 0 10px">${esc(t('module_update_hint'))}</div>`;
   const page = `<div class="set"><div class="txt"><small>${esc(t('upd_page_d'))}</small></div><button class="btn small" data-act="upd-page">${esc(t('upd_page'))}</button></div></div>`;
   if (!s.module_update) return head + page;
   const skipped = s.update_skip && u && u.latest && u.latest.version === s.update_skip;

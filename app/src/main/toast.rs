@@ -126,6 +126,14 @@ pub(super) fn set_badge(app: AppHandle, count: u32) {
     }
 }
 
+/// Changes the title of the main window.
+#[tauri::command]
+pub(super) fn set_title(app: AppHandle, title: String) {
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.set_title(&title.chars().take(120).collect::<String>());
+    }
+}
+
 /// Lets Windows show the notifications of a program that was not installed: it only accepts them from a declared name.
 #[cfg(windows)]
 pub(super) fn register_notifications(identifier: &str) {

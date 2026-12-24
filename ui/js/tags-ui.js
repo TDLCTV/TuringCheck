@@ -4,7 +4,9 @@
 
 Object.assign(window.I18N.en, {
   tag_bug: 'Bug', tag_critical: 'Critical', 'tag_to-test': 'To test', 'tag_in-progress': 'In progress', tag_done: 'Done', tag_cosmetic: 'Cosmetic', tag_question: 'Question',
-  tag_remove: 'Remove this label', tag_quick: 'Put a label', tag_other: 'Other labels…', tag_manage: 'Manage the labels…', tag_all: 'All labels', tag_filter: 'Only show what carries this label',
+  tag_new_t: 'New label', tag_new_d: 'Name of the label', tag_edit_t: 'Edit the label', tag_edit_ok: 'Save', tag_here: 'Here only', tag_everywhere: 'Everywhere it is used',
+  tag_global: 'Set as global label', tag_unglobal: 'Remove from the global labels', tag_global_done: '"{name}" is now offered everywhere.',
+  tag_remove: 'Remove this label', tag_quick: 'Put a label', tag_other: 'New label…', tag_manage: 'Manage the labels…', tag_all: 'All labels', tag_filter: 'Only show what carries this label',
   s_tags: 'Labels', cat_tags_d: 'Names and colours of your labels', tm_hint: 'Labels can be put on everything: lines, checklists, sections, notes, files, journal, projects. The AI can use them too.',
   tm_quick: 'In the quick menu', tm_uses: '{n} use(s)', tm_new: 'New label', tm_add: 'Add', tm_unlisted: 'Used but not in the list', tm_color: 'Colour', tm_up: 'Move up',
   tm_del_t: 'Delete the label "{name}"?', tm_del_where: 'Where', tm_del_list: 'From the list only (what carries it keeps it)', tm_del_all: 'From the list and from everything that carries it',
@@ -13,7 +15,9 @@ Object.assign(window.I18N.en, {
 });
 Object.assign(window.I18N.fr, {
   tag_bug: 'Bug', tag_critical: 'Critique', 'tag_to-test': 'À tester', 'tag_in-progress': 'En cours', tag_done: 'Terminé', tag_cosmetic: 'Cosmétique', tag_question: 'Question',
-  tag_remove: 'Retirer cette étiquette', tag_quick: 'Poser une étiquette', tag_other: 'Autres étiquettes…', tag_manage: 'Gérer les étiquettes…', tag_all: 'Toutes les étiquettes', tag_filter: 'Ne montrer que ce qui porte cette étiquette',
+  tag_new_t: 'Nouvelle étiquette', tag_new_d: 'Nom de l\'étiquette', tag_edit_t: 'Modifier l\'étiquette', tag_edit_ok: 'Enregistrer', tag_here: 'Ici seulement', tag_everywhere: 'Partout où elle est utilisée',
+  tag_global: 'Définir en tant que tag global', tag_unglobal: 'Retirer des tags globaux', tag_global_done: '« {name} » est maintenant proposé partout.',
+  tag_remove: 'Retirer cette étiquette', tag_quick: 'Poser une étiquette', tag_other: 'Nouvelle étiquette…', tag_manage: 'Gérer les étiquettes…', tag_all: 'Toutes les étiquettes', tag_filter: 'Ne montrer que ce qui porte cette étiquette',
   s_tags: 'Étiquettes', cat_tags_d: 'Noms et couleurs de vos étiquettes', tm_hint: 'Une étiquette se pose partout : lignes, checklists, catégories, notes, fichiers, journal, projets. L\'IA peut aussi s\'en servir.',
   tm_quick: 'Dans le menu rapide', tm_uses: '{n} utilisation(s)', tm_new: 'Nouvelle étiquette', tm_add: 'Ajouter', tm_unlisted: 'Utilisées mais absentes de la liste', tm_color: 'Couleur', tm_up: 'Monter',
   tm_del_t: 'Supprimer l\'étiquette « {name} » ?', tm_del_where: 'Où', tm_del_list: 'De la liste seulement (ce qui la porte la garde)', tm_del_all: 'De la liste et de tout ce qui la porte',
@@ -139,14 +143,75 @@ function tagMenu(target) {
   ];
 }
 
-/** Asks for the labels as a text: every label of the element, or the ones to add to a selection. */
+/** Asks for one new label and adds it: the labels already there are kept, and the text may hold commas. */
 async function typeTags(target) {
-  const many = !!(target.targets || (target.paths && target.paths.length > 1));
-  const out = await modal({ title: t('tags'), fields: [{ key: 'tags', label: t('tags_hint'), value: many ? '' : tagsOf(target).map(tagName).join(', ') }] });
-  if (!out) return;
-  const list = out.tags.split(',').map(tagFromText).filter(Boolean);
-  await changeTags(target, many ? { add: list } : { tags: list });
+  const out = await modal({ title: t('tag_new_t'), fields: [{ key: 'tag', label: t('tag_new_d') }] });
+  const tag = out && tagFromText(out.tag);
+  if (tag) await changeTags(target, { add: [tag] });
 }
+
+/** Edits a label shown on an element: only there, or everywhere it is used. */
+async function editTag(target, tag) {
+  const out = await modal({ title: t('tag_edit_t'), ok: t('tag_edit_ok'), fields: [{ key: 'tag', label: t('tag_new_d'), value: tagName(tag) }, { key: 'where', label: t('tm_del_where'), value: 'here', options: [['here', t('tag_here')], ['all', t('tag_everywhere')]] }] });
+  if (!out) return;
+  const typed = out.tag.trim();
+  const next = tagFromText(typed);
+  if (!next) return;
+  // A built-in label written another way only changes how it is shown.
+  if (next === tag && TAG_FIRST.includes(tag)) {
+    if (typed !== tagName(tag)) await saveCatalog(S.config.settings.tag_catalog.map((d) => (d.name === tag ? { ...d, label: typed } : d)));
+    return;
+  }
+  if (next === tag) return;
+  if (out.where === 'all') { await replaceTag(tag, next); return; }
+  await changeTags(target, { tags: tagsOf(target).map((x) => (x.toLowerCase() === tag.toLowerCase() ? next : x)) });
+}
+
+/** Puts a label in the global list, offered everywhere by the quick menu. */
+async function makeGlobalTag(name) {
+  const list = S.config.settings.tag_catalog.map((d) => ({ ...d }));
+  const d = list.find((x) => x.name.toLowerCase() === name.toLowerCase());
+  if (d) d.quick = true;
+  else list.push({ name, color: '#7c6cff', quick: true });
+  await saveCatalog(list);
+  toast(t('tag_global_done', { name: tagName(name) }));
+}
+
+/** Returns the right-click menu of one label of an element. */
+function chipMenu(target, tag) {
+  const d = tagDef(tag);
+  return [
+    { label: t('tag_edit_t'), icon: 'edit', fn: () => editTag(target, tag) },
+    d && d.quick
+      ? { label: t('tag_unglobal'), icon: 'x', fn: () => saveCatalog(S.config.settings.tag_catalog.map((x) => (x.name === d.name ? { ...x, quick: false } : x))) }
+      : { label: t('tag_global'), icon: 'plus', fn: () => makeGlobalTag(tag) },
+    { label: t('tag_remove'), icon: 'trash', fn: () => changeTags(target, { remove: [tag] }) },
+  ];
+}
+
+/** Returns the label chip under an event, with what it belongs to; `null` elsewhere or where nothing is changed. */
+function chipAt(e) {
+  const chip = e.target.closest && e.target.closest('.tag[data-tag]');
+  if (!chip || e.target.closest('.tag-x') || e.target.closest('#sidebar') || S.view === 'now' || SEL.on) return null;
+  const target = tagTarget(chip);
+  return target ? { target, tag: chip.dataset.tag } : null;
+}
+
+document.addEventListener('dblclick', (e) => {
+  const hit = chipAt(e);
+  if (!hit) return;
+  e.preventDefault();
+  e.stopPropagation();
+  editTag(hit.target, hit.tag);
+}, true);
+
+document.addEventListener('contextmenu', (e) => {
+  const hit = chipAt(e);
+  if (!hit) return;
+  e.preventDefault();
+  e.stopPropagation();
+  showMenu(e.clientX, e.clientY, chipMenu(hit.target, hit.tag));
+}, true);
 
 /** Returns the entry "Labels" of a right-click menu; it opens the quick menu at the same place. */
 function tagEntry(target) {
@@ -204,10 +269,10 @@ function tagSettings() {
   const other = (TAGS.usage || []).filter((x) => !tagDef(x.name));
   return `<div class="card" data-cat="tags"><h2>${esc(t('s_tags'))}</h2><div class="hint" style="margin:-2px 0 10px">${esc(t('tm_hint'))}</div>
     ${list.map((d, i) => `<div class="set tm-row" data-tm="${i}"><span class="tm-grip" draggable="true" title="${esc(t('tag_drag'))}">⠿</span><input type="color" data-tm-color value="${esc(d.color)}" title="${esc(t('tm_color'))}">
-      <input class="field tm-name" data-tm-name value="${esc(tagName(d.name))}" maxlength="30" spellcheck="false">${count(d.name)}<span class="spacer"></span>
+      <input class="field tm-name" data-tm-name value="${esc(tagName(d.name))}" maxlength="300" spellcheck="false">${count(d.name)}<span class="spacer"></span>
       <label class="tm-quick"><input type="checkbox" data-tm-quick ${d.quick ? 'checked' : ''}> ${esc(t('tm_quick'))}</label>
       <button class="icon-btn up" data-act="tm-up" title="${esc(t('tm_up'))}" ${i ? '' : 'disabled'}>${ICON.chev}</button><button class="icon-btn" data-act="tm-del" title="${esc(t('delete'))}">${ICON.trash}</button></div>`).join('')}
-    <div class="set tm-row"><input type="color" id="tm-color" value="#7c6cff" title="${esc(t('tm_color'))}"><input class="field tm-name" id="tm-new" placeholder="${esc(t('tm_new'))}" maxlength="30" spellcheck="false"><button class="btn small primary" data-act="tm-add">${ICON.plus}${esc(t('tm_add'))}</button><span class="spacer"></span><button class="btn small ghost" data-act="tm-reset">${ICON.undo}${esc(t('tm_reset'))}</button></div>
+    <div class="set tm-row"><input type="color" id="tm-color" value="#7c6cff" title="${esc(t('tm_color'))}"><input class="field tm-name" id="tm-new" placeholder="${esc(t('tm_new'))}" maxlength="300" spellcheck="false"><button class="btn small primary" data-act="tm-add">${ICON.plus}${esc(t('tm_add'))}</button><span class="spacer"></span><button class="btn small ghost" data-act="tm-reset">${ICON.undo}${esc(t('tm_reset'))}</button></div>
     ${other.length ? `<div class="set"><div class="txt"><small>${esc(t('tm_unlisted'))}</small></div>${other.slice(0, 60).map((x) => `<button class="tag add" data-act="tm-list" data-name="${esc(x.name)}">${ICON.plus}${esc(x.name)} · ${x.count}</button>`).join('')}</div>` : ''}</div>`;
 }
 

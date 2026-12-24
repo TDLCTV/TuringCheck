@@ -162,7 +162,7 @@ fn main() {
         )
         .manage(AppState { ctx, smoke_file, shortcuts: Mutex::new(Vec::new()), overlay_open: AtomicBool::new(false), closing: AtomicBool::new(false), previous_window: AtomicIsize::new(0) })
         .invoke_handler(tauri::generate_handler![
-            call, install_update, open_releases, files::pick_folder, files::pick_save, files::pick_export, restart, files::reveal, files::reveal_path, ui_ready, toast::notify, toast::set_badge, shortcuts::restore_focus, shots::capture_screen, shortcuts::apply_shortcuts, widget::toggle_overlay, widget::overlay_fit, widget::overlay_drag, quit, widget::forward_capture, toast::toast_click
+            call, install_update, open_releases, files::pick_folder, files::pick_save, files::pick_export, restart, files::reveal, files::reveal_path, ui_ready, toast::notify, toast::set_badge, toast::set_title, shortcuts::restore_focus, shots::capture_screen, shortcuts::apply_shortcuts, widget::toggle_overlay, widget::overlay_fit, widget::overlay_drag, quit, widget::forward_capture, toast::toast_click
         ])
         .on_window_event(|window, event| {
             if let WindowEvent::CloseRequested { api, .. } = event {
