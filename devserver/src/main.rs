@@ -36,13 +36,18 @@ fn main() {
     for mut request in server.incoming_requests() {
         let url = request.url().split('?').next().unwrap_or("/").to_string();
         if request.method() == &Method::Post && url == "/api" {
-            // The custom header blocks calls coming from other web pages.
-            let trusted = request.headers().iter().any(|h| h.field.equiv("X-TuringCheck"));
+            // The custom header blocks calls coming from other web pages; the names checked block a foreign name
+            // that was made to point at this computer (DNS rebinding).
+            let value = |name: &'static str| request.headers().iter().find(|h| h.field.equiv(name)).map(|h| h.value.as_str().to_ascii_lowercase());
+            let hosts = [format!("127.0.0.1:{port}"), format!("localhost:{port}")];
+            let host_ok = value("Host").is_some_and(|h| hosts.contains(&h));
+            let origin_ok = value("Origin").map_or(true, |o| hosts.iter().any(|h| o == format!("http://{h}")));
+            let trusted = host_ok && origin_ok && value("X-TuringCheck").is_some();
             let mut body = String::new();
             let _ = request.as_reader().read_to_string(&mut body);
             let call: Value = serde_json::from_str(&body).unwrap_or(Value::Null);
             let out = if !trusted {
-                json!({ "error": "forbidden|Missing header" })
+                json!({ "error": "forbidden|Missing header, or request not made to this local address" })
             } else {
                 match dispatch(&ctx, call["cmd"].as_str().unwrap_or(""), &call["args"]) {
                     Ok(v) => json!({ "ok": v }),

@@ -3,6 +3,7 @@
 mod archive;
 mod lines;
 mod projects;
+mod security;
 
 use turingcheck_core::api::{dispatch, Ctx};
 use turingcheck_core::model::ClipContent;

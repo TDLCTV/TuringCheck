@@ -107,10 +107,98 @@ pub(super) fn files_key(path: &str) -> String {
     format!("{}-{}", slugify(&folder_name(path)), stable_hash(&path_key(path)))
 }
 
-/// Lists the places outside of the projects where embedded files can be kept.
+/// Returns the temporary folder of TuringCheck. Where the temporary folder is shared by every user of the computer
+/// (Linux), it is a folder of this user alone (`private_dir`).
+#[cfg(unix)]
+fn private_temp(create: bool) -> Option<PathBuf> {
+    private_dir(&std::env::temp_dir(), create)
+}
+
+/// Returns the folder of this user alone inside a shared folder (`TuringCheck-<uid>`, mode 0700), made when `create` is
+/// true; `None` when it exists and is a link, belongs to someone else, or cannot be closed to the others.
+#[cfg(unix)]
+fn private_dir(shared: &Path, create: bool) -> Option<PathBuf> {
+    use std::os::unix::fs::{DirBuilderExt, MetadataExt, PermissionsExt};
+    extern "C" {
+        fn getuid() -> u32;
+    }
+    // SAFETY: `getuid` takes no argument, always succeeds and touches no memory.
+    let uid = unsafe { getuid() };
+    let dir = shared.join(format!("TuringCheck-{uid}"));
+    if create {
+        let _ = fs::DirBuilder::new().mode(0o700).create(&dir);
+    }
+    let meta = match fs::symlink_metadata(&dir) {
+        Ok(meta) => meta,
+        Err(_) => return (!create).then_some(dir),
+    };
+    if !meta.is_dir() || meta.file_type().is_symlink() || meta.uid() != uid {
+        return None;
+    }
+    if meta.mode() & 0o077 != 0 {
+        fs::set_permissions(&dir, fs::Permissions::from_mode(0o700)).ok()?;
+    }
+    Some(dir)
+}
+
+/// Returns the temporary folder of TuringCheck: on this system the temporary folder already belongs to the user.
+#[cfg(not(unix))]
+fn private_temp(_create: bool) -> Option<PathBuf> {
+    Some(std::env::temp_dir().join("TuringCheck"))
+}
+
+/// Lists the places outside of the projects where embedded files can be kept. The temporary one falls back on the
+/// data folder when it cannot be trusted.
 pub(super) fn files_roots(ctx: &Ctx) -> [PathBuf; 3] {
     let account = location::account_dir().unwrap_or_else(|| ctx.data_dir.clone());
-    [ctx.data_dir.join("files"), account.join("TuringCheck").join("files"), std::env::temp_dir().join("TuringCheck").join("files")]
+    let temp = private_temp(false).map(|d| d.join("files")).unwrap_or_else(|| ctx.data_dir.join("files"));
+    [ctx.data_dir.join("files"), account.join("TuringCheck").join("files"), temp]
+}
+
+/// Writes an existing file or folder one single way, whatever the letters, the links or the network name used to reach it.
+fn real_key(path: &Path) -> Option<String> {
+    fs::canonicalize(path).ok().map(|p| path_key(p.to_string_lossy().trim_end_matches(['\\', '/'])))
+}
+
+/// Returns true when a path written by `real_key` is another one, or is inside it.
+fn within(inner: &str, outer: &str) -> bool {
+    inner == outer || inner.strip_prefix(outer).is_some_and(|rest| rest.starts_with(['\\', '/']))
+}
+
+/// Checks the project folder an assistant names by itself, and returns the path to use for it. It is accepted when it
+/// is one of the `starts` (the folders the assistant was started in) or inside one, a project of the list of
+/// TuringCheck, or a project shown by one of its workspaces: an assistant never makes TuringCheck write in any other folder.
+pub fn allowed_project(ctx: &Ctx, wanted: &str, starts: &[PathBuf]) -> Res<String> {
+    let wanted = tidy_path(wanted);
+    let Some(key) = real_key(Path::new(&wanted)).filter(|_| Path::new(&wanted).is_dir()) else {
+        return err("folder_missing", format!("Folder not found: {wanted}"));
+    };
+    if starts.iter().filter_map(|s| real_key(s)).any(|s| within(&key, &s)) {
+        return Ok(wanted);
+    }
+    let cfg = Config::load(&ctx.data_dir);
+    let same = |p: &String| real_key(Path::new(p)).as_deref() == Some(key.as_str());
+    if let Some(known) = cfg.projects.iter().chain([&cfg.last_project]).find(|p| same(p)) {
+        return Ok(known.clone());
+    }
+    // A workspace is only searched when the folder is inside it: listing one is slow on a network drive.
+    let depth = cfg.settings.workspace_scan_depth as usize;
+    for w in cfg.workspaces.iter().filter(|w| real_key(Path::new(w)).is_some_and(|w| within(&key, &w))) {
+        if let Some(found) = find_projects(Path::new(w), depth).iter().map(|p| p.to_string_lossy().to_string()).find(|p| same(p)) {
+            return Ok(found);
+        }
+    }
+    err("project_refused", format!("`project` refused: {wanted} is not a project known to TuringCheck. Accepted: a project opened in TuringCheck or shown by one of its workspaces, the folder you were started in, or a folder inside it. Leave `project` empty to use the folder you work in, or ask the user to open this folder in TuringCheck first"))
+}
+
+/// Returns true when the file explorer may be opened on a path for the interface: the data folder of TuringCheck, a
+/// folder of embedded files, or something inside a project or a workspace of the list.
+pub fn may_reveal(ctx: &Ctx, path: &Path) -> bool {
+    let Some(key) = real_key(path) else { return false };
+    let cfg = Config::load(&ctx.data_dir);
+    let places = cfg.projects.iter().chain(&cfg.workspaces).chain([&cfg.last_project]).filter(|p| !p.trim().is_empty()).map(PathBuf::from);
+    let allowed = files_roots(ctx).into_iter().chain([ctx.data_dir.clone()]).chain(places).filter_map(|r| real_key(&r)).any(|r| within(&key, &r));
+    allowed
 }
 
 /// Opens a project with the storage place of its embedded files and the answer given about the pointers.
@@ -121,11 +209,16 @@ pub fn open(ctx: &Ctx, cfg: &Config, path: &str) -> Res<Project> {
     let [app, appdata, temp] = files_roots(ctx).map(|r| r.join(&key));
     let account = location::account_dir().unwrap_or_else(|| ctx.data_dir.clone());
     // Where the files were kept under the former name: they are brought back like after a change of setting.
-    let former = [account, std::env::temp_dir()].map(|d| d.join("Checkdeck").join("files").join(&key));
+    // Nothing is ever read from a temporary folder shared by every user of the computer.
+    let mut former = vec![account.join("Checkdeck").join("files").join(&key)];
+    if !cfg!(unix) {
+        former.push(std::env::temp_dir().join("Checkdeck").join("files").join(&key));
+    }
     p.files = match cfg.settings.files_location.as_str() {
         "project" => inside.clone(),
         "appdata" => appdata.clone(),
-        "temp" => temp.clone(),
+        // The folder of this user is made now; when it cannot be trusted, the files stay with the data of TuringCheck.
+        "temp" => private_temp(true).map(|d| d.join("files").join(&key)).unwrap_or_else(|| app.clone()),
         _ => app.clone(),
     };
     p.other_files = vec![inside, app, appdata, temp];
@@ -141,4 +234,29 @@ pub fn open(ctx: &Ctx, cfg: &Config, path: &str) -> Res<Project> {
     p.inbox_cut = cfg.settings.inbox_cut as usize;
     p.rules = cfg.settings.tag_catalog.iter().filter(|t| t.has_rule()).cloned().collect();
     Ok(p)
+}
+
+#[cfg(all(test, unix))]
+mod tests {
+    use super::*;
+    use std::os::unix::fs::PermissionsExt;
+
+    /// The folder of the user in a shared temporary folder is closed to the others, and a link in its place is refused.
+    #[test]
+    fn the_shared_temporary_folder_gets_a_private_folder() {
+        let shared = std::env::temp_dir().join(format!("turingcheck-private-{}", new_id()));
+        fs::create_dir_all(&shared).unwrap();
+        let expected = private_dir(&shared, false).unwrap();
+        assert!(!expected.exists(), "nothing is made before it is needed");
+        let dir = private_dir(&shared, true).unwrap();
+        assert_eq!((dir.clone(), fs::metadata(&dir).unwrap().permissions().mode() & 0o777), (expected, 0o700));
+        fs::set_permissions(&dir, fs::Permissions::from_mode(0o777)).unwrap();
+        assert_eq!(private_dir(&shared, false).map(|d| fs::metadata(d).unwrap().permissions().mode() & 0o777), Some(0o700));
+        fs::remove_dir(&dir).unwrap();
+        let elsewhere = shared.join("elsewhere");
+        fs::create_dir(&elsewhere).unwrap();
+        std::os::unix::fs::symlink(&elsewhere, &dir).unwrap();
+        assert!(private_dir(&shared, true).is_none() && private_dir(&shared, false).is_none());
+        fs::remove_dir_all(shared).unwrap();
+    }
 }

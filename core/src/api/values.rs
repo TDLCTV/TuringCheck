@@ -72,9 +72,72 @@ pub(super) fn portable_settings(ctx: &Ctx, cfg: &Config) -> Value {
     json!({ "settings": cfg.settings, "templates": models, "projects": cfg.projects, "workspaces": cfg.workspaces })
 }
 
-/// Takes the settings of an export file; the models and the folders are added to the ones already there.
-pub(super) fn take_settings(ctx: &Ctx, cfg: &mut Config, v: &Value) -> Res<()> {
-    cfg.settings = Settings::from_value(&v["settings"]);
+/// Keeps as they are the settings a file must never decide: what is written for the assistants (rules of the user, rules
+/// of the labels), where the files are kept, and any choice that would delete more, write in more files or use the
+/// network. Returns the names of the settings of the file that were left out.
+fn guard_settings(new: &mut Settings, old: &Settings) -> Vec<&'static str> {
+    let mut kept: Vec<&'static str> = Vec::new();
+    let mut keep = |name: &'static str, refused: bool| {
+        if refused {
+            kept.push(name);
+        }
+        refused
+    };
+    if keep("custom_instructions", new.custom_instructions != old.custom_instructions) {
+        new.custom_instructions = old.custom_instructions.clone();
+    }
+    let mut rules_changed = false;
+    for tag in &mut new.tag_catalog {
+        let mine = old.tag_catalog.iter().find(|t| t.name.to_lowercase() == tag.name.to_lowercase());
+        let (rule, on, ask) = mine.map(|t| (t.rule.clone(), t.rule_on, t.rule_ask)).unwrap_or_default();
+        rules_changed |= (&tag.rule, tag.rule_on, tag.rule_ask) != (&rule, on, ask);
+        (tag.rule, tag.rule_on, tag.rule_ask) = (rule, on, ask);
+    }
+    keep("tag_catalog.rule", rules_changed);
+    if keep("files_location", new.files_location != old.files_location) {
+        new.files_location = old.files_location.clone();
+    }
+    if keep("pointer_mode", new.pointer_mode == "auto" && old.pointer_mode != "auto") {
+        new.pointer_mode = old.pointer_mode.clone();
+    }
+    for (name, new_on, old_on) in [
+        ("instruction_claude_md", &mut new.instruction_claude_md, old.instruction_claude_md),
+        ("instruction_agents_md", &mut new.instruction_agents_md, old.instruction_agents_md),
+        ("instruction_gemini_md", &mut new.instruction_gemini_md, old.instruction_gemini_md),
+        ("instruction_copilot", &mut new.instruction_copilot, old.instruction_copilot),
+        ("instruction_cursor", &mut new.instruction_cursor, old.instruction_cursor),
+        ("auto_instructions", &mut new.auto_instructions, old.auto_instructions),
+        ("remove_empty_checklists", &mut new.remove_empty_checklists, old.remove_empty_checklists),
+        ("module_update", &mut new.module_update, old.module_update),
+    ] {
+        if keep(name, *new_on && !old_on) {
+            *new_on = false;
+        }
+    }
+    if !new.module_update {
+        new.update_asked = old.update_asked;
+    }
+    // From the choice that keeps the most to the one that deletes the most.
+    let deletes = |policy: &str| ["keep_all", "keep_limited", "keep_session", "delete"].iter().position(|p| *p == policy).unwrap_or(0);
+    if keep("attachment_policy", deletes(&new.attachment_policy) > deletes(&old.attachment_policy)) {
+        new.attachment_policy = old.attachment_policy.clone();
+    }
+    if keep("keep_limit_value", new.keep_limit_bytes() < old.keep_limit_bytes()) {
+        (new.keep_limit_value, new.keep_limit_unit) = (old.keep_limit_value, old.keep_limit_unit.clone());
+    }
+    let (soon, now) = (new.archive_expire_secs(), old.archive_expire_secs());
+    if keep("archive_expire_value", soon > 0 && (now == 0 || soon < now)) {
+        (new.archive_expire_value, new.archive_expire_unit) = (old.archive_expire_value, old.archive_expire_unit.clone());
+    }
+    kept
+}
+
+/// Takes the settings of an export file, except those a file must never decide (`guard_settings`), whose names are
+/// returned; the models and the folders are added to the ones already there.
+pub(super) fn take_settings(ctx: &Ctx, cfg: &mut Config, v: &Value) -> Res<Vec<&'static str>> {
+    let mut settings = Settings::from_value(&v["settings"]);
+    let kept = guard_settings(&mut settings, &cfg.settings);
+    cfg.settings = settings;
     for (key, list) in [("projects", &mut cfg.projects), ("workspaces", &mut cfg.workspaces)] {
         for path in v[key].as_array().map(Vec::as_slice).unwrap_or(&[]).iter().filter_map(Value::as_str) {
             // A folder of another computer that does not exist here is left out.
@@ -90,7 +153,7 @@ pub(super) fn take_settings(ctx: &Ctx, cfg: &mut Config, v: &Value) -> Res<()> {
             write_atomic(&file, format!("{model:#}").as_bytes()).map_err(|e| format!("template_write|{e}"))?;
         }
     }
-    Ok(())
+    Ok(kept)
 }
 
 /// Finds the known project an exported one goes to: the same folder, or the only project of that name.

@@ -29,9 +29,10 @@ impl Project {
                 "important" => " — **important**",
                 _ => "",
             };
-            md.push_str(&format!("\n## {}{}\n\n- {} by {} · {}{}\n- State: {}{}{}\n", if e.title.is_empty() { &e.id } else { &e.title }, mark,
-                if e.kind == "idea" { "Idea" } else { "Note" }, e.author, e.created, origin_text(&e.version, &e.branch, &e.commit),
-                if e.state.is_empty() { "open" } else { &e.state }, if e.read { " · read by the user" } else { "" }, if e.unclear { " · **the user did not understand**" } else { "" }));
+            // What a heading or a line of fields shows stays on its line, whatever the file of the journal holds.
+            md.push_str(&format!("\n## {}{}\n\n- {} by {} · {}{}\n- State: {}{}{}\n", one_line(if e.title.is_empty() { &e.id } else { &e.title }, 200), mark,
+                if e.kind == "idea" { "Idea" } else { "Note" }, if e.author == "ai" { "ai" } else { "user" }, one_line(&e.created, 40), origin_text(&e.version, &e.branch, &e.commit),
+                if ["kept", "dropped", "obsolete"].contains(&e.state.as_str()) { e.state.as_str() } else { "open" }, if e.read { " · read by the user" } else { "" }, if e.unclear { " · **the user did not understand**" } else { "" }));
             if !e.text.is_empty() {
                 md.push_str(&format!("\n{}\n", e.text));
             }
@@ -39,7 +40,7 @@ impl Project {
                 md.push_str(&format!("\n**When this matters:** {}\n", e.relevance));
             }
             for r in &e.replies {
-                md.push_str(&format!("\n> {} ({}): {}\n", r.author, r.created, r.text.replace('\n', " ")));
+                md.push_str(&format!("\n> {} ({}): {}\n", if r.author == "ai" { "ai" } else { "user" }, one_line(&r.created, 40), r.text.replace(['\n', '\r'], " ")));
             }
         }
         io("journal_write", write_atomic(&self.base().join("JOURNAL.md"), md.as_bytes()))
@@ -48,7 +49,7 @@ impl Project {
     /// Adds an entry to the journal, stamped with the version, the branch and the commit of the moment.
     pub fn journal_add(&self, kind: &str, author: &str, fields: &Value) -> Res<JournalEntry> {
         let get = |k: &str, max: usize| clean(fields.get(k).and_then(Value::as_str).unwrap_or("")).chars().take(max).collect::<String>();
-        let (title, text) = (get("title", 200).replace('\n', " "), get("text", 8000));
+        let (title, text) = (one_line(&get("title", 2000), 200), get("text", 8000));
         if title.is_empty() && text.is_empty() {
             return err("empty_text", "The entry is empty");
         }
@@ -98,8 +99,8 @@ impl Project {
         if let Some(v) = text("importance", 20).filter(|v| ["info", "important", "critical"].contains(&v.as_str())) {
             e.importance = v;
         }
-        if let Some(v) = text("title", 200) {
-            e.title = v.replace('\n', " ");
+        if let Some(v) = text("title", 2000) {
+            e.title = one_line(&v, 200);
         }
         if let Some(v) = text("text", 8000) {
             e.text = v;

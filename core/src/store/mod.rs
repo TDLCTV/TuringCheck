@@ -15,7 +15,8 @@ use crate::clip::encode_png;
 use crate::instructions;
 use crate::model::{ArchiveEntry, Attachment, Checklist, ClipContent, Item, Note, Status, JournalEntry};
 use crate::settings::Settings;
-use crate::util::{detect_version, git_head, dir_size, is_safe_id, iso_secs, new_id, now_iso, now_secs, now_stamp, safe_file_name, slugify, today, write_atomic};
+use crate::links::{dir_size, is_child_dir, is_link, is_real_dir, is_real_file, link_below, unlink};
+use crate::util::{detect_version, git_head, is_safe_id, iso_secs, new_id, now_iso, now_secs, now_stamp, one_line, safe_file_name, slugify, today, write_atomic};
 use crate::{err, Res};
 use base64::Engine;
 use serde_json::{json, Value};
@@ -88,10 +89,25 @@ pub fn for_ai(lists: &[Checklist]) -> usize {
     lists.iter().map(|c| c.items.iter().filter(|i| i.status == Status::Failed || (c.mode == "ideas" && i.status == Status::Passed)).count()).sum()
 }
 
+/// Longest title of a checklist, and longest name of a version, a branch or a commit.
+const MAX_TITLE: usize = 300;
+const MAX_ORIGIN: usize = 120;
+
+/// Returns a title made regular: one line, 300 characters at most.
+fn clean_title(title: &str) -> String {
+    one_line(title, MAX_TITLE)
+}
+
+/// Returns a version, a branch or a commit as one short word that cannot close the quotes it is written in.
+fn origin_word(text: &str) -> String {
+    one_line(text, MAX_ORIGIN).replace('`', "'")
+}
+
 /// Returns " Version x · branch y · commit z" for the parts that are known, or an empty text.
 fn origin_text(version: &str, branch: &str, commit: &str) -> String {
     let parts: Vec<String> = [("version", version), ("branch", branch), ("commit", commit)]
         .iter()
+        .map(|p| (p.0, origin_word(p.1)))
         .filter(|p| !p.1.is_empty())
         .map(|p| format!("{} `{}`", p.0, p.1))
         .collect();
@@ -213,8 +229,11 @@ fn normalize(c: &mut Checklist) -> bool {
     changed
 }
 
-/// Moves a folder, copying it when a simple rename is not possible.
+/// Moves a real folder, copying its real files when a simple rename is not possible; a link is refused, never followed.
 fn move_dir(from: &Path, to: &Path) -> std::io::Result<()> {
+    if !is_real_dir(from) || is_link(to) {
+        return Err(std::io::Error::new(std::io::ErrorKind::InvalidInput, "not a real folder"));
+    }
     if let Some(parent) = to.parent() {
         fs::create_dir_all(parent)?;
     }
@@ -223,7 +242,7 @@ fn move_dir(from: &Path, to: &Path) -> std::io::Result<()> {
     }
     fs::create_dir_all(to)?;
     for entry in fs::read_dir(from)?.flatten() {
-        if entry.path().is_file() {
+        if is_real_file(&entry.path()) {
             fs::copy(entry.path(), to.join(entry.file_name()))?;
         }
     }
@@ -236,7 +255,14 @@ fn clean_section(name: &str) -> String {
 }
 
 /// Moves a file, or everything below a folder, to another place, replacing the files already there.
+/// A link met on the way is removed as a link: what it points at is never moved, read or deleted.
 pub(crate) fn move_into(from: &Path, to: &Path) -> std::io::Result<()> {
+    if is_link(from) {
+        return unlink(from);
+    }
+    if is_link(to) {
+        unlink(to)?;
+    }
     if from.is_dir() {
         for entry in fs::read_dir(from)?.flatten() {
             move_into(&entry.path(), &to.join(entry.file_name()))?;
@@ -276,12 +302,27 @@ fn kind_of(name: &str) -> &'static str {
     }
 }
 
-/// Resolves a path relative to the data folder and refuses anything that leaves it.
+/// Resolves a path relative to the data folder and refuses anything that leaves it: by its text (`..`, a full path),
+/// or through a link placed below the data folder.
 pub(crate) fn resolve_inside(base: &Path, relative: &str) -> Res<PathBuf> {
     let rel = Path::new(relative);
     let plain = rel.components().all(|c| matches!(c, std::path::Component::Normal(_)));
-    if relative.is_empty() || !plain || relative.contains(':') {
+    if relative.is_empty() || !plain || relative.contains(':') || relative.chars().any(char::is_control) || relative.split(['/', '\\']).any(|p| !crate::util::is_plain_name(p)) {
         return err("bad_path", "Invalid file path");
     }
-    Ok(base.join(rel))
+    let path = base.join(rel);
+    if link_below(base, &path) {
+        return err("bad_path", "Invalid file path: a link is never followed");
+    }
+    Ok(path)
+}
+
+/// Resolves the path of an embedded file: inside `attachments/` or `archive/files/` only, and never through a link.
+pub(crate) fn resolve_file(base: &Path, relative: &str) -> Res<PathBuf> {
+    let parts: Vec<&str> = relative.split('/').collect();
+    let ours = (parts.len() >= 2 && parts[0] == "attachments") || (parts.len() >= 3 && parts[0] == "archive" && parts[1] == "files");
+    if !ours {
+        return err("bad_path", "Invalid file path");
+    }
+    resolve_inside(base, relative)
 }

@@ -150,6 +150,8 @@ pub fn tokens(text: &str) -> usize {
 struct Source<'a> {
     dir: &'a str,
     files: String,
+    /// Folder of the embedded files, to check the paths read from the checklists.
+    root: &'a Path,
     lists: Vec<Checklist>,
     journal: Vec<JournalEntry>,
     zones: Vec<String>,
@@ -158,9 +160,14 @@ struct Source<'a> {
     find: &'a dyn Fn(&str, usize) -> Option<String>,
 }
 
+/// Puts a text on one line, its line breaks shown as ` / `.
+fn flat(text: &str) -> String {
+    text.trim().replace('\r', "").replace('\n', " / ")
+}
+
 /// Puts a text on one line and cuts it past `max` characters, saying so.
 fn short(text: &str, max: usize) -> String {
-    let line = text.trim().replace('\r', "").replace('\n', " / ");
+    let line = flat(text);
     if line.chars().count() <= max {
         return line;
     }
@@ -240,7 +247,7 @@ fn rank(it: &Item, opt: &InboxOptions) -> u8 {
 
 /// Writes one line that waits for the AI. Its identifier and its text are always there.
 fn line_text(src: &Source, it: &Item, double: bool, why: &str, from: usize, opt: &InboxOptions) -> String {
-    let mut block = format!("\n- `{}` — {}", it.id, it.text.replace('\n', " "));
+    let mut block = format!("\n- `{}` — {}", it.id, it.text.replace(['\n', '\r'], " "));
     if opt.on("why") {
         block.push_str(&format!(" — **{why}**"));
     }
@@ -251,7 +258,7 @@ fn line_text(src: &Source, it: &Item, double: bool, why: &str, from: usize, opt:
         block.push_str(&format!(" — tags: {}", it.tags.join(", ")));
     }
     if opt.on("section") && !it.section.is_empty() {
-        block.push_str(&format!(" — section: {}", it.section));
+        block.push_str(&format!(" — section: {}", one_line(&it.section, 80)));
     }
     if double && opt.on("round") {
         block.push_str(&format!(" (round {})", it.rework + 1));
@@ -268,13 +275,15 @@ fn line_text(src: &Source, it: &Item, double: bool, why: &str, from: usize, opt:
     for n in &it.notes[from..] {
         if opt.on("notes") && !n.text.is_empty() {
             let tags = if !opt.on("note_tags") || n.tags.is_empty() { String::new() } else { format!(" (tags: {})", n.tags.join(", ")) };
-            let text = if opt.note_cut == 0 { n.text.replace('\n', " / ") } else { short(&n.text, opt.note_cut) };
+            let text = if opt.note_cut == 0 { flat(&n.text) } else { short(&n.text, opt.note_cut) };
             block.push_str(&format!("  - note{tags}: {text}\n"));
             mentions(&n.text, &mut seen);
         }
         if opt.on("files") {
-            for a in n.attachments.iter().filter(|a| a.kept) {
-                block.push_str(&format!("  - {}: `{}/{}`\n", a.kind, src.files, a.file));
+            // A path that leaves the folders of the embedded files, or goes through a link, is never given to the AI.
+            for a in n.attachments.iter().filter(|a| a.kept && resolve_file(src.root, &a.file).is_ok()) {
+                let kind = if ["image", "quote"].contains(&a.kind.as_str()) { a.kind.as_str() } else { "file" };
+                block.push_str(&format!("  - {kind}: `{}/{}`\n", src.files, one_line(&a.file, 400).replace('`', "'")));
             }
         }
     }
@@ -282,6 +291,11 @@ fn line_text(src: &Source, it: &Item, double: bool, why: &str, from: usize, opt:
         seen.iter().filter_map(|id| Some((id, (src.find)(id, opt.mention_cut)?))).for_each(|(id, text)| block.push_str(&format!("  - `#{id}` is: {text}\n")));
     }
     block
+}
+
+/// Returns the identifier of a journal entry as one word that cannot close the quotes it is written in.
+fn entry_id(e: &JournalEntry) -> String {
+    one_line(&e.id, 60).replace('`', "'")
 }
 
 /// Writes the part of the journal: what the user did not understand, the ideas he wrote that nobody answered yet, and the
@@ -321,18 +335,18 @@ fn journal_text(src: &Source, opt: &InboxOptions, hidden: &mut usize, used: &mut
     // The text itself, when the title alone was shown.
     let full = |e: &JournalEntry| if opt.on("journal_text") && !e.title.is_empty() && !e.text.trim().is_empty() { format!("  - text: {}\n", short(&e.text, opt.cut)) } else { String::new() };
     for e in &unclear {
-        let last = e.replies.iter().rev().find(|r| r.author == "user").map(|r| format!(" — user: {}", r.text.replace('\n', " "))).unwrap_or_default();
-        out.push_str(&format!("\n- `{}` — note \"{}\" — **the user did not understand it: explain it again in simpler words (reply)**{}\n{}", e.id, e.title, last, full(e)));
+        let last = e.replies.iter().rev().find(|r| r.author == "user").map(|r| format!(" — user: {}", r.text.replace(['\n', '\r'], " "))).unwrap_or_default();
+        out.push_str(&format!("\n- `{}` — note \"{}\" — **the user did not understand it: explain it again in simpler words (reply)**{}\n{}", entry_id(e), one_line(&e.title, 200), last, full(e)));
     }
     for e in &ideas {
-        let name = if e.title.is_empty() { &e.text } else { &e.title };
-        out.push_str(&format!("\n- `{}` — idea of the user: {} — **give your opinion in a reply**\n{}", e.id, name, full(e)));
+        let name = if e.title.is_empty() { flat(&e.text) } else { one_line(&e.title, 200) };
+        out.push_str(&format!("\n- `{}` — idea of the user: {} — **give your opinion in a reply**\n{}", entry_id(e), name, full(e)));
     }
     for (e, rules) in &asked {
         used.extend(rules.iter().map(|r| r.name.clone()));
-        let name = if e.title.is_empty() { &e.text } else { &e.title };
-        let last = e.replies.last().map(|r| format!(" — user: {}", r.text.replace('\n', " "))).unwrap_or_default();
-        out.push_str(&format!("\n- `{}` — journal entry \"{}\" — **follow the rule of its label in a reply**: {}{}\n{}", e.id, short(name, opt.cut), rule_names(rules), last, full(e)));
+        let name = short(if e.title.is_empty() { &e.text } else { &e.title }, opt.cut);
+        let last = e.replies.last().map(|r| format!(" — user: {}", r.text.replace(['\n', '\r'], " "))).unwrap_or_default();
+        out.push_str(&format!("\n- `{}` — journal entry \"{}\" — **follow the rule of its label in a reply**: {}{}\n{}", entry_id(e), name, rule_names(rules), last, full(e)));
     }
     out
 }
@@ -381,7 +395,7 @@ fn list_text(src: &Source, opt: &InboxOptions, notice: bool) -> String {
             continue;
         }
         shown += rows.len();
-        out.push_str(&format!("\n## {}", c.title));
+        out.push_str(&format!("\n## {}", clean_title(&c.title)));
         if opt.on("mode") {
             out.push_str(match c.mode.as_str() { "double" => " (double validation)", "ideas" => " (ideas: only the approved ones are listed)", _ => " (simple)" });
         }
@@ -415,8 +429,10 @@ fn list_text(src: &Source, opt: &InboxOptions, notice: bool) -> String {
     if !rules.is_empty() {
         rules = format!("\n## Rules of the labels\n\nWritten by the user; each line says which ones to follow. When two disagree, the first one named wins. A rule never replaces the agreement of the user for a deletion, a sending or a publication.\n\n{rules}");
     }
-    out = head + &rules + &out;
     let nothing = shown == 0 && journal.is_empty();
+    // What follows was typed by people or read from files of the project: said once, only when there is something.
+    let data_notice = if nothing { String::new() } else { format!("\n{}\n", instructions::DATA_NOTICE) };
+    out = head + &data_notice + &rules + &out;
     if notice && hidden > 0 {
         // What the user turned off is never presented as finished.
         if opt.on("hidden") {
@@ -477,10 +493,10 @@ impl Project {
     /// Says in a few words what a `#` mention points at: a line, an archived line or a journal entry.
     fn mention_text(id: &str, max: usize, lists: &[Checklist], journal: &[JournalEntry], archive: &[ArchiveEntry]) -> Option<String> {
         if let Some((c, it)) = lists.iter().find_map(|c| c.items.iter().find(|i| i.id == id).map(|i| (c, i))) {
-            return Some(format!("line \"{}\" of the checklist \"{}\"", short(&it.text, max), c.title));
+            return Some(format!("line \"{}\" of the checklist \"{}\"", short(&it.text, max), clean_title(&c.title)));
         }
         if let Some(e) = journal.iter().find(|e| e.id == id) {
-            let title = if e.title.is_empty() { String::new() } else { format!("\"{}\": ", e.title) };
+            let title = if e.title.is_empty() { String::new() } else { format!("\"{}\": ", one_line(&e.title, 200)) };
             return Some(format!("journal entry {title}{}", short(&e.text, max)));
         }
         archive.iter().find(|e| e.item.id == id).map(|e| format!("archived line \"{}\"", short(&e.item.text, max)))
@@ -492,15 +508,15 @@ impl Project {
         // The archive is read once, and only when a mention needs it.
         let archive = std::cell::OnceCell::new();
         let find = |id: &str, max: usize| Self::mention_text(id, max, &lists, &journal, &[]).or_else(|| Self::mention_text(id, max, &[], &[], archive.get_or_init(|| self.archive())));
-        let zones = self.zones().iter().filter_map(|z| z["zone"].as_str().filter(|s| !s.is_empty()).map(|s| format!("`{s}`"))).collect();
-        use_it(&Source { dir: self.dir, files: self.files_label(), lists: lists.clone(), journal: journal.clone(), zones, rules: &self.rules, find: &find })
+        let zones = self.zones().iter().filter_map(|z| z["zone"].as_str().map(|s| one_line(s, 40)).filter(|s| !s.is_empty()).map(|s| format!("`{}`", s.replace('`', "'")))).collect();
+        use_it(&Source { dir: self.dir, files: self.files_label(), root: &self.files, lists: lists.clone(), journal: journal.clone(), zones, rules: &self.rules, find: &find })
     }
 
     /// Gives the invented example to `use_it`.
     fn with_example<T>(&self, use_it: impl FnOnce(&Source) -> T) -> T {
         let (lists, journal) = example();
         let find = |id: &str, max: usize| Self::mention_text(id, max, &lists, &journal, &[]);
-        use_it(&Source { dir: self.dir, files: self.files_label(), lists: lists.clone(), journal: journal.clone(), zones: vec!["`export`".into(), "`settings`".into()], rules: &[], find: &find })
+        use_it(&Source { dir: self.dir, files: self.files_label(), root: &self.files, lists: lists.clone(), journal: journal.clone(), zones: vec!["`export`".into(), "`settings`".into()], rules: &[], find: &find })
     }
 
     /// Writes `AI_TODO.md`: the short list of what waits for the AI, so it never has to read every checklist.

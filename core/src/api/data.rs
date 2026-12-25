@@ -56,10 +56,12 @@ pub(super) fn run(ctx: &Ctx, cfg: &mut Config, settings: &Settings, cmd: &str, a
         "import_data" => {
             // Into the project `into`, or each exported project into the known one it matches.
             let mut import = backup::Import::open(arg(args, "file")?)?;
+            // The settings of the file that were left out, because a file must never decide them.
+            let mut kept_settings = Vec::new();
             if args.get("settings").and_then(Value::as_bool).unwrap_or(false) {
                 let v = import.settings();
                 if v.is_object() {
-                    take_settings(ctx, cfg, &v)?;
+                    kept_settings = take_settings(ctx, cfg, &v)?;
                 }
             }
             let listed = import.manifest["projects"].as_array().cloned().unwrap_or_default();
@@ -83,7 +85,7 @@ pub(super) fn run(ctx: &Ctx, cfg: &mut Config, settings: &Settings, cmd: &str, a
                 project.write_inbox()?;
                 done.push(json!({ "name": folder_name(&target), "lists": added.lists, "lines": added.lines, "archived": added.archived, "journal": added.journal, "files": added.files }));
             }
-            return Ok(Some(json!({ "projects": done, "skipped": skipped, "config": config_value(&cfg, ctx) })));
+            return Ok(Some(json!({ "projects": done, "skipped": skipped, "kept_settings": kept_settings, "config": config_value(&cfg, ctx) })));
         }
         "clean_archives" => {
             // At start and at exit: files kept "until TuringCheck closes" go away; the age rule applies to every project.

@@ -45,30 +45,44 @@ impl Project {
     }
 
     /// Deletes an embedded file or a folder of them; it is only put aside while the action can still be undone.
+    /// Only what is inside the folder of the embedded files is touched, and a link is removed without being followed.
     pub(super) fn discard(&self, path: &Path) -> std::io::Result<()> {
+        let inside = path.strip_prefix(&self.files).map(|rest| rest.components().next().is_some()).unwrap_or(false);
+        if !inside || path.parent().is_some_and(|parent| link_below(&self.files, parent)) {
+            return Ok(());
+        }
+        if is_link(path) {
+            return unlink(path);
+        }
         if !path.exists() {
             return Ok(());
         }
         if let (true, Ok(relative)) = (self.undoable, path.strip_prefix(&self.files)) {
-            return move_into(path, &self.files.join(TRASH).join(relative));
+            let aside = self.files.join(TRASH).join(relative);
+            if !link_below(&self.files, &aside) {
+                return move_into(path, &aside);
+            }
         }
         if path.is_dir() { fs::remove_dir_all(path) } else { fs::remove_file(path) }
     }
 
-    /// Erases the files put aside for "undo", in every storage place.
+    /// Erases the files put aside for "undo", in every storage place; a link in their place is left alone.
     pub fn purge_trash(&self) {
         for place in self.other_files.iter().chain([&self.files]) {
-            let _ = fs::remove_dir_all(place.join(TRASH));
+            let trash = place.join(TRASH);
+            if !link_below(place, &trash) {
+                let _ = fs::remove_dir_all(trash);
+            }
         }
     }
 
     /// Renames, or merges into the data folder, the folders left by the former name of the program or by the hidden
-    /// name. A folder of the project that only happens to have one of these names is left alone.
+    /// name. A folder of the project that only happens to have one of these names is left alone, and so is a link.
     pub(super) fn adopt_old_folders(&self) {
         let base = self.base();
         for name in LEGACY_DIRS.iter().copied().chain([HIDDEN_DIR]) {
             let old = self.root.join(name);
-            if name == self.dir || !old.is_dir() || name_taken(&old) {
+            if name == self.dir || !is_real_dir(&old) || name_taken(&old) {
                 continue;
             }
             if base.exists() || fs::rename(&old, &base).is_err() {
@@ -124,10 +138,14 @@ impl Project {
             for sub in [&["attachments"][..], &["archive", "files"][..]] {
                 let from = sub.iter().fold(other.clone(), |p, s| p.join(s));
                 let to = sub.iter().fold(self.files.clone(), |p, s| p.join(s));
+                // A link is never followed: only real folders of this storage place are brought back.
+                if link_below(other, &from) || !is_real_dir(&from) {
+                    continue;
+                }
                 let Ok(found) = fs::read_dir(&from) else { continue };
                 for entry in found.flatten() {
                     let target = to.join(entry.file_name());
-                    if entry.path().is_dir() && !target.exists() {
+                    if is_real_dir(&entry.path()) && !target.exists() && fs::symlink_metadata(&target).is_err() {
                         let _ = move_dir(&entry.path(), &target);
                     }
                 }

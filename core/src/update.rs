@@ -8,7 +8,7 @@ use crate::{err, location, Res};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use std::fs;
-use std::io::{Read, Write};
+use std::io::{Read, Seek, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Mutex, MutexGuard};
@@ -148,6 +148,19 @@ fn newest(list: &Value, current: &str, files: &str, kind: &str) -> Res<Value> {
     found.max_by_key(order).ok_or_else(|| "update_none|No usable version was published".to_string())
 }
 
+/// Checks the file of a version, whether GitHub just described it or it was read again from `update.json`: its name is
+/// the one made for this copy, its address is exactly the one of that name in the release of that version, its
+/// fingerprint is a SHA-256 and its size is plausible. Returns its name, address, fingerprint and size.
+fn checked_file(version: &str, name: Option<&str>, url: Option<&str>, sha: Option<&str>, size: Option<u64>, files: &str, kind: &str) -> Option<(String, String, String, u64)> {
+    let wanted = file_name(version, kind).filter(|_| rank(version).is_some())?;
+    let (url, sha, size) = (url?, sha?.to_lowercase(), size.filter(|s| *s > 0 && *s <= MAX_FILE)?);
+    // The local test server of a debug build is the only address that is not secure.
+    let secure = files.starts_with("https://") || (cfg!(debug_assertions) && files.starts_with("http://127.0.0.1:"));
+    let expected = [format!("{files}v{version}/{wanted}"), format!("{files}{version}/{wanted}")];
+    let right = name == Some(wanted.as_str()) && secure && expected.iter().any(|e| e == url) && sha.len() == 64 && sha.chars().all(|c| c.is_ascii_hexdigit());
+    right.then(|| (wanted, url.to_string(), sha, size))
+}
+
 /// Keeps what matters in the answer of GitHub; the file is left out when it cannot be trusted.
 fn read_release(v: &Value, files: &str, kind: &str) -> Res<Value> {
     let version = v["tag_name"].as_str().unwrap_or("").trim_start_matches('v').to_string();
@@ -157,10 +170,9 @@ fn read_release(v: &Value, files: &str, kind: &str) -> Res<Value> {
     }
     let wanted = file_name(&version, kind);
     let file = v["assets"].as_array().into_iter().flatten().find(|a| a["name"].as_str() == wanted.as_deref() && wanted.is_some()).and_then(|a| {
-        let url = a["browser_download_url"].as_str().filter(|u| u.starts_with(files) && !u.contains(".."))?;
-        let sha = a["digest"].as_str()?.strip_prefix("sha256:").filter(|h| h.len() == 64 && h.chars().all(|c| c.is_ascii_hexdigit()))?;
-        let size = a["size"].as_u64().filter(|s| *s > 0 && *s <= MAX_FILE)?;
-        Some(json!({ "name": wanted, "url": url, "sha256": sha.to_lowercase(), "size": size }))
+        let sha = a["digest"].as_str().and_then(|d| d.strip_prefix("sha256:"));
+        let (name, url, sha, size) = checked_file(&version, a["name"].as_str(), a["browser_download_url"].as_str(), sha, a["size"].as_u64(), files, kind)?;
+        Some(json!({ "name": name, "url": url, "sha256": sha, "size": size }))
     });
     Ok(json!({
         "version": version,
@@ -229,12 +241,23 @@ fn check(data: &Path, settings: &Settings, force: bool) -> Res<()> {
     write_atomic(&data.join("update.json"), format!("{saved:#}").as_bytes()).map_err(|e| format!("config_write|{e}"))
 }
 
-/// Computes the SHA-256 of a file.
-fn hash_file(path: &Path) -> Res<String> {
-    let mut file = fs::File::open(path).map_err(|e| format!("update_file|{e}"))?;
+/// Opens the downloaded file for reading and computes its SHA-256 from that same opening, which is given back at the
+/// start of the file. On Windows nothing can write, rename or delete the file while it stays open: what was checked is
+/// what is used.
+fn open_checked(path: &Path) -> Res<(fs::File, String)> {
+    let mut options = fs::OpenOptions::new();
+    options.read(true);
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::OpenOptionsExt;
+        // FILE_SHARE_READ alone: other programs may read the file, not change it.
+        options.share_mode(1);
+    }
+    let mut file = options.open(path).map_err(|e| format!("update_file|{e}"))?;
     let mut hash = Sha256::new();
     std::io::copy(&mut file, &mut hash).map_err(|e| format!("update_file|{e}"))?;
-    Ok(hex(&hash.finalize()))
+    file.rewind().map_err(|e| format!("update_file|{e}"))?;
+    Ok((file, hex(&hash.finalize())))
 }
 
 /// Writes bytes as hexadecimal text.
@@ -250,14 +273,16 @@ fn download(data: &Path) -> Res<()> {
         return err("update_none", "There is no newer version");
     }
     let (_, files) = source(false);
-    // The saved answer is checked again: the file could have been changed since.
+    // `update.json` is a file anything could have changed since the look: what it says is checked as strictly as a
+    // fresh answer of GitHub.
     let f = &latest["file"];
-    let (Some(name), Some(url), Some(sha), Some(size)) = (file_name(&version, kind()), f["url"].as_str(), f["sha256"].as_str(), f["size"].as_u64()) else {
+    if f.is_null() {
         return err("update_unsafe", "This release has no file that can be verified for this copy of TuringCheck");
-    };
-    if !url.starts_with(&files) || url.contains("..") || sha.len() != 64 || size > MAX_FILE {
-        return err("update_unsafe", "The address of the file is not the expected one");
     }
+    let Some((name, url, sha, size)) = checked_file(&version, f["name"].as_str(), f["url"].as_str(), f["sha256"].as_str(), f["size"].as_u64(), &files, kind()) else {
+        return err("update_unsafe", "The address of the file is not the expected one");
+    };
+    let (url, sha) = (url.as_str(), sha.as_str());
     TOTAL.store(size, Ordering::SeqCst);
     DONE.store(0, Ordering::SeqCst);
     let folder = data.join("updates");
@@ -320,34 +345,39 @@ pub fn install(settings: &Settings) -> Res<Next> {
         return err("module_off", "The update module is off");
     }
     let Some(r) = ready().clone() else { return err("update_none", "No downloaded version") };
-    // The file is checked again: something may have replaced it since the download.
-    if hash_file(&r.file)? != r.sha256 {
+    // The file is checked again, right before it is used: something may have replaced it since the download. It stays
+    // open, closed to any change, until the installer is started or the package is read.
+    let (file, sha) = open_checked(&r.file)?;
+    if sha != r.sha256 || !offered(&r.version, CURRENT) {
+        drop(file);
         *ready() = None;
         let _ = fs::remove_file(&r.file);
         return err("update_unsafe", "The downloaded file was changed: it was deleted");
     }
     if kind() == "installed" {
         std::process::Command::new(&r.file).args(["/SILENT", "/NORESTART", "/RELAUNCH=1"]).spawn().map_err(|e| format!("update_file|{e}"))?;
+        drop(file);
         return Ok(Next::Quit);
     }
     let Some(dir) = location::program_dir().filter(|_| kind() == "portable") else {
         return err("update_none", "This copy of TuringCheck is updated by the system");
     };
-    replace_files(&r.file, &dir)?;
+    replace_files(file, &dir)?;
     *ready() = None;
     Ok(Next::Restart)
 }
 
-/// Replaces the files of a portable copy by those of a zip. Everything is put back when one of them cannot be replaced.
-fn replace_files(zip: &Path, dir: &Path) -> Res<()> {
+/// Replaces the files of a portable copy by those of a zip, read from the opening that was just checked. Everything is
+/// put back when one of them cannot be replaced.
+fn replace_files(zip: fs::File, dir: &Path) -> Res<()> {
     let bad = |e: String| format!("update_file|{e}");
-    let mut archive = zip::ZipArchive::new(fs::File::open(zip).map_err(|e| bad(e.to_string()))?).map_err(|e| bad(e.to_string()))?;
+    let mut archive = zip::ZipArchive::new(zip).map_err(|e| bad(e.to_string()))?;
     let mut names: Vec<PathBuf> = Vec::new();
     let result = (|| -> Res<()> {
         for i in 0..archive.len() {
             let mut entry = archive.by_index(i).map_err(|e| bad(e.to_string()))?;
             // Windows writes `\` in the names of its zip files.
-            let name = entry.name().replace('\\', "/");
+            let name = entry.name().map_err(|e| bad(e.to_string()))?.replace('\\', "/");
             if name.ends_with('/') {
                 continue;
             }
@@ -482,6 +512,51 @@ mod tests {
         assert!(read_release(&json!({ "tag_name": "nightly" }), FILES, "installed").is_err());
     }
 
+    /// What `update.json` says is checked like a fresh answer: another place, release, name or fingerprint is refused.
+    #[test]
+    fn a_changed_update_file_is_refused() {
+        let (name, sha) = ("TuringCheck-9.1.0-setup.exe", "a".repeat(64));
+        let good = format!("{FILES}v9.1.0/{name}");
+        let check = |name: &str, url: &str, sha: &str, size: u64| checked_file("9.1.0", Some(name), Some(url), Some(sha), Some(size), FILES, "installed").is_some();
+        assert!(check(name, &good, &sha, 10) && check(name, &format!("{FILES}9.1.0/{name}"), &sha.to_uppercase(), MAX_FILE));
+        assert!(!check(name, &format!("https://example.com/v9.1.0/{name}"), &sha, 10));
+        assert!(!check(name, &format!("{FILES}v9.1.0/../../../../other/repo/releases/download/v9.1.0/{name}"), &sha, 10));
+        assert!(!check(name, &format!("{FILES}v9.0.0/{name}"), &sha, 10) && !check(name, &format!("{good}?x=1"), &sha, 10));
+        assert!(!check(name, &good.replace("https://", "http://"), &sha, 10));
+        assert!(!check("other.exe", &good, &sha, 10) && !check(name, &good, "abc", 10) && !check(name, &good, &"g".repeat(64), 10));
+        assert!(!check(name, &good, &sha, 0) && !check(name, &good, &sha, MAX_FILE + 1));
+        assert!(checked_file("9.1.0", Some(name), Some(&good), Some(&sha), Some(10), "http://example.com/", "installed").is_none());
+        assert!(checked_file("nine", Some(name), Some(&good), Some(&sha), Some(10), FILES, "installed").is_none());
+        // Nothing is asked to the network for a file that fails the check.
+        let root = std::env::temp_dir().join(format!("turingcheck-update-{}", crate::util::new_id()));
+        fs::create_dir_all(&root).unwrap();
+        let own = file_name("9.1.0", kind()).unwrap_or_default();
+        let saved = json!({ "checked": 1, "latest": { "version": "9.1.0", "file": { "name": own, "url": format!("https://example.com/v9.1.0/{own}"), "sha256": sha, "size": 10 } } });
+        fs::write(root.join("update.json"), saved.to_string()).unwrap();
+        assert!(download(&root).unwrap_err().starts_with("update_unsafe"));
+        assert!(!root.join("updates").exists());
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    /// The fingerprint is computed from the opening that is then used, and on Windows the file cannot change meanwhile.
+    #[test]
+    fn the_checked_file_stays_as_it_was_checked() {
+        let root = std::env::temp_dir().join(format!("turingcheck-update-{}", crate::util::new_id()));
+        fs::create_dir_all(&root).unwrap();
+        let path = root.join("setup.exe");
+        fs::write(&path, "0123456789").unwrap();
+        let (mut file, sha) = open_checked(&path).unwrap();
+        assert_eq!(sha, hex(&Sha256::digest(b"0123456789")));
+        if cfg!(windows) {
+            assert!(fs::write(&path, "changed").is_err() && fs::remove_file(&path).is_err());
+        }
+        let mut text = String::new();
+        file.read_to_string(&mut text).unwrap();
+        assert_eq!(text, "0123456789");
+        drop(file);
+        fs::remove_dir_all(root).unwrap();
+    }
+
     /// Writes a zip with the given files.
     fn package(path: &Path, files: &[(&str, &str)]) {
         let mut zip = zip::ZipWriter::new(fs::File::create(path).unwrap());
@@ -502,11 +577,11 @@ mod tests {
         fs::write(dir.join("TuringCheckData/config.json"), "mine").unwrap();
         let zip = root.join("p.zip");
         package(&zip, &[("TuringCheck.exe", "bad"), ("../outside.txt", "x")]);
-        assert!(replace_files(&zip, &dir).unwrap_err().starts_with("update_unsafe"));
+        assert!(replace_files(fs::File::open(&zip).unwrap(), &dir).unwrap_err().starts_with("update_unsafe"));
         assert_eq!(fs::read_to_string(dir.join("TuringCheck.exe")).unwrap(), "old");
         assert!(!root.join("outside.txt").exists() && !dir.join("TuringCheck.exe.new-update").exists());
         package(&zip, &[("TuringCheck.exe", "new"), ("docs\\MCP.md", "doc")]);
-        replace_files(&zip, &dir).unwrap();
+        replace_files(fs::File::open(&zip).unwrap(), &dir).unwrap();
         assert_eq!(fs::read_to_string(dir.join("TuringCheck.exe")).unwrap(), "new");
         assert_eq!(fs::read_to_string(dir.join("docs/MCP.md")).unwrap(), "doc");
         assert_eq!(fs::read_to_string(dir.join("TuringCheckData/config.json")).unwrap(), "mine");
@@ -525,7 +600,7 @@ mod tests {
         let answer = {
             let assets: Vec<Value> = ["TuringCheck-9.1.0-setup.exe", "TuringCheck-9.1.0-windows-x64.zip"]
                 .iter()
-                .map(|n| json!({ "name": n, "browser_download_url": format!("{base}/download/{n}"), "digest": format!("sha256:{sha}"), "size": 10 }))
+                .map(|n| json!({ "name": n, "browser_download_url": format!("{base}/download/v9.1.0/{n}"), "digest": format!("sha256:{sha}"), "size": 10 }))
                 .collect();
             json!({ "tag_name": "v9.1.0", "body": "News", "assets": assets })
         };

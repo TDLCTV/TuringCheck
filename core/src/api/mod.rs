@@ -10,7 +10,7 @@ mod lines;
 mod places;
 mod values;
 
-pub use find::{open, scan_workspace};
+pub use find::{allowed_project, may_reveal, open, scan_workspace};
 use chat::*;
 use find::*;
 use values::*;

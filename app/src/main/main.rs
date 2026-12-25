@@ -16,7 +16,7 @@ use toast::*;
 use widget::*;
 
 use base64::Engine;
-use turingcheck_core::api::{default_data_dir, dispatch, open, Ctx};
+use turingcheck_core::api::{default_data_dir, dispatch, may_reveal, open, Ctx};
 use turingcheck_core::location::finish_change;
 use turingcheck_core::clip::encode_png;
 use turingcheck_core::settings::Config;
@@ -47,12 +47,18 @@ struct AppState {
     closing: AtomicBool,
     /// Window that was in front when a global shortcut brought TuringCheck forward (0: none).
     previous_window: AtomicIsize,
+    /// Export files written during this session: the only places outside of the data and the projects that can be shown.
+    exports: Mutex<Vec<PathBuf>>,
 }
 
-/// Runs one engine command for the interface.
+/// Runs one engine command for the interface, and remembers the export file it wrote, if any.
 #[tauri::command(async)]
 fn call(state: State<AppState>, cmd: String, args: Value) -> Result<Value, String> {
-    dispatch(&state.ctx, &cmd, &args)
+    let out = dispatch(&state.ctx, &cmd, &args)?;
+    if let Some(file) = out["file"].as_str().filter(|_| cmd == "export_data") {
+        state.exports.lock().unwrap_or_else(|p| p.into_inner()).push(PathBuf::from(file));
+    }
+    Ok(out)
 }
 
 /// Starts the program again, after a change of data folder.
@@ -160,7 +166,7 @@ fn main() {
                 })
                 .build(),
         )
-        .manage(AppState { ctx, smoke_file, shortcuts: Mutex::new(Vec::new()), overlay_open: AtomicBool::new(false), closing: AtomicBool::new(false), previous_window: AtomicIsize::new(0) })
+        .manage(AppState { ctx, smoke_file, shortcuts: Mutex::new(Vec::new()), overlay_open: AtomicBool::new(false), closing: AtomicBool::new(false), previous_window: AtomicIsize::new(0), exports: Mutex::new(Vec::new()) })
         .invoke_handler(tauri::generate_handler![
             call, install_update, open_releases, files::pick_folder, files::pick_save, files::pick_export, restart, files::reveal, files::reveal_path, ui_ready, toast::notify, toast::set_badge, toast::set_title, shortcuts::restore_focus, shots::capture_screen, shortcuts::apply_shortcuts, widget::toggle_overlay, widget::overlay_fit, widget::overlay_drag, quit, widget::forward_capture, toast::toast_click
         ])

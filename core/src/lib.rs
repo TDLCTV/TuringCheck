@@ -7,6 +7,7 @@ pub mod bulk;
 pub mod clip;
 pub mod history;
 pub mod instructions;
+pub mod links;
 pub mod location;
 pub mod model;
 pub mod settings;

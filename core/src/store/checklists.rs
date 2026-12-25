@@ -86,9 +86,9 @@ impl Project {
         (lists, errors)
     }
 
-    /// Creates an empty checklist written by the user.
+    /// Creates an empty checklist; its title is kept on one line of 300 characters at most.
     pub fn create_checklist(&self, title: &str, context: &str, mode: &str, source: &str) -> Res<Checklist> {
-        let title = clean(title);
+        let title = clean_title(title);
         if title.is_empty() {
             return err("empty_text", "The title is empty");
         }
@@ -104,23 +104,23 @@ impl Project {
         Ok(c)
     }
 
-    /// Changes the title, the context and (when given) the kind of a checklist.
+    /// Changes the title (one line), the context and (when given) the kind of a checklist.
     /// A checklist that becomes a list of ideas gets back the lines the user had validated: they wait for the AI as
     /// approved ideas. Returns how many lines came back from the archive.
     pub fn update_checklist(&self, id: &str, title: &str, context: &str, mode: &str, origin: Option<(&str, &str)>) -> Res<usize> {
         let mut c = self.load_checklist(id)?;
-        if clean(title).is_empty() {
+        if clean_title(title).is_empty() {
             return err("empty_text", "The title is empty");
         }
-        c.title = clean(title);
+        c.title = clean_title(title);
         c.context = clean(context);
         let to_ideas = mode == "ideas" && c.mode != "ideas";
         if MODES.contains(&mode) {
             c.mode = mode.into();
         }
         if let Some((version, branch)) = origin {
-            c.version = clean(version).chars().take(60).collect();
-            c.branch = clean(branch).chars().take(120).collect();
+            c.version = one_line(version, 60);
+            c.branch = one_line(branch, 120);
         }
         self.save_checklist(&c)?;
         if to_ideas { self.revive_approved(id) } else { Ok(0) }

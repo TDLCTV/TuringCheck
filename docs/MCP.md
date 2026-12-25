@@ -58,7 +58,7 @@ Nothing to do: the instruction written by TuringCheck tells the assistant to pre
 | `turingcheck_organize` | Moves lines to another checklist, a new one, or another section |
 | `turingcheck_close` | Closes a line: archived, "to confirm" or "to re-test", following your settings |
 
-The project is the folder where the assistant works. It can give another folder with the `project` argument.
+The project is the folder where the assistant works. It can give another folder with the `project` argument, only when that folder is a project known to TuringCheck (opened in the application, or shown by one of its workspaces) or is inside the folder where the assistant works: any other folder is refused.
 
 ## 4. Remove it
 

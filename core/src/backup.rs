@@ -2,7 +2,8 @@
 //! if wanted, the settings. Importing only adds what is missing: nothing already there is replaced or deleted.
 
 use crate::model::{ArchiveEntry, Checklist, Item, JournalEntry};
-use crate::store::{resolve_inside, Project};
+use crate::links::{is_link, is_real_file};
+use crate::store::{resolve_file, resolve_inside, Project};
 use crate::util::{is_safe_id, now_iso};
 use crate::{err, Res};
 use serde::de::DeserializeOwned;
@@ -32,8 +33,11 @@ fn bad<T, E: std::fmt::Display>(code: &str, r: Result<T, E>) -> Res<T> {
     r.map_err(|e| format!("{code}|{e}"))
 }
 
-/// Adds a file, or everything below a folder, to the zip; the files put aside for "undo" stay out.
+/// Adds a file, or everything below a folder, to the zip; the files put aside for "undo" and the links stay out.
 fn put(zip: &mut ZipWriter<File>, path: &Path, name: &str) -> Res<()> {
+    if is_link(path) {
+        return Ok(());
+    }
     if path.is_dir() {
         for entry in bad("export", fs::read_dir(path))?.flatten() {
             let child = entry.file_name().to_string_lossy().to_string();
@@ -127,7 +131,7 @@ impl Import {
     fn extract(&mut self, n: usize, folder: &str, root: &Path) -> Res<usize> {
         let start = format!("projects/{n}/files/");
         let prefix = format!("{start}{folder}/");
-        let names: Vec<String> = self.zip.file_names().filter(|f| f.starts_with(&prefix) && !f.ends_with('/')).map(String::from).collect();
+        let names: Vec<String> = self.zip.file_names().filter_map(Result::ok).filter(|f| f.starts_with(&prefix) && !f.ends_with('/')).map(|f| f.into_owned()).collect();
         let mut done = 0;
         for name in names {
             // A name that would leave the folder is refused.
@@ -153,7 +157,7 @@ impl Import {
         let mut archive = project.archive();
         let mut lines: HashSet<String> = lists.iter().flat_map(|c| &c.items).chain(archive.iter().map(|e| &e.item)).map(|i| i.id.clone()).collect();
         let prefix = format!("projects/{n}/checklists/");
-        let mut names: Vec<String> = self.zip.file_names().filter(|f| f.starts_with(&prefix) && f.ends_with(".json")).map(String::from).collect();
+        let mut names: Vec<String> = self.zip.file_names().filter_map(Result::ok).filter(|f| f.starts_with(&prefix) && f.ends_with(".json")).map(|f| f.into_owned()).collect();
         names.sort();
         for name in names {
             let id = name[prefix.len()..].trim_end_matches(".json").to_string();
@@ -223,9 +227,9 @@ fn read_text(zip: &mut ZipArchive<File>, name: &str) -> Option<String> {
     (size as u64 <= MAX_TEXT).then_some(text)
 }
 
-/// Marks each embedded file of a line as kept only when it is really on the disk.
+/// Marks each embedded file of a line as kept only when it is really on the disk, as a real file of the embedded files.
 fn check_files(item: &mut Item, root: &Path) {
     for a in item.notes.iter_mut().flat_map(|n| n.attachments.iter_mut()) {
-        a.kept = resolve_inside(root, &a.file).map(|p| p.is_file()).unwrap_or(false);
+        a.kept = resolve_file(root, &a.file).map(|p| is_real_file(&p)).unwrap_or(false);
     }
 }

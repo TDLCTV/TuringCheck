@@ -8,11 +8,27 @@ impl Project {
         self.base().join("archive").join("archive.jsonl")
     }
 
-    /// Loads every archived line, oldest first.
+    /// Loads every archived line, oldest first. An identifier that cannot name a folder is replaced by a stable safe
+    /// one, and its line is said to have no files: nothing read from the archive file can then name a path of the disk.
     pub fn archive(&self) -> Vec<ArchiveEntry> {
-        fs::read_to_string(self.archive_file())
+        let mut entries: Vec<ArchiveEntry> = fs::read_to_string(self.archive_file())
             .map(|t| t.lines().filter_map(|l| serde_json::from_str(l).ok()).collect())
-            .unwrap_or_default()
+            .unwrap_or_default();
+        for e in entries.iter_mut().filter(|e| !is_safe_id(&e.id)) {
+            e.id = format!("bad{}", crate::util::stable_hash(&e.id));
+            e.files_kept = false;
+            e.files_bytes = 0;
+            e.item.notes.iter_mut().flat_map(|n| n.attachments.iter_mut()).for_each(|a| a.kept = false);
+        }
+        entries
+    }
+
+    /// Returns the folder of the kept files of an archived line, only when it is a real folder placed directly in
+    /// `archive/files` and its identifier is safe; `None` for anything else, which is then never moved nor deleted.
+    fn entry_dir(&self, id: &str) -> Option<PathBuf> {
+        let files = self.files.join("archive").join("files");
+        let dir = files.join(id);
+        (is_safe_id(id) && is_child_dir(&self.files, &files, &dir)).then_some(dir)
     }
 
     /// Rewrites the whole archive file.
@@ -44,6 +60,10 @@ impl Project {
             ..ArchiveEntry::default()
         };
         let src = self.item_dir(&it.id);
+        if is_link(&src) {
+            // A link in place of the folder of the line is removed, never followed.
+            io("archive_write", unlink(&src))?;
+        }
         let has_files = it.notes.iter().any(|n| !n.attachments.is_empty());
         if settings.attachment_policy == "delete" || !has_files || !src.is_dir() {
             if src.is_dir() {
@@ -52,6 +72,9 @@ impl Project {
             it.notes.iter_mut().flat_map(|n| n.attachments.iter_mut()).for_each(|a| a.kept = false);
         } else {
             let dst = self.files.join("archive").join("files").join(&entry.id);
+            if link_below(&self.files, &dst) || link_below(&self.files, &src) {
+                return err("archive_write", "A link stands in the folder of the embedded files: it is never followed");
+            }
             io("archive_write", move_dir(&src, &dst))?;
             for a in it.notes.iter_mut().flat_map(|n| n.attachments.iter_mut()) {
                 a.file = format!("archive/files/{}/{}", entry.id, a.name);
@@ -93,10 +116,11 @@ impl Project {
             if total <= limit {
                 break;
             }
-            let dir = files.join(&entries[i].id);
-            let size = dir_size(&dir);
-            let _ = fs::remove_dir_all(&dir);
-            total = total.saturating_sub(size);
+            if let Some(dir) = self.entry_dir(&entries[i].id) {
+                let size = dir_size(&dir);
+                let _ = fs::remove_dir_all(&dir);
+                total = total.saturating_sub(size);
+            }
             let e = &mut entries[i];
             e.files_kept = false;
             e.files_bytes = 0;
@@ -116,8 +140,8 @@ impl Project {
             if !all && !old {
                 continue;
             }
-            if is_safe_id(&e.id) {
-                let _ = fs::remove_dir_all(self.files.join("archive").join("files").join(&e.id));
+            if let Some(dir) = self.entry_dir(&e.id) {
+                let _ = fs::remove_dir_all(dir);
             }
             e.files_kept = false;
             e.files_bytes = 0;
@@ -225,11 +249,15 @@ impl Project {
         if !is_safe_id(&item.id) {
             item.id = new_id();
         }
-        if entry.files_kept && is_safe_id(&entry.id) {
-            let src = self.files.join("archive").join("files").join(&entry.id);
-            if src.is_dir() {
+        if entry.files_kept {
+            if let Some(src) = self.entry_dir(&entry.id) {
                 let dst = self.item_dir(&item.id);
-                let _ = fs::remove_dir_all(&dst);
+                if link_below(&self.files, &dst) {
+                    // The link is removed, never followed; a link above it stops the restore.
+                    io("archive_write", unlink(&dst))?;
+                } else {
+                    let _ = fs::remove_dir_all(&dst);
+                }
                 io("archive_write", move_dir(&src, &dst))?;
                 for a in item.notes.iter_mut().flat_map(|n| n.attachments.iter_mut()) {
                     a.file = format!("attachments/{}/{}", item.id, a.name);
@@ -263,8 +291,8 @@ impl Project {
         if entries.len() == before {
             return err("entry_missing", "This archived line no longer exists");
         }
-        if is_safe_id(entry_id) {
-            let _ = self.discard(&self.files.join("archive").join("files").join(entry_id));
+        if let Some(dir) = self.entry_dir(entry_id) {
+            let _ = self.discard(&dir);
         }
         self.save_archive(&entries)
     }

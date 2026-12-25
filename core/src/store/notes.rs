@@ -43,7 +43,7 @@ impl Project {
                 return err("note_missing", "This note no longer exists");
             };
             for a in it.notes.remove(pos).attachments {
-                if let Ok(p) = resolve_inside(&base, &a.file) {
+                if let Ok(p) = resolve_file(&base, &a.file) {
                     let _ = self.discard(&p);
                 }
             }
@@ -67,6 +67,9 @@ impl Project {
             }
         }
         let dir = self.item_dir(item);
+        if link_below(&self.files, &dir) {
+            return err("attach", "A link stands in the folder of the embedded files: it is never followed");
+        }
         io("attach", fs::create_dir_all(&dir))?;
         let max = settings.max_attachment_bytes();
         let mut added: Vec<Attachment> = Vec::new();
@@ -145,7 +148,7 @@ impl Project {
             if n.attachments.len() == before {
                 return err("file_missing", "This file no longer exists");
             }
-            if let Ok(p) = resolve_inside(&base, file) {
+            if let Ok(p) = resolve_file(&base, file) {
                 let _ = self.discard(&p);
             }
             if n.attachments.is_empty() && n.text.trim().is_empty() {
@@ -155,10 +158,11 @@ impl Project {
         })
     }
 
-    /// Returns an embedded file for display: a data URL for pictures, the text for quotations.
+    /// Returns an embedded file for display: a data URL for pictures, the text for quotations. Only a real file of the
+    /// folders of embedded files is read, never one reached through a link.
     pub fn read_attachment(&self, file: &str) -> Res<Value> {
-        let path = resolve_inside(&self.files, file)?;
-        let size = fs::metadata(&path).map(|m| m.len()).map_err(|_| "file_missing|This file no longer exists".to_string())?;
+        let path = resolve_file(&self.files, file)?;
+        let size = fs::symlink_metadata(&path).ok().filter(|m| m.is_file()).map(|m| m.len()).ok_or_else(|| "file_missing|This file no longer exists".to_string())?;
         let lower = file.to_lowercase();
         let mime = [(".png", "image/png"), (".jpg", "image/jpeg"), (".jpeg", "image/jpeg"), (".gif", "image/gif"), (".webp", "image/webp"), (".bmp", "image/bmp")]
             .iter()
@@ -180,8 +184,8 @@ impl Project {
         Ok(json!({ "kind": "text", "text": String::from_utf8_lossy(head).trim_start_matches('\u{feff}'), "truncated": bytes.len() > head.len(), "size": size }))
     }
 
-    /// Returns the absolute path of an embedded file, checked to be inside the project data.
+    /// Returns the absolute path of an embedded file, checked to be inside the folders of embedded files and reached without a link.
     pub fn attachment_path(&self, file: &str) -> Res<PathBuf> {
-        resolve_inside(&self.files, file)
+        resolve_file(&self.files, file)
     }
 }

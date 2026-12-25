@@ -6,32 +6,35 @@
 //! done by the newest version on the disk, the long-lived program is only a relay: for each request it starts
 //! `turingcheck-mcp.exe --worker` (the file beside it, read again each time), which does the job and exits.
 
-use turingcheck_core::api::{default_data_dir, dispatch, Ctx};
+use turingcheck_core::api::{allowed_project, default_data_dir, dispatch, Ctx};
 use serde_json::{json, Value};
 use std::io::{BufRead, Write};
 use std::path::{Path, PathBuf};
 
-/// Returns the project folder: the `project` argument, else the folder the assistant works in
-/// (or the closest parent that already has a `turingcheck` folder).
-fn project_path(args: &Value) -> String {
+/// Returns the project folder: the `project` argument when TuringCheck knows that folder or the assistant was started
+/// in it or above it (an error otherwise), else the folder the assistant works in (or the closest parent that already
+/// has a `turingcheck` folder).
+fn project_path(ctx: &Ctx, args: &Value) -> Result<String, String> {
+    let work = std::env::var("CLAUDE_PROJECT_DIR").ok().filter(|p| !p.trim().is_empty()).map(PathBuf::from);
     if let Some(p) = args.get("project").and_then(Value::as_str).filter(|p| !p.trim().is_empty()) {
-        return p.to_string();
+        let starts: Vec<PathBuf> = work.into_iter().chain(std::env::current_dir().ok()).collect();
+        return allowed_project(ctx, p, &starts);
     }
-    let start = std::env::var("CLAUDE_PROJECT_DIR").map(PathBuf::from).or_else(|_| std::env::current_dir()).unwrap_or_default();
+    let start = work.or_else(|| std::env::current_dir().ok()).unwrap_or_default();
     let mut dir: Option<&Path> = Some(&start);
     while let Some(d) = dir {
         if ["turingcheck", "checkdeck"].iter().any(|n| d.join(n).join("checklists").is_dir()) || d.join(".turingcheck").is_dir() || d.join(".checkdeck").is_dir() {
-            return d.to_string_lossy().to_string();
+            return Ok(d.to_string_lossy().to_string());
         }
         dir = d.parent();
     }
-    start.to_string_lossy().to_string()
+    Ok(start.to_string_lossy().to_string())
 }
 
 /// Describes one tool: its name, what it does, its arguments and the required ones.
 fn tool(name: &str, description: &str, properties: Value, required: &[&str]) -> Value {
     let mut props = properties;
-    props["project"] = json!({ "type": "string", "description": "Project folder. Leave empty to use the folder you are working in." });
+    props["project"] = json!({ "type": "string", "description": "Project folder. Leave empty to use the folder you are working in. Only a project known to TuringCheck, that folder or a folder inside it is accepted." });
     json!({ "name": name, "description": description, "inputSchema": { "type": "object", "properties": props, "required": required } })
 }
 
@@ -88,8 +91,9 @@ fn call_tool(ctx: &Ctx, name: &str, args: &Value) -> Result<String, String> {
     if !input.is_object() {
         input = json!({});
     }
-    input["path"] = json!(project_path(args));
-    let out = dispatch(ctx, command, &input).map_err(|e| e.split('|').nth(1).unwrap_or(&e).to_string())?;
+    let plain = |e: String| e.split('|').nth(1).unwrap_or(&e).to_string();
+    input["path"] = json!(project_path(ctx, args).map_err(plain)?);
+    let out = dispatch(ctx, command, &input).map_err(plain)?;
     // Project commands return the whole state: only the result is useful to the assistant.
     let value = out.get("result").filter(|_| out.get("state").is_some()).unwrap_or(&out);
     Ok(match value {
@@ -144,7 +148,7 @@ fn restart_notice(ctx: &Ctx, args: &Value) -> Option<String> {
     if missing.is_empty() {
         return None;
     }
-    let path = project_path(args);
+    let path = project_path(ctx, args).ok()?;
     let version = env!("CARGO_PKG_VERSION");
     // The version of TuringCheck is part of the title: one entry per update, whatever the version of the project.
     let title = format!("{RESTART_TITLE} (TuringCheck {version})");

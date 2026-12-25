@@ -96,8 +96,14 @@ pub(super) fn reveal(state: State<AppState>, path: String, file: String) -> Resu
     explore(&target)
 }
 
-/// Shows any existing file (a report, for example) in the file explorer.
+/// Shows a file or a folder in the file explorer, only when it is in the data of TuringCheck, in a project or a workspace
+/// of the list, or is an export file written during this session.
 #[tauri::command(async)]
-pub(super) fn reveal_path(file: String) -> Result<(), String> {
-    explore(Path::new(&file))
+pub(super) fn reveal_path(state: State<AppState>, file: String) -> Result<(), String> {
+    let target = Path::new(&file);
+    let exported = state.exports.lock().unwrap_or_else(|p| p.into_inner()).iter().any(|e| e == target);
+    if !exported && !may_reveal(&state.ctx, target) {
+        return Err("reveal|This place is not one of TuringCheck".into());
+    }
+    explore(target)
 }

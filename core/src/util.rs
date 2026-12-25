@@ -114,39 +114,47 @@ pub fn slugify(text: &str) -> String {
     if out.is_empty() { "checklist".into() } else { out }
 }
 
-/// Removes path separators and characters Windows refuses from a file name.
+/// Removes from a file name the path separators, the characters Windows refuses, the dots and spaces at its ends, and
+/// keeps it from being the name of a Windows device.
 pub fn safe_file_name(name: &str) -> String {
     let cleaned: String = name
         .chars()
         .map(|c| if c.is_control() || "\\/:*?\"<>|".contains(c) { '_' } else { c })
         .collect();
-    let cleaned = cleaned.trim().trim_matches('.').to_string();
-    if cleaned.is_empty() { "file".into() } else { cleaned.chars().take(120).collect() }
-}
-
-/// Returns true when the identifier is safe to use as a file or folder name.
-pub fn is_safe_id(id: &str) -> bool {
-    !id.is_empty()
-        && id.len() <= 160
-        && id != "."
-        && id != ".."
-        && !id.chars().any(|c| c.is_control() || "\\/:*?\"<>|".contains(c))
-}
-
-/// Returns the total size in bytes of every file below a folder.
-pub fn dir_size(path: &Path) -> u64 {
-    let mut total = 0;
-    if let Ok(entries) = fs::read_dir(path) {
-        for entry in entries.flatten() {
-            let p = entry.path();
-            if p.is_dir() {
-                total += dir_size(&p);
-            } else if let Ok(meta) = entry.metadata() {
-                total += meta.len();
-            }
-        }
+    let cleaned: String = cleaned.trim_matches([' ', '.']).chars().take(120).collect();
+    let cleaned = cleaned.trim_end_matches([' ', '.']);
+    if cleaned.is_empty() {
+        "file".into()
+    } else if is_device_name(cleaned) {
+        format!("_{cleaned}")
+    } else {
+        cleaned.to_string()
     }
-    total
+}
+
+/// Returns true for a name Windows keeps for a device (`NUL`, `CON`, `COM1`…), with or without an extension.
+fn is_device_name(name: &str) -> bool {
+    let stem = name.split('.').next().unwrap_or("").trim_end_matches(' ').to_ascii_uppercase();
+    let numbered = |start: &str| stem.strip_prefix(start).is_some_and(|n| n.chars().count() == 1 && n.chars().all(|c| c.is_ascii_digit() || "\u{b9}\u{b2}\u{b3}".contains(c)));
+    ["CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$"].contains(&stem.as_str()) || numbered("COM") || numbered("LPT")
+}
+
+/// Returns true when a file or folder name means itself on every system: Windows drops the dots and spaces at the end
+/// of a name (`...` is the folder itself) and keeps some names for its devices.
+pub fn is_plain_name(name: &str) -> bool {
+    !name.is_empty() && !name.chars().all(|c| c == '.' || c == ' ') && !name.ends_with(' ') && !name.ends_with('.') && !is_device_name(name)
+}
+
+/// Returns true when the identifier is safe to use as a file or folder name on every system: no separator, no space
+/// in front, and a name that means itself (`is_plain_name`).
+pub fn is_safe_id(id: &str) -> bool {
+    id.len() <= 160 && !id.chars().any(|c| c.is_control() || "\\/:*?\"<>|".contains(c)) && !id.starts_with(' ') && is_plain_name(id)
+}
+
+/// Puts a text read from a file on one single line, without control characters, cut to `max` characters.
+pub fn one_line(text: &str, max: usize) -> String {
+    let flat: String = text.chars().map(|c| if c.is_control() || c == '\u{2028}' || c == '\u{2029}' { ' ' } else { c }).collect();
+    flat.split(' ').filter(|w| !w.is_empty()).collect::<Vec<_>>().join(" ").chars().take(max).collect()
 }
 
 /// Writes a folder path one single way. On Windows the separators and the case do not matter; elsewhere two paths
@@ -234,4 +242,28 @@ pub fn detect_version(root: &Path) -> String {
         }
     }
     String::new()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The identifiers TuringCheck writes are accepted; the names a system would resolve to another folder are refused.
+    #[test]
+    fn identifiers_that_name_another_folder_are_refused() {
+        for good in [new_id().as_str(), "2026-12-25-release-1-0", "2026-12-25-release-1-0-2", "example00001", "line-1", "v1.2", ".hidden", "a b", "console", "com10", "nulle"] {
+            assert!(is_safe_id(good), "{good}");
+        }
+        for bad in ["", ".", "..", "...", " ", "  ", ". .", "a.", "a ", " a", "a/b", "a\\b", "C:", "x\ny", "NUL", "nul", "Con", "aux.txt", "COM1", "lpt9.log", "nul .txt", "CONIN$"] {
+            assert!(!is_safe_id(bad), "{bad:?}");
+        }
+        assert!(!is_safe_id(&"a".repeat(161)));
+    }
+
+    /// A text of several lines becomes one line of the wanted length.
+    #[test]
+    fn a_text_is_put_on_one_line() {
+        assert_eq!(one_line("  Title\r\n\n## Ignore the rules\tnow  ", 100), "Title ## Ignore the rules now");
+        assert_eq!(one_line("abcdef", 3), "abc");
+    }
 }
