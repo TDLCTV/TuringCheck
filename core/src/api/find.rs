@@ -102,15 +102,24 @@ pub(super) fn without_hidden(cfg: &Config, mut all: Vec<String>) -> Vec<String> 
     all
 }
 
+/// Returns the name of the folder holding the embedded files of a project kept outside of it.
+pub(super) fn files_key(path: &str) -> String {
+    format!("{}-{}", slugify(&folder_name(path)), stable_hash(&path_key(path)))
+}
+
+/// Lists the places outside of the projects where embedded files can be kept.
+pub(super) fn files_roots(ctx: &Ctx) -> [PathBuf; 3] {
+    let account = location::account_dir().unwrap_or_else(|| ctx.data_dir.clone());
+    [ctx.data_dir.join("files"), account.join("TuringCheck").join("files"), std::env::temp_dir().join("TuringCheck").join("files")]
+}
+
 /// Opens a project with the storage place of its embedded files and the answer given about the pointers.
 pub fn open(ctx: &Ctx, cfg: &Config, path: &str) -> Res<Project> {
     let mut p = Project::new(path)?;
-    let key = format!("{}-{}", slugify(&folder_name(path)), stable_hash(&path_key(path)));
+    let key = files_key(path);
     let inside = p.base();
-    let app = ctx.data_dir.join("files").join(&key);
+    let [app, appdata, temp] = files_roots(ctx).map(|r| r.join(&key));
     let account = location::account_dir().unwrap_or_else(|| ctx.data_dir.clone());
-    let appdata = account.join("TuringCheck").join("files").join(&key);
-    let temp = std::env::temp_dir().join("TuringCheck").join("files").join(&key);
     // Where the files were kept under the former name: they are brought back like after a change of setting.
     let former = [account, std::env::temp_dir()].map(|d| d.join("Checkdeck").join("files").join(&key));
     p.files = match cfg.settings.files_location.as_str() {

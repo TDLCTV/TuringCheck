@@ -55,6 +55,7 @@ pub(super) fn config_value(cfg: &Config, ctx: &Ctx) -> Value {
             }).collect::<Vec<_>>(),
         })).collect::<Vec<_>>(),
         "last_project": cfg.last_project,
+        "low_power": cfg.settings.performance == "light" || (cfg.settings.performance == "auto" && cfg!(all(target_os = "linux", any(target_arch = "aarch64", target_arch = "arm")))),
     })
 }
 

@@ -6,6 +6,24 @@ use super::*;
 pub(super) fn run(ctx: &Ctx, cfg: &mut Config, settings: &Settings, cmd: &str, args: &Value) -> Res<Option<Value>> {
     match cmd {
         "get_config" => return Ok(Some(config_value(&cfg, ctx))),
+        "refresh_places" => {
+            // Reads the projects again: renamed and copied folders are followed, new ones prepared if asked.
+            let before = cfg.project_ids.clone();
+            let moved = identity::follow_projects(ctx, cfg);
+            if !moved.is_empty() || before != cfg.project_ids {
+                cfg.save(&ctx.data_dir)?;
+            }
+            for (_, to) in &moved {
+                if let Ok(project) = open(ctx, cfg, to) {
+                    let _ = project.write_inbox();
+                }
+            }
+            let created = if settings.auto_instructions { identity::init_new_projects(ctx, cfg) } else { 0 };
+            let mut out = config_value(cfg, ctx);
+            out["moved"] = json!(moved);
+            out["created"] = json!(created);
+            return Ok(Some(out));
+        }
         "set_settings" => {
             cfg.settings = Settings::from_value(args.get("settings").unwrap_or(&Value::Null));
             cfg.save(&ctx.data_dir)?;

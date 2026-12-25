@@ -25,7 +25,9 @@ async function poll() {
 /** Restarts the timer that looks for changes, at the interval chosen in the settings. */
 function schedulePoll() {
   clearInterval(S.timer);
-  S.timer = setInterval(poll, Math.max(500, S.config.settings.refresh_seconds * 1000));
+  S.timer = setInterval(poll, Math.max(S.config.low_power ? 5000 : 500, S.config.settings.refresh_seconds * 1000));
+  clearInterval(S.placesTimer);
+  S.placesTimer = setInterval(() => { if (!document.hidden && !$('.veil') && !DRAG && !TAG_DRAG) refreshPlaces(); }, S.config.settings.places_seconds * 1000);
 }
 
 /** Connects every mouse, keyboard, clipboard and drop event of the window. */

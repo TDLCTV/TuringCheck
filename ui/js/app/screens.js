@@ -121,7 +121,7 @@ function viewSettings() {
       ${sel('theme', [['dark', t('theme_dark')], ['light', t('theme_light')], ['auto', t('theme_auto')]])}
       <div class="set"><div class="txt">${esc(t('accent'))}</div><input type="color" data-set="accent" value="${esc(s.accent)}"></div>
       <div class="set"><div class="txt">${esc(t('ui_scale'))}<small>${Math.round(s.ui_scale * 100)} %</small></div><input type="range" data-set="ui_scale" data-type="num" min="${b.ui_scale[0]}" max="${b.ui_scale[1]}" step="0.05" value="${s.ui_scale}"></div>
-      ${sw('animations')}${sw('zebra')}</div>
+      ${sw('animations')}${sel('performance', [['auto', t('perf_auto')], ['full', t('perf_full')], ['light', t('perf_light')]])}${sw('zebra')}</div>
     ${layoutSettings(sw, num)}${tagSettings()}
     <div class="card" data-cat="modules"><h2>${esc(t('s_modules'))}</h2><div class="hint" style="margin:-2px 0 10px">${esc(t('modules_hint'))}</div>
       ${modulesHtml(sw)}</div>
@@ -141,11 +141,11 @@ function viewSettings() {
         <select class="field" style="width:110px" data-set="archive_expire_unit"><option value="hours" ${s.archive_expire_unit === 'hours' ? 'selected' : ''}>${esc(t('unit_hours'))}</option><option value="days" ${s.archive_expire_unit === 'days' ? 'selected' : ''}>${esc(t('unit_days'))}</option></select></div>
       ${num('max_attachment_mb')}
       ${sel('quote_extension', [['md', 'Markdown (.md)'], ['txt', 'Text (.txt)']])}</div>
-    <div class="card" data-cat="ai"><h2>${esc(t('s_ai'))}</h2>${sel('pointer_mode', [['ask', t('pm_ask')], ['auto', t('pm_auto')], ['never', t('pm_never')]])}${sel('guide_style', [['full', t('guide_full')], ['light', t('guide_light')]])}${sel('inbox_style', inboxChoices())}${num('inbox_cut')}${sw('instruction_claude_md')}${sw('instruction_agents_md')}${sw('instruction_gemini_md')}${sw('instruction_copilot')}${sw('instruction_cursor')}
+    <div class="card" data-cat="ai"><h2>${esc(t('s_ai'))}</h2>${sel('pointer_mode', [['ask', t('pm_ask')], ['auto', t('pm_auto')], ['never', t('pm_never')]])}${sw('auto_instructions')}${sel('guide_style', [['full', t('guide_full')], ['light', t('guide_light')]])}${sel('inbox_style', inboxChoices())}${num('inbox_cut')}${sw('instruction_claude_md')}${sw('instruction_agents_md')}${sw('instruction_gemini_md')}${sw('instruction_copilot')}${sw('instruction_cursor')}
       <div class="set col"><div class="txt">${esc(t('custom_instructions'))}</div><textarea class="field" rows="3" data-set="custom_instructions" placeholder="${esc(t('custom_ph'))}">${esc(s.custom_instructions)}</textarea></div></div>
     ${extraSettings(sw, sel)}
     ${updateSettings(sw, num)}
-    <div class="card" data-cat="advanced"><h2>${esc(t('s_advanced'))}</h2>${num('refresh_seconds')}${num('workspace_scan_depth')}${sw('restore_session')}</div>
+    <div class="card" data-cat="advanced"><h2>${esc(t('s_advanced'))}</h2>${num('refresh_seconds')}${num('workspace_scan_depth')}${num('places_seconds')}${sw('restore_session')}</div>
     <div><button class="btn danger" data-act="reset-settings">${ICON.undo}${esc(t('reset_defaults'))}</button></div></div>`;
 }
 

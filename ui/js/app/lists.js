@@ -32,7 +32,7 @@ function renderSidebar() {
       <button class="btn" data-act="open-workspace">${ICON.layers}${esc(t('open_workspace'))}</button>
     </div>
     <div class="side-scroll">
-      <div class="side-title">${esc(t('projects'))}</div>
+      <div class="side-title">${esc(t('projects'))}<button class="icon-btn" data-act="refresh-places" title="${esc(t('refresh_places'))}">${ICON.undo}</button></div>
       ${S.config.projects.map((p) => row(p, true)).join('') || `<div class="side-empty">${esc(t('no_projects'))}</div>`}
       ${S.config.workspaces.length ? `<div class="side-title">${esc(t('workspaces'))}</div>` : ''}
       ${S.config.workspaces.map((w) => `<div class="ws ${w.folded ? 'folded' : ''}" data-path="${esc(w.path)}"><div class="ws-name" data-act="ws-fold" title="${esc(w.path)}"><button class="icon-btn ws-chev" aria-expanded="${!w.folded}" title="${esc(t(w.folded ? 'ws_unfold' : 'ws_fold'))}">${ICON.chev}</button><span>${esc(w.name)}</span>${tagsHtml(w.tags)}${w.folded ? foldedBadge(w) : ''}

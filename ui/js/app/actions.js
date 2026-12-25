@@ -60,8 +60,15 @@ function switchProject(state, archive) {
 /** Reads the projects and the workspaces of the left column again, without holding the screen; the settings being changed are left alone. */
 async function refreshPlaces() {
   const folds = X.foldSeq || 0;
-  const next = await api('get_config').catch(() => null);
-  if (next && folds === (X.foldSeq || 0)) Object.assign(S.config, { projects: next.projects, workspaces: next.workspaces, last_project: next.last_project });
+  const next = await api('refresh_places').catch(() => null);
+  if (!next || folds !== (X.foldSeq || 0)) return;
+  const places = (c) => JSON.stringify([c.projects, c.workspaces]);
+  const changed = places(next) !== places(S.config);
+  Object.assign(S.config, { projects: next.projects, workspaces: next.workspaces, last_project: next.last_project });
+  if (changed) renderSidebar();
+  // The project on the screen was renamed: it is followed to its new folder.
+  const move = S.project && next.moved.find(([from]) => from.toLowerCase() === S.project.path.toLowerCase());
+  if (move) await openProject(move[1]);
 }
 
 /**

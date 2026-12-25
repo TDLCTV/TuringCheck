@@ -443,3 +443,35 @@ fn the_list_for_the_ai_is_chosen_for_each_project() {
     assert_eq!(read(), complete);
     assert_eq!(env.fail("set_inbox", json!({ "style": "nothing" })), "bad_argument");
 }
+
+/// A renamed project keeps its place and its notes; a copy of it gets an identity of its own.
+#[test]
+fn renamed_and_copied_projects_are_followed() {
+    let env = Env::new();
+    env.settings(json!({ "files_location": "app", "auto_instructions": true }));
+    let space = env.root.join("space");
+    let first = space.join("alpha");
+    fs::create_dir_all(&first).unwrap();
+    fs::write(first.join("Cargo.toml"), "x").unwrap();
+    let run = |cmd: &str, args: Value| dispatch(&env.ctx, cmd, &args).unwrap();
+    run("add_workspace", json!({ "path": space.to_string_lossy() }));
+    assert_eq!(run("refresh_places", json!({}))["created"], 1);
+    assert!(first.join("turingcheck/AI_INSTRUCTIONS.md").is_file());
+    assert!(first.join("CLAUDE.md").is_file());
+    run("set_place_tags", json!({ "path": first.to_string_lossy(), "tags": ["mine"] }));
+    run("refresh_places", json!({}));
+    let id = fs::read_to_string(first.join("turingcheck/project.id")).unwrap();
+
+    let second = space.join("beta");
+    fs::rename(&first, &second).unwrap();
+    let out = run("refresh_places", json!({}));
+    assert_eq!(out["moved"].as_array().unwrap().len(), 1);
+    assert_eq!(out["workspaces"][0]["projects"][0]["tags"][0], "mine");
+
+    let copy = space.join("copy");
+    fs::create_dir_all(copy.join("turingcheck/checklists")).unwrap();
+    fs::copy(second.join("turingcheck/project.id"), copy.join("turingcheck/project.id")).unwrap();
+    assert_eq!(run("refresh_places", json!({}))["moved"].as_array().unwrap().len(), 0);
+    assert_eq!(fs::read_to_string(second.join("turingcheck/project.id")).unwrap(), id);
+    assert_ne!(fs::read_to_string(copy.join("turingcheck/project.id")).unwrap(), id);
+}

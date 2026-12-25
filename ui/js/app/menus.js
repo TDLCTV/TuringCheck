@@ -146,6 +146,7 @@ async function onAction(el, event) {
   const menuAt = (entries) => { const r = el.getBoundingClientRect(); event.stopPropagation(); showMenu(r.left, r.bottom + 4, entries); };
   switch (name) {
     case 'open-project': { const path = await pickFolder('pick_title_project'); if (path) openProject(path); break; }
+    case 'refresh-places': await refreshPlaces(); refreshBadges(); toast(t('places_refreshed'), { type: 'info' }); break;
     case 'open-workspace': {
       const path = await pickFolder('pick_title_workspace');
       if (!path) break;

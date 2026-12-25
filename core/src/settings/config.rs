@@ -12,6 +12,8 @@ pub struct Config {
     pub projects: Vec<String>,
     pub workspaces: Vec<String>,
     pub last_project: String,
+    /// Identifier last seen in each project folder, to notice the folders renamed or copied.
+    pub project_ids: BTreeMap<String, String>,
     /// Answer given, per project folder, to "add the pointers to CLAUDE.md / AGENTS.md?".
     pub pointer_choice: BTreeMap<String, bool>,
     /// Guide chosen per project folder, `full` or `light`; a project without a choice follows the setting `guide_style`.
@@ -54,6 +56,11 @@ impl Config {
             projects: string_list(v.get("projects")),
             workspaces: string_list(v.get("workspaces")),
             last_project: v.get("last_project").and_then(Value::as_str).unwrap_or("").to_string(),
+            project_ids: v
+                .get("project_ids")
+                .and_then(Value::as_object)
+                .map(|o| o.iter().filter_map(|(k, s)| s.as_str().map(|s| (k.clone(), s.to_string()))).collect())
+                .unwrap_or_default(),
             pointer_choice: v
                 .get("pointer_choice")
                 .and_then(Value::as_object)
@@ -89,6 +96,7 @@ impl Config {
             "projects": self.projects,
             "workspaces": self.workspaces,
             "last_project": self.last_project,
+            "project_ids": self.project_ids,
             "pointer_choice": self.pointer_choice,
             "guide_choice": self.guide_choice,
             "inbox_choice": self.inbox_choice,

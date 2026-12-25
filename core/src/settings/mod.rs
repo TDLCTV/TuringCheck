@@ -58,6 +58,12 @@ pub struct Settings {
     pub confirm_no_note: bool,
     /// Folder depth explored when a workspace is opened, 1 to 6.
     pub workspace_scan_depth: f64,
+    /// Seconds between two looks for new, renamed or copied project folders, 5 to 3600.
+    pub places_seconds: f64,
+    /// Create the AI instruction files of the new projects of the workspaces without opening them.
+    pub auto_instructions: bool,
+    /// `auto` (light on an ARM Linux computer), `full` or `light` interface.
+    pub performance: String,
     /// Where embedded files are stored: `app` (next to the software), `appdata`, `temp` or `project`.
     pub files_location: String,
     /// Pointers in `CLAUDE.md` / `AGENTS.md`: `ask` at the first opening, `auto` or `never`.
@@ -190,6 +196,9 @@ impl Default for Settings {
             confirm_delete: true,
             confirm_no_note: true,
             workspace_scan_depth: 2.0,
+            places_seconds: 30.0,
+            auto_instructions: false,
+            performance: "auto".into(),
             files_location: "app".into(),
             pointer_mode: "ask".into(),
             guide_style: "full".into(),

@@ -226,6 +226,7 @@ function applyAppearance() {
   root.dataset.theme = s.theme === 'auto' ? (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark') : s.theme;
   root.style.setProperty('--accent', s.accent);
   root.style.setProperty('--zoom', s.ui_scale);
-  root.classList.toggle('no-anim', !s.animations);
+  root.classList.toggle('no-anim', !s.animations || !!S.config.low_power);
+  root.classList.toggle('lite', !!S.config.low_power);
   applyLayout();
 }

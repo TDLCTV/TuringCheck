@@ -2,6 +2,9 @@
 
 ## 0.11.4 — 2026-12-23
 
+- **New, renamed and copied projects**: the left column looks for them by itself and has a refresh button. A renamed project keeps its labels, choices and embedded files; a copy gets its own.
+- **AI instruction files of new projects**: an option, off by default, creates them for the projects of the workspaces without opening them.
+- **Light interface** for small computers (no blur, no animation, fewer checks), chosen by itself on an ARM Linux computer.
 - **Rules of the labels**: a label can carry a rule written by the user, which can be turned off. The AI finds the active rules in its guide and, in `AI_TODO.md`, beside the lines concerned. A label on a checklist counts for all its lines and comes first. A rule can also give the element to the AI until it has answered. The built-in labels never carry a rule. A new label, "Details wanted", comes with its rule.
 - **Whole checklists**: the right-click menu of a checklist, or of several, validates, ignores, abandons or resets all their lines, with one undo. It replaces "Archive every line".
 - **Workspaces** fold and unfold in the left column; once folded, their name shows the total of the lines waiting.
