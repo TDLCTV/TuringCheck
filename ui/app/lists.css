@@ -138,3 +138,8 @@ textarea.field { height: auto; padding: 10px 12px; resize: vertical; min-height:
 
 /* A project of the left column that would receive what is being dragged. */
 .proj.drop-proj { outline: 2px dashed var(--accent); outline-offset: -2px; background: color-mix(in srgb, var(--accent), transparent 80%); }
+
+/* A note not written on the disk yet, and the sign shown while a slow action is being saved. */
+.note.sending { opacity: .6; }
+#saving { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 60; padding: 6px 14px; border-radius: 10px; font-size: 13px; background: var(--bg-2); border: 1px solid var(--line-2); pointer-events: none; }
+#saving[hidden] { display: none; }

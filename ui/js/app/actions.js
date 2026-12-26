@@ -211,12 +211,26 @@ async function addNote(ctx) {
   const pend = pendingNote(ctx.checklist, ctx.item);
   if (!text && !pend && S.view === 'quick' && X.quick.pin === ctx.item) return quickNoNote('nonote', ctx);
   if (!text && !pend) return openItem(ctx);
-  // The files pasted while writing and the text become one single note.
-  if (text && pend && !(await act('update_note', { checklist: ctx.checklist, item: ctx.item, note: pend.id, text }))) return;
-  if (text && !pend && !(await act('add_note', { checklist: ctx.checklist, item: ctx.item, text }))) return;
-  delete S.pending[ctx.item];
-  if (S.view === 'quick') { S.drafts[key] = ''; toast(t('note_added'), { id: 'note' }); return quickAfterNote(); }
+  // The field is emptied at once, and the note shown as being saved: the user goes on without waiting. The session keeps
+  // the text until it is really written.
   S.drafts[key] = '';
+  if (text) {
+    S.sending[key] = text;
+    $$('[data-draft]').filter((x) => x.dataset.draft === key).forEach((x) => { x.value = ''; });
+    const row = $$('#main .item[data-item]').find((x) => x.dataset.item === ctx.item), notes = row && $('.notes', row);
+    if (notes && !pend) notes.insertAdjacentHTML('beforeend', `<div class="note sending"><div class="note-head">${ICON.note}<b>${esc(t('by_user'))}</b><time>${esc(t('saving'))}</time></div><div class="pre">${esc(text)}</div></div>`);
+  }
+  // The files pasted while writing and the text become one single note.
+  const saved = !text || (pend ? await act('update_note', { checklist: ctx.checklist, item: ctx.item, note: pend.id, text }) : await act('add_note', { checklist: ctx.checklist, item: ctx.item, text }));
+  delete S.sending[key];
+  if (!saved) {
+    // A refused note comes back in its field, before what was typed since.
+    S.drafts[key] = [text, S.drafts[key]].filter(Boolean).join('\n');
+    render();
+    return;
+  }
+  delete S.pending[ctx.item];
+  if (S.view === 'quick') { toast(t('note_added'), { id: 'note' }); return quickAfterNote(); }
   render();
   toast(t('note_added'), { id: 'note' });
 }

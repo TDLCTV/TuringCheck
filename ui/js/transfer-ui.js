@@ -3,14 +3,14 @@
 'use strict';
 
 Object.assign(window.I18N.en, {
-  tr_other: 'Another project…', tr_send: 'Move to another project…', tr_none: 'No other project in the left column', tr_moved: '{n} moved to {p}', tr_copied: '{n} copied to {p}', tr_skipped: '{s} left as they were',
+  saving: 'Saving…', tr_other: 'Another project…', tr_send: 'Move to another project…', tr_none: 'No other project in the left column', tr_moved: '{n} moved to {p}', tr_copied: '{n} copied to {p}', tr_skipped: '{s} left as they were',
   tr_copy: 'Copy', tr_cut: 'Cut', tr_paste: 'Paste', tr_paste_here: 'Paste here ({n})', tr_paste_lists: 'Paste the checklist(s) ({n})', tr_clip: '{n} copied: Ctrl+V to paste', tr_clip_cut: '{n} cut: they move when you paste them with Ctrl+V', tr_suffix: '(copy)', tr_same: 'Already here', tr_new: 'New checklist for these lines',
   hk_copy: 'Copy, cut and paste lines or checklists', u_transfer: 'move or copy', u_mark_all: 'marks on the whole project', err_same_place: 'These checklists are already in this project',
   ma_title: 'Mark the whole project', ma_seen: 'Mark every line as seen', ma_passed: 'Validate every line', ma_failed: 'Mark every line as a problem', ma_ignore: 'Ignore every line', ma_abandon: 'Abandon every line', ma_todo: 'Put every line back "to test"',
   ma_read: 'Journal: mark everything as read', ma_unread: 'Journal: mark everything as not read', ma_obsolete: 'Journal: no note applies any more', ma_q: '{what}: the whole project "{p}"?', ma_none: 'Nothing to change', whole_seen: 'Mark the whole checklist as seen', whole_fail: 'Mark the whole checklist as a problem',
 });
 Object.assign(window.I18N.fr, {
-  tr_other: 'Un autre projet…', tr_send: 'Déplacer vers un autre projet…', tr_none: 'Aucun autre projet dans la colonne de gauche', tr_moved: '{n} déplacée(s) vers {p}', tr_copied: '{n} copiée(s) vers {p}', tr_skipped: '{s} laissée(s) telles quelles',
+  saving: 'Enregistrement…', tr_other: 'Un autre projet…', tr_send: 'Déplacer vers un autre projet…', tr_none: 'Aucun autre projet dans la colonne de gauche', tr_moved: '{n} déplacée(s) vers {p}', tr_copied: '{n} copiée(s) vers {p}', tr_skipped: '{s} laissée(s) telles quelles',
   tr_copy: 'Copier', tr_cut: 'Couper', tr_paste: 'Coller', tr_paste_here: 'Coller ici ({n})', tr_paste_lists: 'Coller la ou les checklists ({n})', tr_clip: '{n} copiée(s) : Ctrl+V pour coller', tr_clip_cut: '{n} coupée(s) : déplacées quand vous les collez avec Ctrl+V', tr_suffix: '(copie)', tr_same: 'Déjà ici', tr_new: 'Nouvelle checklist pour ces lignes',
   hk_copy: 'Copier, couper et coller des lignes ou des checklists', u_transfer: 'déplacement ou copie', u_mark_all: 'marquage de tout le projet', err_same_place: 'Ces checklists sont déjà dans ce projet',
   ma_title: 'Marquer tout le projet', ma_seen: 'Marquer toutes les lignes comme vues', ma_passed: 'Valider toutes les lignes', ma_failed: 'Marquer toutes les lignes en problème', ma_ignore: 'Ignorer toutes les lignes', ma_abandon: 'Abandonner toutes les lignes', ma_todo: 'Remettre toutes les lignes « à tester »',

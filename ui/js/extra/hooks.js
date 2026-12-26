@@ -159,8 +159,8 @@ function initExtras() {
     // The window asks before it closes: what is being written is saved first.
     if (T && T.event) T.event.listen('closing', async () => { await saveSession(); T.core.invoke('quit').catch(() => {}); });
     // In the program the tick comes from the engine; in a browser a timer is enough.
-    if (T && T.event) T.event.listen('watch', () => watchProjects());
-    else setInterval(watchProjects, 1000);
+    if (T && T.event) T.event.listen('watch', () => background('watch', watchProjects));
+    else setInterval(() => background('watch', watchProjects), 1000);
     watchProjects();
   }
 }

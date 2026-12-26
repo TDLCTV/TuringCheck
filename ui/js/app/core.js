@@ -11,7 +11,7 @@ const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
 const S = {
   config: null, project: null, view: 'tests', filter: 'all', search: '', lang: 'en',
   open: new Set(), closed: new Set(), closedSecs: new Set(), seen: new Set(), openEntries: new Set(),
-  active: null, archive: [], ai: null, drafts: {}, pending: {}, files: new Map(), counts: {}, pill: null, timer: 0,
+  active: null, archive: [], ai: null, drafts: {}, sending: {}, pending: {}, files: new Map(), counts: {}, pill: null, timer: 0,
 };
 
 /** Wraps the drawing of an icon in its SVG element. */
@@ -98,8 +98,58 @@ function errText(error) {
   return window.I18N.en[key] ? t(key) : (message || code);
 }
 
-/** Runs a command on the open project, refreshes the state and shows any error. */
-async function act(cmd, args = {}) {
+/** The actions sent and not answered yet, and the last one sent: a busy computer may take seconds to answer. */
+const SENT = { count: 0, last: null, timer: 0 };
+
+/** Says that an action is still being saved, once it has lasted a moment; hides it when everything is answered. */
+function showSaving() {
+  clearTimeout(SENT.timer);
+  const el = $('#saving');
+  if (!el) return;
+  if (!SENT.count) { el.hidden = true; return; }
+  SENT.timer = setTimeout(() => { setText(el, t('saving')); el.hidden = false; }, 400);
+}
+
+/**
+ * Runs a command on the open project, refreshes the state and shows any error. The same action asked again before its
+ * answer (a second click on a slow computer) is not sent twice: both wait for the same answer.
+ */
+function act(cmd, args = {}) {
+  const key = JSON.stringify([S.project.path, cmd, args]);
+  if (SENT.last && SENT.last.key === key && !['undo', 'redo'].includes(cmd)) return SENT.last.answer;
+  SENT.count++;
+  if (SENT.count === 1) showSaving();
+  const mine = { key };
+  mine.answer = actOnce(cmd, args).finally(() => {
+    SENT.count--;
+    if (SENT.last === mine) SENT.last = null;
+    if (!SENT.count) showSaving();
+  });
+  SENT.last = mine;
+  return mine.answer;
+}
+
+/** What each background check is doing, by name. */
+const BACK = {};
+
+/**
+ * Runs a check of the background: never two at once, never while an action of the user waits, and after a slow one a
+ * rest of four times its length. Checks that pile up would make every action wait behind them.
+ */
+async function background(name, work) {
+  const b = BACK[name] = BACK[name] || { busy: false, until: 0 };
+  if (b.busy || SENT.count || Date.now() < b.until) return;
+  b.busy = true;
+  const at = Date.now();
+  try { await work(); } finally {
+    const took = Date.now() - at;
+    b.busy = false;
+    b.until = took > 500 ? Date.now() + Math.min(took * 4, 60000) : 0;
+  }
+}
+
+/** Sends one command about the open project and keeps the state it returns. */
+async function actOnce(cmd, args) {
   const path = S.project.path;
   try {
     X.actSeq = (X.actSeq || 0) + 1;

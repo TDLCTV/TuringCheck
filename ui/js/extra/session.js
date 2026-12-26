@@ -8,7 +8,7 @@ function sessionData() {
   const key = field && field.dataset ? field.dataset.draft || '' : '';
   return {
     path: S.project ? S.project.path : '', view: S.view, filter: S.filter, search: S.search, origin: S.origin || '', tag: S.tag || '', archTab: X.archTab, journal: J.filter, projView: X.projView, open: [...S.open], closed: [...S.closed], closedSecs: [...S.closedSecs], openEntries: [...S.openEntries],
-    drafts: S.drafts, pending: S.pending, active: S.active, scroll: view ? view.scrollTop : 0, focus: key, caret: key ? [field.selectionStart, field.selectionEnd] : null,
+    drafts: { ...S.drafts, ...S.sending }, pending: S.pending, active: S.active, scroll: view ? view.scrollTop : 0, focus: key, caret: key ? [field.selectionStart, field.selectionEnd] : null,
     quick: { id: X.quick.id, note: X.quick.note, pin: X.quick.pin },
   };
 }
@@ -130,7 +130,13 @@ function foldedBadge(w) {
 
 /** Counts the lines to test in every project, then updates the left column, the title and the taskbar icon. */
 async function refreshBadges() {
-  try { X.badges = await api('get_counts'); } catch { return; }
+  // Asked again while counting: one more count at the end is enough, however many were asked.
+  if (refreshBadges.busy) { refreshBadges.again = true; return; }
+  refreshBadges.busy = true;
+  try { X.badges = await api('get_counts'); } catch { return; } finally {
+    refreshBadges.busy = false;
+    if (refreshBadges.again) { refreshBadges.again = false; setTimeout(refreshBadges, 500); }
+  }
   if (X.overlay) return;
   renderSidebar();
   // The number counts the open project only, unless the settings ask for every project.

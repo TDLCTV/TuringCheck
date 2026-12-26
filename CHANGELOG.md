@@ -8,6 +8,7 @@
 - **Whole project**: a right click on a project, on the Checklists or Journal tab, or on the empty part of these screens marks everything as seen, validated, problem, ignored, abandoned, read or no longer valid. The menu of a checklist also has "problem" and "seen".
 - **"Checklists"** is the new name of the "Tests" tab.
 - **Notes on a line to confirm** (double validation) are given to the AI until it answers.
+- **Busy computer**: a second click no longer adds the same note twice, a note shows at once while it is saved, and the background checks no longer pile up in front of the actions of the user.
 - **Speed**: the Help screen measures the disk, the drawing and the images per second, to find what makes the interface slow.
 - **Security**: an archive or a checklist coming from someone else can no longer name a folder outside of its own data; links are never followed; the folder an assistant may use is limited.
 - **New, renamed and copied projects**: the left column looks for them by itself and has a refresh button. A renamed project keeps its labels, choices and embedded files; a copy gets its own.
