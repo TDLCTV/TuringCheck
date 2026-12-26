@@ -16,7 +16,7 @@ use find::*;
 use values::*;
 use crate::model::{ClipContent, Status};
 use crate::settings::{Config, Settings};
-use crate::store::{clean_tags, name_taken, waiting, Project, DIR, MARKERS, HIDDEN_DIR, LEGACY_DIRS};
+use crate::store::{clean_tags, name_taken, waiting, Project, Route, DIR, MARKERS, HIDDEN_DIR, LEGACY_DIRS};
 use crate::util::{is_safe_id, path_key, new_id, slugify, stable_hash, write_atomic};
 use base64::Engine;
 use crate::{backup, bulk, clip, err, history, instructions, location, update, Res};
@@ -131,6 +131,9 @@ pub fn dispatch(ctx: &Ctx, cmd: &str, args: &Value) -> Res<Value> {
     };
     if let Some(before) = before {
         history::record(&project, cmd, &before, limit);
+        if let Some(mark) = result["mark"].as_str().filter(|m| cmd == "transfer" && !m.is_empty()) {
+            history::tie(&project, cmd, result["to_path"].as_str().unwrap_or(""), mark);
+        }
     }
     project.write_inbox()?;
     let mut state = project.state();

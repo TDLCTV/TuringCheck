@@ -8,7 +8,7 @@ use crate::{err, Res};
 use serde_json::{json, Value};
 
 /// Most things one group can hold.
-const MAX_TARGETS: usize = 5_000;
+pub const MAX_TARGETS: usize = 5_000;
 
 /// Reads a list of texts from the arguments of a command.
 pub fn texts(args: &Value, key: &str) -> Vec<String> {
@@ -167,6 +167,50 @@ pub fn status_of(word: &str) -> Res<Status> {
         "review" => Status::Review,
         other => return err("bad_status", format!("Unknown status: {other}")),
     })
+}
+
+/// Marks everything a project holds at once: its lines (`seen`, `passed`, `failed`, `todo`, `ignore`, `abandon`) or its
+/// journal (`read`, `unread`, `obsolete`). Returns how many elements changed.
+pub fn mark_all(project: &Project, what: &str, settings: &Settings) -> Res<Value> {
+    if ["read", "unread", "obsolete"].contains(&what) {
+        let mut all = project.journal();
+        let mut done = 0;
+        for e in &mut all {
+            let hit = match what {
+                "obsolete" => e.kind == "note" && e.state != "obsolete",
+                _ => e.read != (what == "read"),
+            };
+            if hit {
+                if what == "obsolete" { e.state = "obsolete".into() } else { e.read = what == "read" }
+                e.updated = crate::util::now_iso();
+                done += 1;
+            }
+        }
+        if done > 0 {
+            project.save_journal(&all)?;
+        }
+        return Ok(json!({ "done": done, "skipped": 0 }));
+    }
+    let lists = project.load_checklists().0;
+    if what == "seen" {
+        let mut done = 0;
+        for c in &lists {
+            done += project.mark_seen(&c.id, None)?;
+        }
+        return Ok(json!({ "done": done, "skipped": 0 }));
+    }
+    let action = match what {
+        "passed" | "failed" | "todo" => "status",
+        "ignore" | "abandon" => what,
+        _ => return err("bad_argument", format!("Unknown mark: {what}")),
+    };
+    // A line already in the state asked for is left alone: a new problem would be counted, a confirmation taken back.
+    let there = |s: Status| status_of(what).is_ok_and(|w| w == s);
+    let targets: Vec<Value> = lists.iter().filter(|c| what != "failed" || c.mode != "ideas").flat_map(|c| c.items.iter().filter(|i| action != "status" || !there(i.status)).map(|i| json!({ "checklist": c.id, "item": i.id }))).collect();
+    if targets.is_empty() {
+        return Ok(json!({ "done": 0, "skipped": 0 }));
+    }
+    run(project, &json!({ "action": action, "status": what, "targets": targets }), settings, "user")
 }
 
 /// Runs one action on every target. A target that no longer exists is skipped and counted; the group only fails when

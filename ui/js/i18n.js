@@ -3,7 +3,7 @@ window.I18N = {
   en: {
     open_project: 'Open a project', open_workspace: 'Open a workspace', projects: 'Projects', workspaces: 'Workspaces',
     settings: 'Settings', no_projects: 'No project yet', remove_from_list: 'Remove from the list', missing: 'folder not found',
-    tab_tests: 'Tests', tab_archive: 'Archive', tab_ai: 'AI instruction',
+    tab_tests: 'Checklists', tab_archive: 'Archive', tab_ai: 'AI instruction',
     welcome_title: 'Manual tests, shared with your AI',
     welcome_text: 'Open a project or a workspace. TuringCheck creates its files inside the project, together with an instruction that tells AI assistants to prepare a checklist after every update that needs a human check, and to read your notes.',
     step1_t: 'The AI prepares', step1_d: 'After each update that needs a human check, it writes a checklist in the project.',
@@ -56,7 +56,7 @@ window.I18N = {
   fr: {
     open_project: 'Ouvrir un projet', open_workspace: 'Ouvrir un environnement', projects: 'Projets', workspaces: 'Environnements',
     settings: 'Paramètres', no_projects: 'Aucun projet', remove_from_list: 'Retirer de la liste', missing: 'dossier introuvable',
-    tab_tests: 'Tests', tab_archive: 'Archive', tab_ai: 'Instruction IA',
+    tab_tests: 'Checklists', tab_archive: 'Archive', tab_ai: 'Instruction IA',
     welcome_title: 'Les tests manuels, partagés avec votre IA',
     welcome_text: 'Ouvrez un projet ou un environnement de travail. TuringCheck crée ses fichiers dans le projet, avec une instruction qui demande aux IA de préparer une checklist après chaque mise à jour à vérifier par un humain, et de lire vos notes.',
     step1_t: 'L\'IA prépare', step1_d: 'Après chaque mise à jour à vérifier par un humain, elle écrit une checklist dans le projet.',

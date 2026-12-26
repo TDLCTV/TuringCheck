@@ -233,6 +233,7 @@ function projectMenu(path, w) {
     tagEntry({ paths: [path] }),
     ...(inside ? [{ label: t(inside.hidden ? 'proj_unhide' : 'proj_hide'), icon: inside.hidden ? 'eye' : 'eyeoff', fn: () => hideProjects(w.path, [path], !inside.hidden) }] : []),
     '-',
+    markEntry(path, p.name || path),
     { label: t('copy_folder'), icon: 'copy', fn: () => copyText(p.path || path) },
     ...(T ? [{ label: t('show_in_folder'), icon: 'folder', fn: () => T.core.invoke('reveal_path', { file: path }).catch((e) => toast(errText(e), { type: 'bad' })) }] : []),
     ...(w ? [] : [{ label: t('remove_from_list'), icon: 'x', cls: 'danger', fn: () => removeProjects([path]) }]),

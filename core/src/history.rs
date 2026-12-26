@@ -12,12 +12,13 @@ use std::path::Path;
 use std::sync::Mutex;
 
 /// Commands of the user that can be undone.
-pub const TRACKED: [&str; 39] = [
+pub const TRACKED: [&str; 41] = [
     "create_checklist", "update_checklist", "delete_checklist", "set_pinned", "archive_checklist", "set_section", "set_zone",
     "journal_add", "journal_update", "journal_delete", "idea_to_line", "place_item", "reorder_checklists", "move_item", "add_item",
     "update_item", "delete_item", "set_status", "set_severity", "set_tags", "ignore_item", "abandon_item", "ack_highlight",
     "attach_png", "attach_quote", "attach_files", "attach_data", "paste", "delete_attachment", "add_note", "update_note", "delete_note",
     "restore_entry", "delete_entry", "clear_archive", "create_from_template", "pin_section", "move_section", "batch",
+    "transfer", "mark_all",
 ];
 
 /// A data file cut into its rows (lines of a checklist, archived lines, journal entries), each known by its identifier.
@@ -41,6 +42,8 @@ struct Change {
 struct Step {
     cmd: String,
     changes: Vec<Change>,
+    /// Something moved between two projects: the folder of the other one, and the mark its own step carries too.
+    twin: Option<(String, String)>,
 }
 
 /// The commands that can be undone and redone in one project, the latest at the end.
@@ -124,10 +127,46 @@ pub fn record(project: &Project, cmd: &str, before: &Snapshot, limit: usize) {
     }
     with_stack(project, |s| {
         s.redo.clear();
-        s.undo.push(Step { cmd: cmd.into(), changes });
+        s.undo.push(Step { cmd: cmd.into(), changes, twin: None });
         let extra = s.undo.len().saturating_sub(limit);
         s.undo.drain(..extra);
     });
+}
+
+/// Ties the latest command of a project to the one that did the other half of the work in another project.
+pub fn tie(project: &Project, cmd: &str, other: &str, mark: &str) {
+    with_stack(project, |s| {
+        if let Some(step) = s.undo.last_mut().filter(|x| x.cmd == cmd && x.twin.is_none()) {
+            step.twin = Some((other.into(), mark.into()));
+        }
+    });
+}
+
+/// Returns the other project and the mark of the next command to undo (or to redo), when it was done in two projects.
+pub fn twin(project: &Project, redo: bool) -> Option<(String, String)> {
+    with_stack(project, |s| if redo { s.redo.last() } else { s.undo.last() }.and_then(|x| x.twin.clone()))
+}
+
+/// Forgets the next command to undo (or to redo): it can no longer be taken back.
+pub fn drop_next(project: &Project, redo: bool) {
+    with_stack(project, |s| if redo { s.redo.pop() } else { s.undo.pop() });
+}
+
+/// Undoes or redoes a command done in two projects: both halves, or none.
+pub fn go_both(project: &Project, other: Option<&Project>, mark: &str, redo: bool) -> Res<Value> {
+    let Some(other) = other.filter(|o| twin(o, redo).is_some_and(|t| t.1 == mark)) else {
+        drop_next(project, redo);
+        return err("undo_conflict", "Something changed since in the other project: this action cannot be undone or redone any more");
+    };
+    if let Err(e) = go(other, redo) {
+        drop_next(project, redo);
+        return Err(e);
+    }
+    go(project, redo).map_err(|e| {
+        // This half failed: the other one goes back to where it was.
+        let _ = go(other, !redo);
+        e
+    })
 }
 
 /// Returns the next command to undo and to redo (empty texts when there is none), for the buttons.

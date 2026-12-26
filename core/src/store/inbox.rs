@@ -33,7 +33,7 @@ pub const INBOXES: [Inbox; 8] = [
 pub const CUSTOM: Inbox = Inbox { id: "custom", version: "0.11.2", branch: "dev", commit: "02fcad5" };
 
 /// Every part of a list: its name, its group in the interface, and the level of the first list that holds it (99: the custom one only).
-pub const PARTS: [(&str, &str, usize); 36] = [
+pub const PARTS: [(&str, &str, usize); 37] = [
     ("generated", "guide", 1),
     ("read_first", "guide", 1),
     ("order_note", "guide", 2),
@@ -46,6 +46,7 @@ pub const PARTS: [(&str, &str, usize); 36] = [
     ("confirmed", "lines", 1),
     ("approved", "lines", 1),
     ("rules", "lines", 8),
+    ("answers", "lines", 8),
     ("sort", "lines", 2),
     ("quick_rank", "lines", 6),
     ("severity", "details", 2),
@@ -196,6 +197,8 @@ fn waiting(it: &Item, mode: &str) -> Option<(&'static str, &'static str, usize)>
         Status::Todo if double => ("tasks", "to do, then set `review`"),
         Status::Todo if from < it.notes.len() => ("remarks", "not tested yet, but the user left a remark"),
         Status::Passed if double => ("confirmed", "confirmed by the user, waiting for your `review`"),
+        // The mark "read by the user" is written by the program: it asks for nothing.
+        Status::Review if double && it.notes[from..].iter().any(|n| !n.text.starts_with('\u{2714}')) => ("answers", "waiting for the confirmation of the user, who wrote since: answer in a note, and leave the status as it is"),
         _ => return None,
     };
     Some((part, why, from))
@@ -449,7 +452,7 @@ fn list_text(src: &Source, opt: &InboxOptions, notice: bool) -> String {
     out
 }
 
-/// An invented project with nine lines in three checklists and two journal entries, to compare the versions when nothing waits in the real one.
+/// An invented project with eleven lines in four checklists and two journal entries, to compare the versions when nothing waits in the real one.
 fn example() -> (Vec<Checklist>, Vec<JournalEntry>) {
     let line = |n: usize, more: Value| {
         let mut v = json!({
@@ -473,7 +476,8 @@ fn example() -> (Vec<Checklist>, Vec<JournalEntry>) {
         "items": [
             line(6, json!({ "status": "failed", "rework": 1 })),
             line(7, json!({ "status": "todo", "notes": [], "text": "Add a button that prints the list" })),
-            line(8, json!({ "status": "passed", "notes": [], "text": "The search ignores the accents" }))
+            line(8, json!({ "status": "passed", "notes": [], "text": "The search ignores the accents" })),
+            line(11, json!({ "status": "review", "text": "The list is sorted by name" }))
         ]
     }, {
         "id": "example3", "title": "Version 1.0: settings", "mode": "simple", "version": "1.0.0", "branch": "main", "commit": "abc1234",

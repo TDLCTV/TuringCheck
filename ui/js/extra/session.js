@@ -7,7 +7,7 @@ function sessionData() {
   const view = $('.view'), field = document.activeElement;
   const key = field && field.dataset ? field.dataset.draft || '' : '';
   return {
-    path: S.project ? S.project.path : '', view: S.view, filter: S.filter, search: S.search, origin: S.origin || '', tag: S.tag || '', projView: X.projView, open: [...S.open], closed: [...S.closed], closedSecs: [...S.closedSecs], openEntries: [...S.openEntries],
+    path: S.project ? S.project.path : '', view: S.view, filter: S.filter, search: S.search, origin: S.origin || '', tag: S.tag || '', archTab: X.archTab, journal: J.filter, projView: X.projView, open: [...S.open], closed: [...S.closed], closedSecs: [...S.closedSecs], openEntries: [...S.openEntries],
     drafts: S.drafts, pending: S.pending, active: S.active, scroll: view ? view.scrollTop : 0, focus: key, caret: key ? [field.selectionStart, field.selectionEnd] : null,
     quick: { id: X.quick.id, note: X.quick.note, pin: X.quick.pin },
   };
@@ -33,11 +33,32 @@ async function restoreSession() {
   if (X.overlay || !S.project || !S.config.settings.restore_session) return ready();
   let s = null;
   try { s = await api('get_session'); } catch { /* no session */ }
-  if (!s || typeof s.path !== 'string' || s.path.toLowerCase() !== S.project.path.toLowerCase()) return ready();
+  if (!s || typeof s.path !== 'string') return ready();
   const list = (v) => new Set(Array.isArray(v) ? v.filter((x) => typeof x === 'string') : []);
   const texts = (v) => Object.fromEntries(Object.entries(v && typeof v === 'object' ? v : {}).filter(([, x]) => typeof x === 'string'));
+  /** Reads what one project had on its screen: every value is checked. */
+  const viewOf = (v) => ({ filter: validFilter(v.filter), search: typeof v.search === 'string' ? v.search.slice(0, 200) : '', origin: typeof v.origin === 'string' ? v.origin.slice(0, 200) : '', tag: typeof v.tag === 'string' ? v.tag.slice(0, 40) : '', archTab: ARCH_TABS.includes(v.archTab) ? v.archTab : 'all', journal: J_FILTERS.includes(v.journal) ? v.journal : 'all', closed: [...list(v.closed)], closedSecs: [...list(v.closedSecs)], lines: texts(v.lines) });
+  if (s.projView && typeof s.projView === 'object') Object.entries(s.projView).slice(0, 200).forEach(([path, v]) => { if (v && typeof v === 'object') X.projView[path] = viewOf(v); });
+  if (s.path.toLowerCase() !== S.project.path.toLowerCase()) {
+    // Another project reopens than the one last written: each one still finds its own filters again.
+    if (s.path) X.projView[s.path] = { ...viewOf(s), lines: Object.fromEntries(Object.entries(texts(s.drafts)).filter(([k]) => k.startsWith('line:'))) };
+    const path = Object.keys(X.projView).find((k) => k.toLowerCase() === S.project.path.toLowerCase());
+    const v = path && X.projView[path];
+    if (v) {
+      Object.assign(S, { filter: v.filter, search: v.search, origin: v.origin, tag: v.tag, closed: new Set(v.closed), closedSecs: new Set(v.closedSecs) });
+      Object.assign(S.drafts, v.lines);
+      X.archTab = v.archTab; J.filter = v.journal;
+    }
+    // The notes being written stay with their lines, whose identifiers belong to one project only.
+    Object.entries(texts(s.drafts)).filter(([k]) => k.startsWith('note:')).forEach(([k, x]) => { S.drafts[k] = x; });
+    S.pending = texts(s.pending);
+    if (archFilter()) await loadArchive();
+    render();
+    return ready();
+  }
   S.filter = validFilter(s.filter);
-  if (s.projView && typeof s.projView === 'object') Object.entries(s.projView).slice(0, 200).forEach(([path, v]) => { if (v && typeof v === 'object') X.projView[path] = { filter: validFilter(v.filter), search: typeof v.search === 'string' ? v.search.slice(0, 200) : '', origin: typeof v.origin === 'string' ? v.origin.slice(0, 200) : '', tag: typeof v.tag === 'string' ? v.tag.slice(0, 40) : '', closed: [...list(v.closed)], closedSecs: [...list(v.closedSecs)], lines: texts(v.lines) }; });
+  X.archTab = ARCH_TABS.includes(s.archTab) ? s.archTab : 'all';
+  J.filter = J_FILTERS.includes(s.journal) ? s.journal : 'all';
   S.origin = typeof s.origin === 'string' ? s.origin.slice(0, 200) : '';
   S.tag = typeof s.tag === 'string' ? s.tag.slice(0, 40) : '';
   S.search = typeof s.search === 'string' ? s.search : '';

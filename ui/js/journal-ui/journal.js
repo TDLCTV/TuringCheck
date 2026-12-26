@@ -37,6 +37,9 @@ Object.assign(window.I18N.fr, {
   j_group_version: 'Version', j_no_version: 'Sans version', j_copy: 'Copier le texte', j_cite: 'La citer dans la note de la ligne ouverte', dnd_hint: 'Glisser pour déplacer',
 });
 
+/** Names of the filters of the Journal screen. */
+const J_FILTERS = ['all', 'unread', 'critical', 'notes', 'ideas'];
+
 /** State of the Journal screen. */
 const J = { list: [], filter: 'all', search: '', path: '', unread: -1 };
 
@@ -88,7 +91,7 @@ function viewJournal() {
   const shown = J.list.filter(journalMatch).slice().reverse();
   const count = (f) => { const keep = J.filter; J.filter = f; const s0 = J.search; J.search = ''; const n = J.list.filter(journalMatch).length; J.filter = keep; J.search = s0; return n; };
   let html = `<div class="toolbar stick"><div class="hint jr-intro">${esc(t('j_intro'))}</div>
-    <div class="seg">${['all', 'unread', 'critical', 'notes', 'ideas'].map((f) => `<button class="${J.filter === f ? 'on' : ''}" data-j="filter" data-f="${f}">${esc(t(`j_${f}`))} <small>${count(f)}</small></button>`).join('')}</div>
+    <div class="seg">${J_FILTERS.map((f) => `<button class="${J.filter === f ? 'on' : ''}" data-j="filter" data-f="${f}">${esc(t(`j_${f}`))} <small>${count(f)}</small></button>`).join('')}</div>
     <label class="search">${ICON.search}<input class="field" data-j-search placeholder="${esc(t('j_search'))}" spellcheck="false" value="${esc(J.search)}"></label>
     ${zoomHtml()}${selButtonHtml()}<button class="btn primary" data-j="new-idea">${ICON.plus}${esc(t('j_new_idea'))}</button></div>`;
   if (!shown.length) return `${html}<div class="empty"><b>${esc(t('j_empty'))}</b><div class="hint">${esc(t('j_empty_hint'))}</div></div>`;
@@ -128,7 +131,7 @@ async function journalClick(el) {
   const id = card ? card.dataset.entry : '';
   const e = J.list.find((x) => x.id === id);
   switch (el.dataset.j) {
-    case 'filter': J.filter = el.dataset.f; render(); break;
+    case 'filter': J.filter = el.dataset.f; sessionSoon(); render(); break;
     case 'new-idea': {
       const out = await modal({ title: t('j_new_idea'), fields: [{ key: 'title', label: t('j_idea_title'), value: '' }, { key: 'text', label: t('j_idea_text'), area: true, value: '' }] });
       if (out && (out.title.trim() || out.text.trim())) await journalAct('journal_add', { kind: 'idea', title: out.title, text: out.text });

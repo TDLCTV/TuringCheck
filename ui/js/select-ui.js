@@ -124,14 +124,14 @@ function selActions() {
     const status = (id, value, label, icon) => ({ id, main: true, label: t(label), icon, fn: () => selRun('status', { status: value }) });
     return [status('pass', 'passed', 'validate', 'check'), status('fail', 'failed', 'problem', 'alert'), status('todo', 'todo', 'reset', 'undo'), tags,
       { id: 'move', main: true, label: t('sel_move'), icon: 'arrow', stay: true, fn: (x, y) => { const m = selMoveMenu(); if (x !== undefined) showMenu(x, y, m); else subMenu(m); } }, '-',
-      { label: t('ignore'), icon: 'skip', fn: () => selRun('ignore') }, { label: t('abandon'), icon: 'x', fn: () => selRun('abandon') }, { label: t('sel_seen'), icon: 'eye', fn: () => selRun('seen') }, '-',
+      { label: t('ignore'), icon: 'skip', fn: () => selRun('ignore') }, { label: t('abandon'), icon: 'x', fn: () => selRun('abandon') }, { label: t('sel_seen'), icon: 'eye', fn: () => selRun('seen') }, '-', ...clipEntries({ items: targets.map(({ checklist, item }) => ({ checklist, item })) }),
       { label: t('section_edit'), icon: 'layers', fn: () => selAsk('section', 'section', t('section')) }, { label: t('zone_edit'), icon: 'layers', fn: () => selAsk('zone', 'zone', t('zone')) },
       { label: t('sel_sev'), icon: 'alert', stay: true, fn: () => subMenu(['blocking', 'annoying', 'cosmetic', ''].map((s) => ({ label: t(s ? `sev_${s}` : 'sel_sev_none'), icon: 'alert', fn: () => selRun('severity', { severity: s }) }))) }, '-', remove('delete')];
   }
   if (SEL.kind === 'list') {
     const fold = (on) => () => { targets.forEach((x) => (on ? S.closed.add(x.checklist) : S.closed.delete(x.checklist))); render(); };
     return [tags, { id: 'pin', main: true, label: t('sel_pin'), icon: 'pin', fn: () => selRun('list_pin', { pinned: true }) }, { label: t('sel_unpin'), icon: 'pin', fn: () => selRun('list_pin', { pinned: false }) }, '-',
-      { label: t('sel_fold'), icon: 'chev', fn: fold(true) }, { label: t('sel_unfold'), icon: 'chev', fn: fold(false) }, '-', ...wholeActions(S.project.checklists.filter((c) => targets.some((x) => x.checklist === c.id))), '-',
+      { label: t('sel_fold'), icon: 'chev', fn: fold(true) }, { label: t('sel_unfold'), icon: 'chev', fn: fold(false) }, '-', ...clipEntries({ lists: targets.map((x) => x.checklist) }), sendEntry({ lists: targets.map((x) => x.checklist) }), '-', ...wholeActions(S.project.checklists.filter((c) => targets.some((x) => x.checklist === c.id))), '-',
       { label: t('sel_simple'), icon: 'layers', fn: () => selRun('list_mode', { mode: 'simple' }) }, { label: t('sel_double'), icon: 'layers', fn: () => selRun('list_mode', { mode: 'double' }) }, { label: t('sel_ideas'), icon: 'layers', fn: () => selRun('list_mode', { mode: 'ideas' }) }, '-',
       remove('list_delete')];
   }
@@ -153,7 +153,7 @@ function selMoveMenu() {
   return [...lists.map((c) => ({ label: c.title, icon: 'list', fn: () => selRun('move', { to: c.id }) })), ...(lists.length ? ['-'] : []), { label: t('move_new'), icon: 'plus', fn: async () => {
     const out = await modal({ title: t('move_new'), fields: [{ key: 'title', label: t('title'), value: '' }] });
     if (out && out.title.trim()) selRun('move', { new_title: out.title });
-  } }];
+  } }, sendEntry({ items: selTargets().map(({ checklist, item }) => ({ checklist, item })) }, 'tr_other')];
 }
 
 /** Removes projects from the list (never from the disk), with a way back. */

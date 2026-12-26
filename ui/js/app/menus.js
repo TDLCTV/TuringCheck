@@ -21,6 +21,7 @@ function itemMenu(ctx) {
     tagEntry({ kind: 'item', checklist: ctx.checklist, item: ctx.item }),
     { label: t('section_edit'), icon: 'layers', fn: () => editSection(ctx) },
     { label: t('move_line'), icon: 'arrow', fn: () => setTimeout(() => { const row = document.querySelector(`.item[data-item="${ctx.item}"] .item-tools`); const r = row ? row.getBoundingClientRect() : { left: 300, bottom: 200 }; showMenu(r.left, r.bottom + 4, moveMenu(ctx)); }, 0) },
+    ...clipEntries({ items: [{ checklist: ctx.checklist, item: ctx.item }] }, ctx.checklist),
     { label: t('copy_mention'), icon: 'copy', fn: () => copyText(`#${ctx.item}`) },
     { label: t('edit'), icon: 'edit', fn: () => editItem(ctx) },
     { label: t('delete'), icon: 'trash', cls: 'danger', fn: async () => { if (await confirmDelete(t('del_item_q')) && (await act('delete_item', { checklist: ctx.checklist, item: ctx.item }))) render(); } },
@@ -74,6 +75,8 @@ function wholeActions(lists) {
   } });
   return [
     entry(ideas ? 'whole_yes' : 'whole_pass', 'check', 'status', { status: 'passed' }),
+    ...(ideas ? [] : [entry('whole_fail', 'alert', 'status', { status: 'failed' })]),
+    ...(lists.some((c) => c.items.some((i) => i.unseen)) ? [entry('whole_seen', 'eye', 'seen')] : []),
     entry('whole_ignore', 'skip', 'ignore'),
     entry(ideas ? 'whole_no' : 'whole_abandon', 'x', 'abandon'),
     ...(lines.some((l) => l.status !== 'todo') ? [entry('whole_reset', 'undo', 'status', { status: 'todo' })] : []),
@@ -104,6 +107,7 @@ function checklistMenu(ctx) {
     { label: t(c.pinned ? 'unpin_cl' : 'pin_cl'), icon: 'pin', fn: () => change('set_pinned', { pinned: !c.pinned }) },
     tagEntry({ kind: 'checklist', checklist: c.id }),
     { label: t('sec_new'), icon: 'plus', fn: () => newSection(c.id) },
+    ...clipEntries({ lists: [c.id] }, c.id), sendEntry({ lists: [c.id] }),
     { label: t('save_template'), icon: 'copy', fn: () => saveTemplate(c) },
     '-',
     ...(T ? [{ label: t('show_file'), icon: 'file', fn: () => T.core.invoke('reveal_path', { file: joinPath(S.project.data_dir, 'checklists', `${c.id}.json`) }).catch((e) => toast(errText(e), { type: 'bad' })) },

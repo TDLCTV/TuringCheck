@@ -12,6 +12,9 @@ function archFilter() {
 /** Names of the filters of the Tests screen. */
 const FILTERS = ['all', 'todo', 'review', 'failed', 'done', 'ignored', 'abandoned'];
 
+/** Names of the filters of the Archive screen. */
+const ARCH_TABS = ['all', 'ok', 'ai', 'ignored', 'abandoned'];
+
 /** Returns true when a filter of the Tests screen is chosen (several can be chosen at once). */
 function hasFilter(name) {
   return S.filter.split(',').includes(name);
@@ -37,7 +40,7 @@ function moveMenu(ctx) {
   return [...others, ...(others.length ? ['-'] : []), { label: t('move_new'), icon: 'plus', fn: async () => {
     const out = await modal({ title: t('move_new'), fields: [{ key: 'title', label: t('title'), value: '' }] });
     if (out && out.title.trim()) go({ new_title: out.title });
-  } }];
+  } }, sendEntry({ items: [{ checklist: ctx.checklist, item: ctx.item }] }, 'tr_other')];
 }
 
 /** Adds or removes one filter; "all" replaces the others, and no choice at all means "all". */

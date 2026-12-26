@@ -25,7 +25,7 @@ function viewArchive() {
   const pct = s.attachment_policy === 'keep_limited' && limit > 0 ? Math.min(100, (p.archive_bytes / limit) * 100) : (p.archive_bytes ? 100 : 0);
   let html = `<div class="toolbar stick"><div class="stats"><div class="stat arch"><b>${S.archive.length}</b><span>${esc(t('entries'))}</span></div></div>
     <div class="quota"><small>${esc(t('kept_files'))} — ${esc(rule)}</small><div class="bar"><i style="width:${pct}%"></i></div></div><span class="spacer"></span>
-    <div class="seg">${['all', 'ok', 'ai', 'ignored', 'abandoned'].map((f) => `<button class="${X.archTab === f ? 'on' : ''}" data-act="arch-tab" data-f="${f}">${esc(t(`af_${f}`))}</button>`).join('')}</div>
+    <div class="seg">${ARCH_TABS.map((f) => `<button class="${X.archTab === f ? 'on' : ''}" data-act="arch-tab" data-f="${f}">${esc(t(`af_${f}`))}</button>`).join('')}</div>
     ${searchHtml()}
     ${zoomHtml()}${selButtonHtml()}<button class="btn" data-act="export-report">${ICON.report}${esc(t('export_report'))}</button>
     ${S.archive.length ? `<button class="btn danger" data-act="clear-archive">${ICON.trash}${esc(t('clear_archive'))}</button>` : ''}</div>`;

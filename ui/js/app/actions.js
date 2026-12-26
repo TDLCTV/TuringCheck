@@ -30,7 +30,7 @@ async function pickFolder(titleKey) {
 
 /** Returns what a project keeps while another one is shown. */
 function projectView() {
-  return { filter: S.filter, search: S.search, origin: S.origin || '', tag: S.tag || '', closed: [...S.closed], closedSecs: [...S.closedSecs], lines: Object.fromEntries(Object.entries(S.drafts).filter(([k, v]) => k.startsWith('line:') && v)) };
+  return { filter: S.filter, search: S.search, origin: S.origin || '', tag: S.tag || '', archTab: X.archTab, journal: J.filter, closed: [...S.closed], closedSecs: [...S.closedSecs], lines: Object.fromEntries(Object.entries(S.drafts).filter(([k, v]) => k.startsWith('line:') && v)) };
 }
 
 /** Puts a project on the screen in place of the previous one, which keeps its filters, its folded parts and what was read of it. */
@@ -51,8 +51,12 @@ function switchProject(state, archive) {
     S.filter = validFilter(kept.filter);
     S.origin = typeof kept.origin === 'string' ? kept.origin : '';
     S.tag = typeof kept.tag === 'string' ? kept.tag : '';
+    X.archTab = ARCH_TABS.includes(kept.archTab) ? kept.archTab : 'all';
+    J.filter = J_FILTERS.includes(kept.journal) ? kept.journal : 'all'; J.search = '';
   }
   S.project = state;
+  // The session names the project on the screen: written now, it never lags behind the one that reopens.
+  sessionSoon();
   S.view = X.overlay ? 'quick' : 'tests';
   S.ai = null;
 }

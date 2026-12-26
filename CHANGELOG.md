@@ -2,6 +2,14 @@
 
 ## 0.11.4 — 2026-12-23
 
+- **Filters**: each project finds its own filters again after a restart, whatever project was open when the window closed. The filters of the Archive and Journal screens are kept too.
+- **To another project**: lines and checklists move to another project, with their notes and files, from the right-click menu or by dropping them on a project of the left column (Ctrl: copy). One undo takes both sides back.
+- **Copy, cut and paste** lines and checklists, with Ctrl+C, Ctrl+X, Ctrl+V or the menus, inside a project or between two.
+- **Whole project**: a right click on a project, on the Checklists or Journal tab, or on the empty part of these screens marks everything as seen, validated, problem, ignored, abandoned, read or no longer valid. The menu of a checklist also has "problem" and "seen".
+- **"Checklists"** is the new name of the "Tests" tab.
+- **Notes on a line to confirm** (double validation) are given to the AI until it answers.
+- **Speed**: the Help screen measures the disk, the drawing and the images per second, to find what makes the interface slow.
+- **Security**: an archive or a checklist coming from someone else can no longer name a folder outside of its own data; links are never followed; the folder an assistant may use is limited.
 - **New, renamed and copied projects**: the left column looks for them by itself and has a refresh button. A renamed project keeps its labels, choices and embedded files; a copy gets its own.
 - **AI instruction files of new projects**: an option, off by default, creates them for the projects of the workspaces without opening them.
 - **Light interface** for small computers (no blur, no animation, fewer checks), chosen by itself on an ARM Linux computer.

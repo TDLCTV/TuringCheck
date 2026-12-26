@@ -2,6 +2,51 @@
 
 use super::*;
 
+/// Moves or copies lines (`items`) or whole checklists (`lists`) to the project `to_path`. Lines go to the checklist
+/// `to`, or to a new one (`new_title`). When two projects change, their two histories are tied together.
+fn transfer(ctx: &Ctx, cfg: &Config, settings: &Settings, project: &Project, path: &str, args: &Value) -> Res<Value> {
+    let place = tidy_path(arg(args, "to_path")?);
+    let same = same_path(&place, path);
+    let copy = args.get("copy").and_then(Value::as_bool).unwrap_or(false);
+    let lists = bulk::texts(args, "lists");
+    let lines: Vec<(String, String)> = args.get("items").and_then(Value::as_array).into_iter().flatten().filter_map(|t| Some((t["checklist"].as_str()?.to_string(), t["item"].as_str()?.to_string()))).collect();
+    if lists.is_empty() == lines.is_empty() || lists.len() + lines.len() > bulk::MAX_TARGETS {
+        return err("bad_argument", "Nothing is selected, or too many elements");
+    }
+    let other = open(ctx, cfg, &place)?;
+    let limit = settings.undo_limit as usize;
+    let before = (!same && limit > 0).then(|| history::snapshot(&other));
+    if !same {
+        other.ensure(settings)?;
+    }
+    let route = Route { to: if same { project } else { &other }, same, copy };
+    let sent = if lists.is_empty() {
+        let title = opt(args, "new_title").trim();
+        let made = if title.is_empty() { None } else { Some(route.to.create_checklist(title, "", "simple", "user")?.id) };
+        let out = project.send_lines(&route, &lines, made.as_deref().unwrap_or(opt(args, "to")));
+        if let (Err(_), Some(id)) = (&out, &made) {
+            let _ = route.to.delete_checklist(id);
+        }
+        out
+    } else {
+        project.send_lists(&route, &lists, opt(args, "suffix"))
+    };
+    let mut mark = String::new();
+    if !same {
+        // Also after a failure halfway: what was written there can be undone.
+        if let Some(before) = before {
+            history::record(&other, "transfer", &before, limit);
+            if !copy && sent.is_ok() {
+                mark = new_id();
+                history::tie(&other, "transfer", path, &mark);
+            }
+        }
+        other.write_inbox()?;
+    }
+    let sent = sent?;
+    Ok(json!({ "done": sent.done, "skipped": sent.skipped, "checklist": sent.checklist, "to_path": place, "mark": mark }))
+}
+
 /// Runs a command of this group; returns nothing when the command belongs to another group.
 pub(super) fn run(job: &mut Job) -> Res<Option<Out>> {
     let Job { ctx, cfg, settings, project, path, cmd, args } = job;
@@ -9,7 +54,27 @@ pub(super) fn run(job: &mut Job) -> Res<Option<Out>> {
     let (cl, item) = (opt(args, "checklist"), opt(args, "item"));
     let mut result = Value::Null;
     match cmd {
-        "undo" | "redo" => result = history::go(&project, cmd == "redo")?,
+        "undo" | "redo" => {
+            let redo = cmd == "redo";
+            result = match history::twin(&project, redo) {
+                None => history::go(&project, redo)?,
+                Some((place, mark)) => {
+                    let other = open(ctx, cfg, &place).ok();
+                    let done = history::go_both(&project, other.as_ref(), &mark, redo)?;
+                    if let Some(other) = other {
+                        other.write_inbox()?;
+                    }
+                    done
+                }
+            };
+        }
+        "list_names" => {
+            // Only reads: a project that never used TuringCheck gets no file because its checklists were listed.
+            let lists: Vec<Value> = project.read_checklists().0.iter().map(|c| json!({ "id": c.id, "title": c.title, "lines": c.items.len() })).collect();
+            return Ok(Some(Out::Plain(json!(lists))));
+        }
+        "transfer" => result = transfer(ctx, cfg, &settings, &project, path, args)?,
+        "mark_all" => result = bulk::mark_all(&project, opt(args, "what"), &settings)?,
         "pin_section" => project.pin_section(cl, arg(args, "section")?, args.get("pinned").and_then(Value::as_bool).unwrap_or(true))?,
         "move_section" => project.move_section(cl, arg(args, "section")?, arg(args, "to")?, opt(args, "before"))?,
         "open_project" => {

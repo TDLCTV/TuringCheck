@@ -32,8 +32,9 @@ function viewHelp() {
   const line = (label, text) => `<div class="label">${esc(label)}</div><div class="mono" style="user-select:all;word-break:break-all">${esc(text)}</div><div><button class="btn small" data-act="copy-text" data-text="${esc(text)}">${ICON.copy}${esc(t('copy'))}</button></div>`;
   return `<div class="settings">
     <div class="card"><h2>${esc(t('help_start'))}</h2>${steps}</div>
-    <div class="card"><h2>${esc(t('help_keys'))}</h2>${key('Ctrl+V', 'hk_paste')}${key('Ctrl+Enter', 'hk_send')}${s.hover_keys === 'off' ? '' : key(`${{ plain: '', shift: 'Shift + ', alt: 'Alt + ', ctrl: 'Ctrl + ' }[s.hover_keys]}V  P  I  N`, 'hk_hover')}${key('#  @', 'pick_hint')}${key(t('key_double'), 'hk_edit')}${key('Ctrl / Shift + click', 'hk_select')}${key(`Ctrl + ${t('key_wheel')}`, 'hk_zoom')}${key('Ctrl+B', 'hk_side')}${key('V  P  S  B  I  N  C', 'hk_quick')}${key('1  2  3', 'hk_sev')}
+    <div class="card"><h2>${esc(t('help_keys'))}</h2>${key('Ctrl+V', 'hk_paste')}${key('Ctrl+Enter', 'hk_send')}${s.hover_keys === 'off' ? '' : key(`${{ plain: '', shift: 'Shift + ', alt: 'Alt + ', ctrl: 'Ctrl + ' }[s.hover_keys]}V  P  I  N`, 'hk_hover')}${key('#  @', 'pick_hint')}${key(t('key_double'), 'hk_edit')}${key('Ctrl / Shift + click', 'hk_select')}${key('Ctrl+C  Ctrl+X  Ctrl+V', 'hk_copy')}${key(`Ctrl + ${t('key_wheel')}`, 'hk_zoom')}${key('Ctrl+B', 'hk_side')}${key('V  P  S  B  I  N  C', 'hk_quick')}${key('1  2  3', 'hk_sev')}
       ${T ? key(s.shortcut_overlay, 'shortcut_overlay') + key(s.shortcut_capture, 'shortcut_capture') + key([s.shortcut_validate, s.shortcut_fail, s.shortcut_skip, s.shortcut_ignore, s.shortcut_note].join('  '), 'hk_global') : ''}</div>
+    ${speedCard()}
     <div class="card"><h2>${esc(t('help_mcp'))}</h2><div class="set col"><div class="txt"><small>${esc(t(cmd ? 'help_mcp_d' : 'help_mcp_none'))}</small></div>
       ${cmd ? `${line('Claude Code', cmd)}${line('ChatGPT Codex', codex)}<div class="txt"><small>${esc(t('help_mcp_chatgpt'))}</small></div>` : ''}</div></div>
     <div class="card"><h2>${esc(t('help_rm'))}</h2><div class="set col"><div class="txt"><small>${esc(t('help_rm_d'))}</small></div>
@@ -62,7 +63,8 @@ async function extraAction(name, el, ctx) {
     }
     case 'goto-journal': await gotoJournal(el.dataset.goto); break;
     case 'goto': gotoLine(el.dataset.goto, el.dataset.gnote); break;
-    case 'arch-tab': X.archTab = el.dataset.f; render(); break;
+    case 'arch-tab': X.archTab = el.dataset.f; sessionSoon(); render(); break;
+    case 'speed-test': await speedTest(); break;
     case 'capture': S.active = { checklist: ctx.checklist, item: ctx.item }; startCapture(false); break;
     case 'export-report': exportReport(); break;
     case 'notify-test': { const was = S.config.settings.notify_enabled; S.config.settings.notify_enabled = true; notify('TuringCheck', t('n_test')); S.config.settings.notify_enabled = was; break; }
