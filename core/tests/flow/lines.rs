@@ -317,3 +317,62 @@ fn a_test_checklist_turned_into_ideas_gives_back_what_the_user_validated() {
     // Converting again brings nothing more, and the interface gets the same count.
     assert_eq!(env.call("update_checklist", json!({ "checklist": cl, "title": "Ideas not built", "mode": "ideas" }))["result"]["revived"], 0);
 }
+
+#[test]
+fn an_idea_without_answer_is_closed_only_when_the_user_asked_for_it() {
+    let env = Env::new();
+    let made = env.call("ai_add_checklist", json!({ "title": "Ideas", "mode": "ideas", "items": ["Dark theme"] }));
+    let (cl, item) = (made["result"]["checklist"].clone(), made["result"]["lines"][0].clone());
+    for asked in [json!(false), json!("true"), json!(null)] {
+        assert!(env.fail("ai_close", json!({ "checklist": cl, "item": item, "text": "Done", "asked_by_user": asked })).starts_with("idea_not_approved"));
+    }
+    let out = env.call("ai_close", json!({ "checklist": cl, "item": item, "text": "Closed at the request of the user", "asked_by_user": true }));
+    assert_eq!(out["result"]["outcome"], "archived");
+    assert_eq!(env.call("open_project", json!({}))["state"]["waiting"], 0);
+}
+
+#[test]
+fn each_kind_of_checklist_moves_its_lines_its_own_way() {
+    let env = Env::new();
+    let make = |mode: &str| {
+        let made = env.call("ai_add_checklist", json!({ "title": format!("List {mode}"), "mode": mode, "items": [format!("Line {mode}")] }));
+        (made["result"]["checklist"].as_str().unwrap().to_string(), made["result"]["lines"][0].as_str().unwrap().to_string())
+    };
+    let set = |line: &(String, String), status: &str| env.call("set_status", json!({ "checklist": line.0, "item": line.1, "status": status }))["result"]["archived"]["reason"].clone();
+    let close = |line: &(String, String)| env.call("ai_close", json!({ "checklist": line.0, "item": line.1, "text": "Done" }))["result"]["outcome"].clone();
+    let status = |line: &(String, String)| env.call("ai_line", json!({ "checklist": line.0, "item": line.1 }))["status"].clone();
+    let todo = || env.call("ai_todo", json!({})).as_str().unwrap().to_string();
+    let (bug, question, release, personal) = (make("bugs"), make("questions"), make("release"), make("personal"));
+
+    // Only the bug waits for the AI at first; the user has the three others.
+    let text = todo();
+    assert!(text.contains("Line bugs") && text.contains("bug to fix") && text.contains("(bugs: double validation)"));
+    assert!(!text.contains("Line questions") && !text.contains("Line release") && !text.contains("Line personal"));
+    assert_eq!(env.call("open_project", json!({}))["state"]["waiting"], 3);
+
+    // A bug: fixed by the AI, then confirmed by the user.
+    assert_eq!((close(&bug), status(&bug)), (json!("waiting for the user to confirm"), json!("review")));
+    assert_eq!(set(&bug, "passed"), "double_validated");
+
+    // A question: answered by the user, read then closed by the AI.
+    assert!(env.fail("ai_close", json!({ "checklist": question.0, "item": question.1, "text": "x" })).starts_with("idea_not_approved"));
+    env.call("add_note", json!({ "checklist": question.0, "item": question.1, "text": "Forty-two" }));
+    assert!(set(&question, "passed").is_null());
+    let text = todo();
+    assert!(text.contains("question answered by the user") && text.contains("Forty-two"));
+    assert_eq!(close(&question), "archived");
+
+    // A check before a release: it stays once validated, and comes back to the user once its problem is fixed.
+    assert!(set(&release, "passed").is_null());
+    assert!(env.call("open_project", json!({}))["result"]["archived"].as_array().unwrap().is_empty());
+    assert_eq!(status(&release), "passed");
+    set(&release, "failed");
+    assert_eq!((close(&release), status(&release)), (json!("sent back to the user to test again"), json!("todo")));
+
+    // A task of the user: a remark does not give it to the AI, a blocked one does.
+    env.call("add_note", json!({ "checklist": personal.0, "item": personal.1, "text": "Tomorrow" }));
+    assert!(!todo().contains("Line personal"));
+    set(&personal, "failed");
+    assert!(todo().contains("they are blocked"));
+    assert_eq!(set(&personal, "passed"), "user_validated");
+}

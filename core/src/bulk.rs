@@ -206,7 +206,7 @@ pub fn mark_all(project: &Project, what: &str, settings: &Settings) -> Res<Value
     };
     // A line already in the state asked for is left alone: a new problem would be counted, a confirmation taken back.
     let there = |s: Status| status_of(what).is_ok_and(|w| w == s);
-    let targets: Vec<Value> = lists.iter().filter(|c| what != "failed" || c.mode != "ideas").flat_map(|c| c.items.iter().filter(|i| action != "status" || !there(i.status)).map(|i| json!({ "checklist": c.id, "item": i.id }))).collect();
+    let targets: Vec<Value> = lists.iter().filter(|c| what != "failed" || !crate::store::is_answer(&c.mode)).flat_map(|c| c.items.iter().filter(|i| action != "status" || !there(i.status)).map(|i| json!({ "checklist": c.id, "item": i.id }))).collect();
     if targets.is_empty() {
         return Ok(json!({ "done": 0, "skipped": 0 }));
     }

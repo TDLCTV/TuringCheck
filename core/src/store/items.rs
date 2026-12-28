@@ -15,7 +15,7 @@ impl Project {
         };
         let mut line = source.items[pos].clone();
         line.updated = now_iso();
-        if target.mode != "double" && line.status == Status::Review {
+        if !is_double(&target.mode) && line.status == Status::Review {
             // A simple checklist has no "to confirm" state.
             line.status = Status::Todo;
         }
@@ -75,14 +75,16 @@ impl Project {
     /// Sets the status of a line; a validated line is archived at once when the settings say so.
     /// In a double-validation checklist, a line is archived only once the AI and the user both validated it.
     /// In a checklist of ideas, a validated line is an approved idea: it stays and waits for the AI, which closes it
-    /// once built; a refused one is archived as abandoned.
+    /// once built; a refused one is archived as abandoned. A question answered follows the same way.
+    /// In a list of checks before a release, a validated line stays, and one the AI closed is tested again.
     pub fn set_status(&self, cl: &str, item: &str, status: Status, settings: &Settings) -> Res<Option<ArchiveEntry>> {
         if status == Status::Unknown {
             return err("bad_status", "Unknown status");
         }
         let mut c = self.load_checklist(cl)?;
-        let double = c.mode == "double";
-        let ideas = c.mode == "ideas";
+        let double = is_double(&c.mode);
+        let ideas = is_answer(&c.mode);
+        let release = c.mode == "release";
         let Some(it) = c.items.iter_mut().find(|i| i.id == item) else {
             return err("item_missing", "This line no longer exists");
         };
@@ -92,10 +94,10 @@ impl Project {
             it.fails = it.fails.saturating_add(1);
         }
         // An idea the AI built is never sent back as an idea to decide: its tests are other lines.
-        let retest = settings.resolved_action == "retest" && !ideas;
+        let retest = (settings.resolved_action == "retest" || release) && !ideas;
         let mut reason = match status {
             Status::Failed if ideas => Some("abandoned"),
-            Status::Passed if !double && !ideas && settings.archive_on_pass => Some("user_validated"),
+            Status::Passed if !double && !ideas && !release && settings.archive_on_pass => Some("user_validated"),
             Status::Resolved if !double && !retest && settings.archive_on_resolved => Some("ai_resolved"),
             _ => None,
         };

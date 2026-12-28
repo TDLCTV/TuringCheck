@@ -11,8 +11,8 @@ function itemMenu(ctx) {
     { label: t('add_note'), icon: 'note', fn: () => openItem(ctx) },
     ...(T ? [{ label: t('capture'), icon: 'camera', fn: () => { S.active = { checklist: ctx.checklist, item: ctx.item }; startCapture(false); } }] : []),
     '-',
-    { label: t('validate'), icon: 'check', fn: () => passItem({ ...ctx, el: $$('[data-item]').find((e) => e.dataset.item === ctx.item) }) },
-    ...(item.status !== 'failed' ? [{ label: t(isIdeas(ctx.checklist) ? 'idea_no' : 'problem'), icon: isIdeas(ctx.checklist) ? 'x' : 'alert', fn: () => failItem(ctx) }] : []),
+    { label: kindText(kindOf(ctx.checklist), isIdeas(ctx.checklist) ? 'idea_yes' : 'validate'), icon: 'check', fn: () => passItem({ ...ctx, el: $$('[data-item]').find((e) => e.dataset.item === ctx.item) }) },
+    ...(item.status !== 'failed' ? [{ label: kindText(kindOf(ctx.checklist), isIdeas(ctx.checklist) ? 'idea_no' : 'problem'), icon: isIdeas(ctx.checklist) ? 'x' : 'alert', fn: () => failItem(ctx) }] : []),
     ...(item.status !== 'todo' ? [{ label: t('reset'), icon: 'undo', fn: async () => { await act('set_status', { checklist: ctx.checklist, item: ctx.item, status: 'todo' }); render(); } }] : []),
     ...(isDouble(ctx.checklist) && item.status !== 'review' ? [{ label: t('back_review'), icon: 'bot', fn: async () => { if (await act('set_status', { checklist: ctx.checklist, item: ctx.item, status: 'review' })) render(); } }] : []),
     { label: t('ignore'), icon: 'skip', fn: () => ignoreItem(ctx) },
@@ -60,7 +60,7 @@ function fileMenu(ctx) {
 function wholeActions(lists) {
   const lines = lists.flatMap((c) => c.items.map((i) => ({ checklist: c.id, item: i.id, status: i.status })));
   if (!lines.length) return [];
-  const ideas = lists.every((c) => c.mode === 'ideas');
+  const ideas = lists.every((c) => answerKind(c.mode));
   const entry = (label, icon, action, args = {}) => ({ label: t(label), icon, fn: async () => {
     // Without the history there is no way back: the user confirms first.
     if (!S.config.settings.undo_limit && !(await modal({ title: t('whole_q', { what: t(label), n: lines.length }), ok: 'OK' }))) return;
@@ -103,7 +103,7 @@ function checklistMenu(ctx) {
         { key: 'version', label: t('version'), value: c.version }, { key: 'branch', label: t('branch'), value: c.branch }] });
       if (out) change('update_checklist', out);
     } },
-    ...['simple', 'double', 'ideas'].filter((m) => m !== c.mode).map((m) => ({ label: t(`to_${m}`), icon: 'layers', fn: () => change('update_checklist', { title: c.title, context: c.context, mode: m }) })),
+    { label: t('mode'), icon: 'layers', stay: true, fn: () => subMenu(KINDS.filter((m) => m !== c.mode).map((m) => ({ label: t(`to_${m}`), icon: 'layers', fn: () => change('update_checklist', { title: c.title, context: c.context, mode: m }) }))) },
     { label: t(c.pinned ? 'unpin_cl' : 'pin_cl'), icon: 'pin', fn: () => change('set_pinned', { pinned: !c.pinned }) },
     tagEntry({ kind: 'checklist', checklist: c.id }),
     { label: t('sec_new'), icon: 'plus', fn: () => newSection(c.id) },

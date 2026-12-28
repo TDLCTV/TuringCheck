@@ -129,13 +129,21 @@ async function passItem(ctx) {
   if (!item) return;
   await flushNote(ctx);
   const list = S.project.checklists.find((x) => x.id === ctx.checklist);
-  const double = !!list && list.mode === 'double';
-  const ideas = !!list && list.mode === 'ideas';
+  const double = !!list && doubleKind(list.mode);
+  const ideas = !!list && answerKind(list.mode), mode = list ? list.mode : 'simple';
   if (item.status === 'passed' || (!double && item.status === 'resolved')) {
     await act('set_status', { checklist: ctx.checklist, item: ctx.item, status: 'todo' });
     return render();
   }
-  const leaves = !ideas && S.config.settings.archive_on_pass && (!double || item.status === 'review');
+  if (mode === 'questions' && !findItem(ctx.checklist, ctx.item).notes.some((n) => n.author !== 'ai')) {
+    // An answer without text would tell nothing to the AI.
+    toast(t('question_empty'), { type: 'info', id: 'hint' });
+    if (S.view !== 'quick') return openItem(ctx);
+    X.quick.pin = ctx.item; X.quick.note = true;
+    render();
+    return focusQuickNote();
+  }
+  const leaves = !ideas && mode !== 'release' && S.config.settings.archive_on_pass && (!double || item.status === 'review');
   const el = ctx.el;
   if (el) {
     el.classList.add('passing');
@@ -150,7 +158,7 @@ async function passItem(ctx) {
   S.open.delete(ctx.item);
   render();
   if (double && !leaves && out) toast(t('confirmed_toast'), { type: 'info', id: 'hint' });
-  if (ideas && out) toast(t('idea_toast'), { type: 'info', id: 'hint' });
+  if (ideas && out) toast(kindText(mode, 'idea_toast'), { type: 'info', id: 'hint' });
   const entry = out && out.result && out.result.archived;
   if (entry) {
     toast(t('archived_toast'), { action: { label: t('undo'), fn: async () => { if (await act('restore_entry', { entry: entry.id })) { S.seen.delete(ctx.item); render(); toast(t('restored')); } } } });
@@ -165,7 +173,7 @@ async function failItem(ctx) {
   if (isIdeas(ctx.checklist)) {
     const entry = out.result && out.result.archived;
     render();
-    return toast(t('idea_declined_toast'), entry ? { action: { label: t('undo'), fn: async () => { if (await act('restore_entry', { entry: entry.id })) { S.seen.delete(ctx.item); if (archFilter()) await loadArchive(); render(); } } } } : {});
+    return toast(kindText(kindOf(ctx.checklist), 'idea_declined_toast'), entry ? { action: { label: t('undo'), fn: async () => { if (await act('restore_entry', { entry: entry.id })) { S.seen.delete(ctx.item); if (archFilter()) await loadArchive(); render(); } } } } : {});
   }
   openItem(ctx);
   toast(t('failed_hint'), { type: 'info', id: 'hint' });

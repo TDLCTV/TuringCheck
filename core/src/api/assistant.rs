@@ -100,7 +100,7 @@ pub(super) fn run(job: &mut Job) -> Res<Option<Out>> {
             // Changes the kind of a checklist; one that becomes a list of ideas gets its validated lines back.
             let mode = arg(args, "mode")?;
             if !crate::store::MODES.contains(&mode) {
-                return err("bad_argument", "Unknown kind: use simple, double or ideas");
+                return err("bad_argument", "Unknown kind: use simple, double, ideas, bugs, questions, release or personal");
             }
             let c = project.load_checklist(cl)?;
             let revived = project.update_checklist(cl, &c.title, &c.context, mode, None)?;
@@ -109,10 +109,13 @@ pub(super) fn run(job: &mut Job) -> Res<Option<Out>> {
         "ai_note" => result = json!(project.add_note(cl, item, arg(args, "text")?, "ai")?.id),
         "ai_close" => {
             let list = project.load_checklist(cl)?;
-            let double = list.mode == "double";
-            if list.mode == "ideas" && list.items.iter().any(|i| i.id == item && i.status != Status::Passed) {
+            let double = crate::store::is_double(&list.mode);
+            let answer = crate::store::is_answer(&list.mode);
+            // The user may ask in the conversation to close a line they did not answer in TuringCheck.
+            let asked = args["asked_by_user"] == json!(true);
+            if answer && !asked && list.items.iter().any(|i| i.id == item && i.status != Status::Passed) {
                 // The decision belongs to the user: an idea is closed only once approved, then built.
-                return err("idea_not_approved", "The user has not approved this idea: leave it. Only an approved idea, listed by turingcheck_todo, is built then closed");
+                return err("idea_not_approved", "The user has not answered this line: leave it. Only an approved idea or an answered question, listed by turingcheck_todo, is closed; or pass asked_by_user when the user told you in the conversation to close this very line");
             }
             if !opt(args, "text").trim().is_empty() {
                 project.add_note(cl, item, opt(args, "text"), "ai")?;
@@ -120,7 +123,7 @@ pub(super) fn run(job: &mut Job) -> Res<Option<Out>> {
             let archived = project.set_status(cl, item, if double { Status::Review } else { Status::Resolved }, &settings)?;
             let outcome = match (&archived, double) {
                 (Some(_), _) => "archived",
-                (None, _) if list.mode == "ideas" => "closed: the idea is done",
+                (None, _) if answer => "closed",
                 (None, true) => "waiting for the user to confirm",
                 (None, false) => "sent back to the user to test again",
             };

@@ -43,6 +43,8 @@ section.cl.sel { background: color-mix(in srgb, var(--accent), transparent 90%) 
 .btn.sq.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent), transparent 78%); }
 #selbar { position: fixed; left: 0; right: 0; bottom: 20px; margin: 0 auto; width: fit-content; z-index: 45; zoom: var(--zoom, 1); display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; max-width: calc(100% - 40px); padding: 10px 14px; border-radius: 16px; background: var(--bg-2); border: 1px solid var(--accent); box-shadow: var(--shadow); }
 #selbar[hidden] { display: none; }
+#selbox { position: fixed; z-index: 44; pointer-events: none; border: 1px solid var(--accent); border-radius: 3px; background: color-mix(in srgb, var(--accent), transparent 82%); }
+.boxing, .boxing * { user-select: none !important; }
 #selbar b { margin: 0 6px; font-size: 13px; }
 .selecting .view { padding-bottom: 120px; }
 

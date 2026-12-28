@@ -18,7 +18,7 @@ function extraSettings(sw, sel) {
       <div class="set"><div class="txt">${esc(t('overlay_width'))}<small>260 – 1200</small></div><input class="field num" data-set="overlay_width" data-type="num" value="${s.overlay_width}" inputmode="numeric"></div>
       <div class="set"><div class="txt"><small>${esc(t('sc_hint'))}</small></div></div>
       ${['shortcut_overlay', 'shortcut_capture', 'shortcut_validate', 'shortcut_fail', 'shortcut_skip', 'shortcut_ignore', 'shortcut_note'].map(key).join('')}</div>
-    <div class="card" data-cat="templates"><h2>${esc(t('s_templates'))}</h2>${models.map((m) => `<div class="set" data-template="${esc(m.id)}"><div class="txt">${esc(m.title)}<small>${esc(t('tpl_lines', { n: m.lines }))}${m.mode === 'double' ? ` · ${esc(t('double_badge'))}` : ''}</small></div>
+    <div class="card" data-cat="templates"><h2>${esc(t('s_templates'))}</h2>${models.map((m) => `<div class="set" data-template="${esc(m.id)}"><div class="txt">${esc(m.title)}<small>${esc(t('tpl_lines', { n: m.lines }))}${m.mode !== 'simple' && KINDS.includes(m.mode) ? ` · ${esc(t(`${m.mode}_badge`))}` : ''}</small></div>
       <button class="icon-btn" data-act="del-template" title="${esc(t('delete'))}">${ICON.trash}</button></div>`).join('') || `<div class="set"><div class="txt"><small>${esc(t('tpl_empty'))}</small></div></div>`}</div>`;
 }
 

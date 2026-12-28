@@ -64,6 +64,7 @@ Tool `turingcheck_add_checklist`, or one file per update, `{dir}/checklists/<yyy
 - To extend a checklist, append to `items` and leave the other lines as they are. Keep the JSON valid.
 - Ideas, options or decisions the user must choose from NEVER go in a test checklist (a validated test is archived
   without reaching you): create the checklist with `"mode": "ideas"`, one idea per line.
+- Other kinds: `bugs`, `questions`, `release`, `personal` (section 4 of the details).
 
 ## Deal with the lines of `{dir}/AI_TODO.md`
 
@@ -75,7 +76,7 @@ only to change a line, found by its `id`.
 3. Close it: `turingcheck_close`, or `"status": "resolved"` — {closing}.
    In a **double validation** checklist, set `"status": "review"` instead: the user confirms.
    A line marked **idea approved** (checklist of ideas) is an order to build: build it, add the lines that test it
-   (`follows`), then close it. Never close an idea the user has not approved.
+   (`follows`), then close it. Never close an idea the user has not approved, unless they ask you to in the conversation.
 4. A new line that follows another one, closed or not, MUST show its number: `follows` (tool) or `(#<old line id>)` at the end
    of its text. Write the `#` of the new line in the note that closes the old one, and both numbers in your answer to the user.
 
@@ -240,10 +241,23 @@ validated line is archived without reaching you.
   build: build it, then create the lines that test what you built, in a test checklist, each one with `follows` set
   to the id of the idea (or `(#<idea id>)` at the end of its text), then close the idea (`turingcheck_close`, or
   `"status": "resolved"`) with a note that says what was done and gives the `#` of the test lines.
-- Never set `passed` yourself, and never close an idea that is still `todo`.
+- Never set `passed` yourself, and never close an idea that is still `todo`, with one exception: the user asks you in
+  the conversation to close that very line (already done, no longer wanted…). Close it at once, without asking them to press
+  "To do" first: `turingcheck_close` with `asked_by_user: true`, or `"status": "resolved"`, and a note that says why.
 - A checklist of ideas that was created as a simple one: convert it (`turingcheck_convert` with mode `ideas`, or the
   menu of the checklist in TuringCheck). The lines the user had already validated come back from the archive as
   approved ideas.
+
+### Other kinds
+
+- `"mode": "bugs"`: bugs to fix. Works like `double`: reproduce, find the cause, fix, write both in a note, set
+  `"review"`; the user confirms, or answers "Still there".
+- `"mode": "questions"`: what you need to know from the user, one question per line. Works like `ideas`: the user writes the
+  answer in a note and presses "Answered" (`passed`); read it, use it, then close the line. Do not close one without answer.
+- `"mode": "release"`: checks the user makes again before each release. Validated lines stay in place, ticked; a problem you
+  fixed and closed goes back to the user. Extend the list that exists rather than creating one per version.
+- `"mode": "personal"`: what only the user can do (buy, sign in, publish, plug in). It is not given to you, except the lines the
+  user marks as blocked.
 
 ## 5. Origin, tools and rules
 

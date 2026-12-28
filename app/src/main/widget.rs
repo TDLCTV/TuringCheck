@@ -101,7 +101,7 @@ pub(super) fn widget_test(app: AppHandle, folder: PathBuf) {
     }
     show_toast(&app, "TuringCheck", "Self-test of the notification window", "auto", 30.0);
     std::thread::sleep(Duration::from_millis(1800));
-    match app.get_webview_window("toast") {
+    match toasts(&app).pop() {
         Some(toast) => log.push_str(&format!("toast: {:?}\n", shoot_window(&toast, &folder.join("toast.png")))),
         None => log.push_str("no toast window\n"),
     }

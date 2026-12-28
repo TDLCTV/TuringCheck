@@ -14,19 +14,29 @@ pub(super) fn notify(app: AppHandle, state: State<AppState>, title: String, body
     }
 }
 
-/// Number of the last own notification window, so that an older timer does not close a newer one.
-pub(super) static TOAST_TURN: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+/// Number of the last own notification window: each one has its own name (`toast-<number>`), so that the timer of a
+/// notification always closes that one, even when several arrive at the same moment.
+static TOAST_TURN: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+/// Held while a notification replaces the one before: two at the same moment are shown one after the other.
+static TOAST_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+/// Returns the notification windows that are open.
+pub(super) fn toasts(app: &AppHandle) -> Vec<tauri::WebviewWindow> {
+    app.webview_windows().into_iter().filter(|(label, _)| label.starts_with("toast-")).map(|(_, window)| window).collect()
+}
 
 /// Shows TuringCheck's own notification: a small window in the bottom right corner that never takes the keyboard
 /// and is not hidden by the "do not disturb" mode of Windows. `lang` is the language of the settings (`auto`, `en` or `fr`).
 pub(super) fn show_toast(app: &AppHandle, title: &str, body: &str, lang: &str, seconds: f64) {
-    if let Some(old) = app.get_webview_window("toast") {
+    let _one = TOAST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    for old in toasts(app) {
         let _ = old.destroy();
     }
-    let turn = TOAST_TURN.fetch_add(1, Ordering::SeqCst) + 1;
+    let label = format!("toast-{}", TOAST_TURN.fetch_add(1, Ordering::SeqCst) + 1);
     let data = serde_json::json!({ "title": title, "body": body, "lang": lang }).to_string();
     let (w, h) = (380.0, 96.0);
-    let mut builder = WebviewWindowBuilder::new(app, "toast", WebviewUrl::App("toast.html".into()))
+    let mut builder = WebviewWindowBuilder::new(app, &label, WebviewUrl::App("toast.html".into()))
         .title("TuringCheck — notification")
         .inner_size(w, h)
         .decorations(false)
@@ -47,10 +57,11 @@ pub(super) fn show_toast(app: &AppHandle, title: &str, body: &str, lang: &str, s
         let handle = app.clone();
         std::thread::spawn(move || {
             std::thread::sleep(Duration::from_secs_f64(seconds.clamp(1.0, 120.0)));
-            if TOAST_TURN.load(Ordering::SeqCst) == turn {
-                if let Some(window) = handle.get_webview_window("toast") {
-                    let _ = window.destroy();
-                }
+            // A busy computer may refuse once: the window is asked to close until it is gone.
+            for _ in 0..20 {
+                let Some(window) = handle.get_webview_window(&label) else { break };
+                let _ = window.destroy();
+                std::thread::sleep(Duration::from_millis(500));
             }
         });
     }
@@ -59,7 +70,7 @@ pub(super) fn show_toast(app: &AppHandle, title: &str, body: &str, lang: &str, s
 /// Click on the own notification: closes it, and opens the main window when asked.
 #[tauri::command]
 pub(super) fn toast_click(app: AppHandle, open: bool) {
-    if let Some(window) = app.get_webview_window("toast") {
+    for window in toasts(&app) {
         let _ = window.destroy();
     }
     if open {

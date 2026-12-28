@@ -227,7 +227,7 @@ impl Project {
         for line in source.items.iter().filter(|i| i.section == name) {
             let mut line = line.clone();
             line.updated = now_iso();
-            if target.mode != "double" && line.status == Status::Review {
+            if !is_double(&target.mode) && line.status == Status::Review {
                 // A simple checklist has no "to confirm" state.
                 line.status = Status::Todo;
             }
@@ -308,7 +308,7 @@ impl Project {
             return self.save_checklist(&source);
         }
         let mut target = self.load_checklist(to)?;
-        if target.mode != "double" && line.status == Status::Review {
+        if !is_double(&target.mode) && line.status == Status::Review {
             line.status = Status::Todo;
         }
         insert(&mut target.items, line);

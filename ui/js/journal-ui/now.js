@@ -15,7 +15,7 @@ async function loadNow() {
   for (const p of (out && out.projects) || []) {
     for (const c of p.checklists) {
       for (const i of c.items) {
-        const waiting = c.mode === 'double' ? i.status === 'review' && !i.human_ok : i.status === 'todo';
+        const waiting = doubleKind(c.mode) ? i.status === 'review' && !i.human_ok : i.status === 'todo';
         if (waiting) rows.push({ p, c, i });
       }
     }

@@ -2,6 +2,10 @@
 
 ## 0.11.4 — 2026-12-23
 
+- **Selection with the mouse**: press on an empty place (margin, space between two checklists) and drag to draw a box, as on the Windows desktop. Ctrl or Shift adds to the selection, Esc gives back the one before, and the list scrolls when the mouse reaches its edge. It works in the checklists, the archive, the journal and the list of projects. A click on an empty place forgets the selection.
+- **New kinds of checklist**: *Bugs* (the AI fixes, you confirm or answer "Still there"), *Questions* (the AI asks, you answer in a note, then "Answered" gives it back), *Before a release* (checks to run again each time: the validated lines stay, ticked) and *My tasks* (for you only: the AI is not asked for them unless one is blocked). The kinds are now in one "Kind" entry of the menus.
+- **Closing an idea on request**: when the user asks for it in the conversation, the AI can close an idea or a question without waiting for "To do".
+- **Notification**: TuringCheck's own notification no longer stays on the screen when two arrive at the same moment.
 - **Filters**: each project finds its own filters again after a restart, whatever project was open when the window closed. The filters of the Archive and Journal screens are kept too.
 - **To another project**: lines and checklists move to another project, with their notes and files, from the right-click menu or by dropping them on a project of the left column (Ctrl: copy). One undo takes both sides back.
 - **Copy, cut and paste** lines and checklists, with Ctrl+C, Ctrl+X, Ctrl+V or the menus, inside a project or between two.

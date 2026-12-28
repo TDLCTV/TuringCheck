@@ -85,16 +85,16 @@ async function reloadArchive() {
   render();
 }
 
-/** Returns true when a checklist is a list of ideas the user approves or declines. */
+/** Returns true when the lines of a checklist wait for an answer of the user: ideas or questions. */
 function isIdeas(id) {
   const c = S.project && S.project.checklists.find((x) => x.id === id);
-  return !!c && c.mode === 'ideas';
+  return !!c && answerKind(c.mode);
 }
 
 /** Returns true when a checklist asks for a double validation. */
 function isDouble(id) {
   const c = S.project.checklists.find((x) => x.id === id);
-  return !!c && c.mode === 'double';
+  return !!c && doubleKind(c.mode);
 }
 
 /** Saves the note being written on a line before an action moves that line, so the text is never lost. */

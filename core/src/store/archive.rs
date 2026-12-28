@@ -159,7 +159,7 @@ impl Project {
         let mut done = Vec::new();
         let (lists, _) = self.load_checklists();
         for mut c in lists {
-            if c.mode == "double" {
+            if is_double(&c.mode) {
                 // The AI wrote `resolved` or `review` in the file: wait for the user, or archive if both agree.
                 let mut changed = false;
                 let mut both = Vec::new();
@@ -183,7 +183,7 @@ impl Project {
                 }
                 continue;
             }
-            if c.mode == "ideas" {
+            if is_answer(&c.mode) {
                 // Ideas: an approved line (`passed`) stays for the AI; a declined one leaves, a built one too.
                 for it in &c.items {
                     let reason = match it.status {
@@ -195,7 +195,9 @@ impl Project {
                 }
                 continue;
             }
-            if settings.resolved_action == "retest" && c.items.iter().any(|i| i.status == Status::Resolved) {
+            // The checks made before each release stay in place, to be used again for the next one.
+            let release = c.mode == "release";
+            if (settings.resolved_action == "retest" || release) && c.items.iter().any(|i| i.status == Status::Resolved) {
                 for it in c.items.iter_mut().filter(|i| i.status == Status::Resolved) {
                     it.status = Status::Todo;
                     it.retest += 1;
@@ -206,7 +208,7 @@ impl Project {
             for it in &c.items {
                 let reason = match it.status {
                     Status::Resolved if settings.archive_on_resolved => "ai_resolved",
-                    Status::Passed if settings.archive_on_pass => "user_validated",
+                    Status::Passed if settings.archive_on_pass && !release => "user_validated",
                     _ => continue,
                 };
                 done.push(self.archive_item(&c.id, &it.id, reason, settings)?);

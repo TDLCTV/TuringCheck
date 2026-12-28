@@ -187,14 +187,19 @@ fn mentions(text: &str, out: &mut Vec<String>) {
 
 /// Returns the part that shows a line, why it waits for the AI and the place of the first note not answered; nothing when it does not wait.
 fn waiting(it: &Item, mode: &str) -> Option<(&'static str, &'static str, usize)> {
-    let double = mode == "double";
+    let double = is_double(mode);
     // Only what the user said since the last answer of the AI.
     let from = it.notes.iter().rposition(|n| n.author == "ai").map(|p| p + 1).unwrap_or(0);
     let (part, why) = match it.status {
         Status::Passed if mode == "ideas" => ("approved", "idea approved by the user: build it, add the lines that test it (`follows`), then close this line"),
+        Status::Passed if mode == "questions" => ("approved", "question answered by the user: read the answer in the notes, use it, then close this line"),
         Status::Failed if double && it.rework > 0 => ("reworks", "rework asked by the user"),
+        Status::Failed if mode == "personal" => ("problems", "task only the user can do, and they are blocked: help them in a note, then close this line only if nothing is left to do"),
         Status::Failed => ("problems", "problem reported by the user"),
+        Status::Todo if mode == "bugs" => ("tasks", "bug to fix: reproduce it, find the cause, fix it, then set `review`"),
         Status::Todo if double => ("tasks", "to do, then set `review`"),
+        // A task of the user does not wait for the AI, even with a remark.
+        Status::Todo if mode == "personal" => return None,
         Status::Todo if from < it.notes.len() => ("remarks", "not tested yet, but the user left a remark"),
         Status::Passed if double => ("confirmed", "confirmed by the user, waiting for your `review`"),
         // The mark "read by the user" is written by the program: it asks for nothing.
@@ -369,7 +374,7 @@ fn list_text(src: &Source, opt: &InboxOptions, notice: bool) -> String {
     let head = std::mem::take(&mut out);
     let mut used: Vec<String> = Vec::new();
     for c in &src.lists {
-        let double = c.mode == "double";
+        let double = is_double(&c.mode);
         let mut rows: Vec<(u8, String, Vec<&TagDef>)> = Vec::new();
         for it in &c.items {
             let rules = line_rules(src.rules, c, it);
@@ -400,7 +405,7 @@ fn list_text(src: &Source, opt: &InboxOptions, notice: bool) -> String {
         shown += rows.len();
         out.push_str(&format!("\n## {}", clean_title(&c.title)));
         if opt.on("mode") {
-            out.push_str(match c.mode.as_str() { "double" => " (double validation)", "ideas" => " (ideas: only the approved ones are listed)", _ => " (simple)" });
+            out.push_str(match c.mode.as_str() { "double" => " (double validation)", "ideas" => " (ideas: only the approved ones are listed)", "bugs" => " (bugs: double validation)", "questions" => " (questions: only the answered ones are listed)", "release" => " (checks before a release)", "personal" => " (tasks of the user)", _ => " (simple)" });
         }
         out.push('\n');
         let origin = if opt.on("origin") { origin_text(&c.version, &c.branch, &c.commit) } else { String::new() };

@@ -161,7 +161,8 @@ pub struct Checklist {
     #[serde(default = "default_source")]
     pub source: String,
     /// `simple` (one validation), `double` (the AI and the user must both validate a line) or `ideas` (the user approves
-    /// or declines each line; an approved one waits for the AI, which builds it then closes it).
+    /// or declines each line; an approved one waits for the AI, which builds it then closes it). `bugs` works like
+    /// `double`, `questions` like `ideas`; `release` keeps its validated lines; `personal` holds the tasks of the user.
     #[serde(default = "default_mode")]
     pub mode: String,
     /// Where the checklist comes from: version, git branch and short commit at creation.

@@ -9,7 +9,7 @@ function quickQueue() {
   const out = [];
   for (const { c } of groupedLists(S.project.checklists)) {
     for (const item of c.items) {
-      const waits = (item.status === 'todo' && c.mode !== 'double') || (item.status === 'review' && !item.human_ok);
+      const waits = (item.status === 'todo' && !doubleKind(c.mode)) || (item.status === 'review' && !item.human_ok);
       if (waits || item.id === X.quick.pin) out.push({ c, item });
     }
   }
@@ -39,7 +39,7 @@ function currentLine() {
 /** Returns the HTML of the quick test screen: one line at a time, with its keys. */
 function viewQuick() {
   const { queue, cur } = quickCurrent();
-  const key = (k, label, act, cls = '') => `<button class="qk ${cls}" data-act="quick" data-q="${act}"><kbd>${k}</kbd>${esc(t(label))}</button>`;
+  const key = (k, label, act, cls = '') => `<button class="qk ${cls}" data-act="quick" data-q="${act}"><kbd>${k}</kbd>${esc(kindText(c.mode, label))}</button>`;
   const exit = `<button class="btn small ghost" data-act="quick" data-q="exit">${ICON.x}${esc(t('quick_exit'))}</button>`;
   if (!cur) return `<div class="quick"><div class="empty"><div class="orb">${ICON.check}</div><h2>${esc(t('quick_done_t'))}</h2><p>${esc(t('quick_done_d'))}</p>${exit}</div></div>`;
   const { c, item } = cur;
@@ -63,7 +63,7 @@ function viewQuick() {
         ${pinned && !asking ? `<button class="btn small" data-act="quick" data-q="nonote">${ICON.check}${esc(t('nn_btn'))}</button>` : ''}${pend ? citeHtml(item.id, pend) : ''}</div>
         ${asking ? `<div class="row nn-ask" role="alert"><b>${esc(t('nn_ask'))}</b><button class="btn small danger solid" data-act="quick" data-q="nonote-yes">${esc(t('nn_yes'))}</button><button class="btn small" data-act="quick" data-q="nonote-never">${esc(t('nn_never'))}</button><button class="btn small ghost" data-act="quick" data-q="nonote-no">${esc(t('cancel'))}</button></div>` : ''}</div>` : (mine.length ? `<span class="chip">${ICON.note}${mine.length}</span>` : '')}
     </div>
-    <div class="quick-keys">${key('V', item.status === 'review' ? 'confirm' : c.mode === 'ideas' ? 'idea_yes' : 'k_validate', 'validate', 'ok')}${key('P', c.mode === 'double' ? 'rework' : c.mode === 'ideas' ? 'idea_no' : 'k_fail', 'fail', 'bad')}${key('S', 'k_skip', 'skip')}${key('B', 'k_back', 'back')}${key('I', 'k_ignore', 'ignore')}${key('N', 'k_note', 'note')}${T ? key('C', 'k_capture', 'capture') : ''}</div></div>`;
+    <div class="quick-keys">${key('V', item.status === 'review' ? 'confirm' : answerKind(c.mode) ? 'idea_yes' : 'k_validate', 'validate', 'ok')}${key('P', doubleKind(c.mode) ? 'rework' : answerKind(c.mode) ? 'idea_no' : 'k_fail', 'fail', 'bad')}${key('S', 'k_skip', 'skip')}${key('B', 'k_back', 'back')}${key('I', 'k_ignore', 'ignore')}${key('N', 'k_note', 'note')}${T ? key('C', 'k_capture', 'capture') : ''}</div></div>`;
 }
 
 /** Puts the cursor in the note field of the quick screen. */

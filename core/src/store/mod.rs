@@ -72,23 +72,34 @@ pub fn clean_tags(tags: &[String]) -> Vec<String> {
     out
 }
 
-/// The kinds of checklist: one validation, validation by the AI and the user, or ideas the user approves or declines.
-pub const MODES: [&str; 3] = ["simple", "double", "ideas"];
+/// The kinds of checklist: one validation, validation by the AI and the user, ideas the user approves or declines, bugs
+/// to fix, questions of the AI, checks made again before each release, and tasks only the user can do.
+pub const MODES: [&str; 7] = ["simple", "double", "ideas", "bugs", "questions", "release", "personal"];
+
+/// Returns true for a kind whose lines are validated by the AI, then by the user.
+pub fn is_double(mode: &str) -> bool {
+    matches!(mode, "double" | "bugs")
+}
+
+/// Returns true for a kind whose lines are answered by the user (idea approved, question answered), then handled and closed by the AI.
+pub fn is_answer(mode: &str) -> bool {
+    matches!(mode, "ideas" | "questions")
+}
 
 /// Counts the lines waiting for the user: to test, to test again, to confirm, or to decide (ideas).
 pub fn waiting(lists: &[Checklist]) -> usize {
     lists
         .iter()
         .map(|c| {
-            let double = c.mode == "double";
+            let double = is_double(&c.mode);
             c.items.iter().filter(|i| (i.status == Status::Todo && !double) || (i.status == Status::Review && !i.human_ok)).count()
         })
         .sum()
 }
 
-/// Counts the lines waiting for the AI in the eyes of the user: the problems reported, and the ideas approved.
+/// Counts the lines waiting for the AI in the eyes of the user: the problems reported, the ideas approved and the questions answered.
 pub fn for_ai(lists: &[Checklist]) -> usize {
-    lists.iter().map(|c| c.items.iter().filter(|i| i.status == Status::Failed || (c.mode == "ideas" && i.status == Status::Passed)).count()).sum()
+    lists.iter().map(|c| c.items.iter().filter(|i| i.status == Status::Failed || (is_answer(&c.mode) && i.status == Status::Passed)).count()).sum()
 }
 
 /// Longest title of a checklist, and longest name of a version, a branch or a commit.
@@ -170,7 +181,7 @@ fn normalize(c: &mut Checklist) -> bool {
         c.mode = "simple".into();
         changed = true;
     }
-    let double = c.mode == "double";
+    let double = is_double(&c.mode);
     let mut tidy = |tags: &mut Vec<String>| {
         let clean = clean_tags(tags);
         changed |= clean != *tags;

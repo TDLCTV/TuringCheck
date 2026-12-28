@@ -3,11 +3,11 @@
 'use strict';
 
 Object.assign(window.I18N.en, {
-  sel_btn: 'Select', sel_tip: 'Choose several elements (or Ctrl + click, Shift + click, Ctrl+A)', sel_n: '{n} selected', sel_all: 'All', sel_stop: 'Leave the selection (Esc)', sel_more: 'More…', sel_done: '{n} element(s) changed', sel_some: '{n} changed, {s} left as they were',
+  sel_btn: 'Select', sel_tip: 'Choose several elements (or Ctrl + click, Shift + click, Ctrl+A, or draw a box from an empty place)', sel_n: '{n} selected', sel_all: 'All', sel_stop: 'Leave the selection (Esc)', sel_more: 'More…', sel_done: '{n} element(s) changed', sel_some: '{n} changed, {s} left as they were',
   sel_hint: 'Click the elements to choose', sel_move: 'Move to…', sel_seen: 'Mark as seen', sel_sev: 'Severity', sel_sev_none: 'No severity', sel_fold: 'Fold', sel_unfold: 'Unfold', sel_simple: 'Simple validation', sel_double: 'Double validation', sel_pin: 'Pin', sel_unpin: 'Unpin', sel_delete_q: 'Delete these {n} elements?', sel_read: 'Mark as read', sel_unread: 'Mark as not read', hk_select: 'Choose several elements', sel_removed: '{n} project(s) removed from the list. Their files are untouched.',
 });
 Object.assign(window.I18N.fr, {
-  sel_btn: 'Sélectionner', sel_tip: 'Choisir plusieurs éléments (ou Ctrl + clic, Maj + clic, Ctrl+A)', sel_n: '{n} sélectionné(s)', sel_all: 'Tout', sel_stop: 'Quitter la sélection (Échap)', sel_more: 'Plus…', sel_done: '{n} élément(s) modifié(s)', sel_some: '{n} modifié(s), {s} laissé(s) tels quels',
+  sel_btn: 'Sélectionner', sel_tip: 'Choisir plusieurs éléments (ou Ctrl + clic, Maj + clic, Ctrl+A, ou cliquer-glisser depuis une zone vide)', sel_n: '{n} sélectionné(s)', sel_all: 'Tout', sel_stop: 'Quitter la sélection (Échap)', sel_more: 'Plus…', sel_done: '{n} élément(s) modifié(s)', sel_some: '{n} modifié(s), {s} laissé(s) tels quels',
   sel_hint: 'Cliquez sur les éléments à choisir', sel_move: 'Déplacer vers…', sel_seen: 'Marquer comme vues', sel_sev: 'Gravité', sel_sev_none: 'Sans gravité', sel_fold: 'Replier', sel_unfold: 'Déplier', sel_simple: 'Validation simple', sel_double: 'Double validation', sel_pin: 'Épingler', sel_unpin: 'Ne plus épingler', sel_delete_q: 'Supprimer ces {n} éléments ?', sel_read: 'Marquer comme lues', sel_unread: 'Marquer comme non lues', hk_select: 'Choisir plusieurs éléments', sel_removed: '{n} projet(s) retiré(s) de la liste. Leurs fichiers restent intacts.',
 });
 
@@ -132,7 +132,7 @@ function selActions() {
     const fold = (on) => () => { targets.forEach((x) => (on ? S.closed.add(x.checklist) : S.closed.delete(x.checklist))); render(); };
     return [tags, { id: 'pin', main: true, label: t('sel_pin'), icon: 'pin', fn: () => selRun('list_pin', { pinned: true }) }, { label: t('sel_unpin'), icon: 'pin', fn: () => selRun('list_pin', { pinned: false }) }, '-',
       { label: t('sel_fold'), icon: 'chev', fn: fold(true) }, { label: t('sel_unfold'), icon: 'chev', fn: fold(false) }, '-', ...clipEntries({ lists: targets.map((x) => x.checklist) }), sendEntry({ lists: targets.map((x) => x.checklist) }), '-', ...wholeActions(S.project.checklists.filter((c) => targets.some((x) => x.checklist === c.id))), '-',
-      { label: t('sel_simple'), icon: 'layers', fn: () => selRun('list_mode', { mode: 'simple' }) }, { label: t('sel_double'), icon: 'layers', fn: () => selRun('list_mode', { mode: 'double' }) }, { label: t('sel_ideas'), icon: 'layers', fn: () => selRun('list_mode', { mode: 'ideas' }) }, '-',
+      { label: t('mode'), icon: 'layers', stay: true, fn: () => subMenu(kindEntries()) }, '-',
       remove('list_delete')];
   }
   if (SEL.kind === 'entry') return [{ id: 'restore', main: true, label: t('restore'), icon: 'undo', fn: () => selRun('restore') }, tags, remove('entry_delete')];
