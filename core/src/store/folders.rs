@@ -118,7 +118,7 @@ impl Project {
                 let _ = fs::rename(entry.path(), target);
             }
         }
-        for sub in ["archive", "attachments", "reports", "journal", "JOURNAL.md"] {
+        for sub in ["archive", "attachments", "reports", "journal", "JOURNAL.md", "zones.json"] {
             if old.join(sub).exists() && !base.join(sub).exists() {
                 let _ = fs::rename(old.join(sub), base.join(sub));
             }

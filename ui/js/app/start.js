@@ -2,20 +2,41 @@
 
 'use strict';
 
-/** Checks whether an AI changed the files, and redraws when it did. */
+/** When the user last typed in a text field, and whether a letter is being composed (accent, input method). */
+const TYPING = { at: -1e9, composing: false, pause: 1500 };
+
+/** Returns true while the user is typing: a redraw would then replace the field under the keys. */
+function isTyping() {
+  const el = document.activeElement;
+  return !!el && el.matches('input, textarea') && (TYPING.composing || performance.now() - TYPING.at < TYPING.pause);
+}
+
+['keydown', 'input'].forEach((name) => document.addEventListener(name, (e) => { if (e.target.matches && e.target.matches('input, textarea')) TYPING.at = performance.now(); }, true));
+document.addEventListener('compositionstart', () => { TYPING.composing = true; }, true);
+document.addEventListener('compositionend', () => { TYPING.composing = false; TYPING.at = performance.now(); }, true);
+document.addEventListener('focusout', () => { TYPING.composing = false; }, true);
+
+/** Redraws the window once the user stops typing. */
+async function calmRender() {
+  while (isTyping()) await new Promise((done) => setTimeout(done, 200));
+  render();
+}
+
+/** Checks whether an AI changed the files, and redraws when it did; what changed while the user types shows at the next pause. */
 async function poll() {
+  if (isTyping()) return;
   if (!S.project || document.hidden || $('.veil') || $('.item.passing') || DRAG || TAG_DRAG) return;
   try {
     const seq = X.actSeq || 0;
     const out = await api('open_project', { path: S.project.path });
-    if (!S.project || out.state.path !== S.project.path || seq !== (X.actSeq || 0)) return;
+    if (!S.project || out.state.path !== S.project.path || seq !== (X.actSeq || 0) || (isTyping() && !out.result.archived.length)) return;
     const archived = out.result.archived.length;
     if (++X.tick % 8 === 0) refreshBadges();
     if (out.state.fingerprint !== S.project.fingerprint) {
       refreshBadges();
       S.project = out.state;
       if (S.view === 'archive' || archFilter()) await loadArchive();
-      if (S.view !== 'settings' && S.view !== 'ai') render();
+      if (S.view !== 'settings' && S.view !== 'ai') await calmRender();
       else renderSidebar();
     }
     if (archived) toast(t('ai_archived', { n: archived }), { type: 'info' });

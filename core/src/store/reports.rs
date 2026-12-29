@@ -98,6 +98,8 @@ impl Project {
             "errors": errors,
             "counts": { "todo": count(Status::Todo), "failed": for_ai(&lists), "passed": count(Status::Passed), "resolved": count(Status::Resolved), "review": count(Status::Review) },
             "archive_count": archive.len(),
+            // A new assessment of the AI redraws the screen that shows it.
+            "zones_reviewed": self.assessment().reviewed,
             "journal_unread": self.journal().iter().filter(|e| !e.read && e.state != "obsolete").count(),
             "archive_bytes": dir_size(&self.files.join("archive").join("files")),
             "attachments_bytes": dir_size(&self.files.join("attachments")),

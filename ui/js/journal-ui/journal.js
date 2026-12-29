@@ -14,9 +14,9 @@ Object.assign(window.I18N.en, {
   now_order: 'Order: the lines the AI marked as important, then its other messages not read, then the oldest lines.',
   add_sec: 'Section of the new line', add_sec_none: 'No section', note_edit_hint: 'Ctrl+Enter or a click outside saves · Esc cancels', edit_hint_enter: 'Enter or a click elsewhere saves · Esc cancels · Shift+Enter: new line', fresh_list: 'New',
   now_btn: 'To do now', now_title: 'To do now', now_all: 'All projects', now_intro: 'The lines waiting for you, by project, checklist and section.', now_empty: 'Nothing is waiting for you.', now_open: 'Open the project',
-  zone: 'Zone', zone_edit: 'Zone…', zone_hint: 'The part of the product this line tests, in one or two words (settings, capture…). TuringCheck counts the problems per zone.', zone_known: 'Zones already used: {list}',
-  zones_title: 'Fragile zones', zones_intro: 'The parts that break most often: problems reported per zone, archived lines included.', zones_none: 'No zone yet. The AI gives a zone to each new line; you can also set one from the menu of a line.',
-  zones_no_zone: 'no zone', zones_fails: '{n} problem(s)', zones_lines: '{n} line(s)', zones_open: '{n} open now',
+  zone: 'Zone', zone_edit: 'Zone…', zone_hint: 'The part of the product this line tests, in one or two words (settings, capture…).', zone_known: 'Zones already used: {list}',
+  zones_fragile: 'Fragile', zones_watch: 'To watch', zones_stable: 'Solid', zones_check: 'To check:', zones_reviewed: 'Assessed on {d}', zones_calm: 'Nothing stands out.', zones_since: '{n} problem(s) reported since: the AI is asked to look again.', zones_title: 'Fragile zones', zones_intro: 'The parts that need care, according to the AI: it judges from the causes, the code and its history.', zones_none: 'The AI has not given its opinion yet. It will after dealing with the problems you report, or as soon as you ask for it.', 
+  
   j_group_version: 'Version', j_no_version: 'No version', j_copy: 'Copy the text', j_cite: 'Mention it in the note of the open line', dnd_hint: 'Drag to move',
 });
 Object.assign(window.I18N.fr, {
@@ -31,9 +31,9 @@ Object.assign(window.I18N.fr, {
   now_order: 'Ordre : les lignes que l\'IA a marquées importantes, puis ses autres messages non lus, puis les lignes les plus anciennes.',
   add_sec: 'Catégorie de la nouvelle ligne', add_sec_none: 'Sans catégorie', note_edit_hint: 'Ctrl+Entrée ou un clic ailleurs enregistre · Échap annule', edit_hint_enter: 'Entrée ou un clic ailleurs enregistre · Échap annule · Maj+Entrée : nouvelle ligne', fresh_list: 'Nouvelle',
   now_btn: 'À faire maintenant', now_title: 'À faire maintenant', now_all: 'Tous les projets', now_intro: 'Les lignes qui vous attendent, par projet, checklist et catégorie.', now_empty: 'Rien ne vous attend.', now_open: 'Ouvrir le projet',
-  zone: 'Zone', zone_edit: 'Zone…', zone_hint: 'La partie du produit que cette ligne teste, en un ou deux mots (réglages, capture…). TuringCheck compte les problèmes par zone.', zone_known: 'Zones déjà utilisées : {list}',
-  zones_title: 'Zones fragiles', zones_intro: 'Les parties qui cassent le plus souvent : problèmes signalés par zone, lignes archivées comprises.', zones_none: 'Aucune zone pour l\'instant. L\'IA donne une zone à chaque nouvelle ligne ; vous pouvez aussi en mettre une depuis le menu d\'une ligne.',
-  zones_no_zone: 'sans zone', zones_fails: '{n} problème(s)', zones_lines: '{n} ligne(s)', zones_open: '{n} en cours',
+  zone: 'Zone', zone_edit: 'Zone…', zone_hint: 'La partie du produit que cette ligne teste, en un ou deux mots (réglages, capture…).', zone_known: 'Zones déjà utilisées : {list}',
+  zones_fragile: 'Fragile', zones_watch: 'À surveiller', zones_stable: 'Solide', zones_check: 'À vérifier :', zones_reviewed: 'Avis donné le {d}', zones_calm: 'Rien ne ressort.', zones_since: '{n} problème(s) signalé(s) depuis : l\'IA est invitée à revoir son avis.', zones_title: 'Zones fragiles', zones_intro: 'Les parties à surveiller, d\'après l\'IA : elle juge selon les causes, le code et son historique.', zones_none: 'L\'IA n\'a pas encore donné son avis. Elle le fera après avoir traité les problèmes que vous signalez, ou dès que vous le lui demandez.', 
+  
   j_group_version: 'Version', j_no_version: 'Sans version', j_copy: 'Copier le texte', j_cite: 'La citer dans la note de la ligne ouverte', dnd_hint: 'Glisser pour déplacer',
 });
 

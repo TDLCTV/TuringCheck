@@ -117,7 +117,7 @@ pub(super) fn run(job: &mut Job) -> Res<Option<Out>> {
         "archive_checklist" => result = json!({ "archived": project.archive_checklist(cl, &settings)?.len() }),
         "set_section" => project.set_section(cl, item, opt(args, "section"))?,
         "set_zone" => project.set_zone(cl, item, opt(args, "zone"))?,
-        "zones" => result = json!(project.zones()),
+        "zones" => result = project.zones_view(),
         "place_item" => project.place_item(cl, item, arg(args, "to")?, opt(args, "before"), args.get("section").and_then(Value::as_str))?,
         "reorder_checklists" => {
             let ids: Vec<String> = args.get("ids").and_then(Value::as_array).map(|a| a.iter().filter_map(Value::as_str).map(String::from).collect()).unwrap_or_default();

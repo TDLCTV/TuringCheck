@@ -111,9 +111,9 @@ pub struct Item {
     pub tested_commit: String,
     /// Git module: branch of that same moment.
     pub tested_branch: String,
-    /// Fragile zones: the part of the product the line tests, in one or two words (`settings`, `capture`…).
+    /// The part of the product the line tests, in one or two words (`settings`, `capture`…).
     pub zone: String,
-    /// Fragile zones: how many times the user reported a problem on this line.
+    /// Fact given to the AI when it assesses the fragile zones: how many times the user reported a problem on this line.
     pub fails: u32,
     /// Name of the group the line is shown under in its checklist (empty: no group).
     pub section: String,

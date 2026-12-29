@@ -14,6 +14,7 @@ function placeKey() {
 
 const drawBefore = render;
 render = function (options) {
+  const typed = document.activeElement && document.activeElement.matches('[data-j-search]') ? [document.activeElement.selectionStart, document.activeElement.selectionEnd] : null;
   const old = $('#main .view');
   if (old && PLACE.shown) PLACE.top[PLACE.shown] = old.scrollTop;
   const came = PLACE.shown;
@@ -58,11 +59,13 @@ render = function (options) {
       // The place is not kept from this unfinished drawing.
       J.unread = S.project.journal_unread || 0;
       if (view) view.innerHTML = viewJournal();
+      focusJournalSearch(typed);
       loadJournal().then(() => render());
       settlePlace(came);
       return;
     }
     if (view) view.innerHTML = viewJournal();
+    focusJournalSearch(typed);
     dressEdit();
     if (typeof movePill === 'function') movePill();
   }
@@ -71,6 +74,12 @@ render = function (options) {
   dressSelection();
   settlePlace(came);
 };
+
+/** Gives the keyboard back to the search field of the journal, which is drawn after the rest of the screen. */
+function focusJournalSearch(caret) {
+  const field = caret && $('[data-j-search]');
+  if (field) { field.focus({ preventScroll: true }); field.setSelectionRange(caret[0], caret[1]); }
+}
 
 /** Puts the screen just drawn back where the user left it, and the caret back in the field it was in. */
 function settlePlace(came) {

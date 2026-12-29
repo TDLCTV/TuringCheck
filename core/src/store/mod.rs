@@ -10,6 +10,7 @@ mod journal;
 mod notes;
 mod reports;
 mod transfer;
+mod zones;
 
 pub use inbox::{is_inbox, tokens, InboxOptions};
 pub use transfer::{Route, Sent};

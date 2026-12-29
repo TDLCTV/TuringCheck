@@ -152,7 +152,7 @@ impl Project {
         })
     }
 
-    /// Fragile zones: for each zone, its lines, the problems reported on them (archived lines included) and the
+    /// Zones of the lines, used to offer their names again: for each zone, its lines, the problems reported on them (archived lines included) and the
     /// lines that have a problem right now; the zones that break most come first.
     pub fn zones(&self) -> Vec<Value> {
         let mut map: std::collections::BTreeMap<String, (u32, u32, u32)> = std::collections::BTreeMap::new();

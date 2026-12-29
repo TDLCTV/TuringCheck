@@ -194,7 +194,7 @@ fn the_journal_keeps_notes_and_ideas_and_lines_can_be_placed() {
 }
 
 #[test]
-fn problems_are_counted_per_zone() {
+fn the_ai_judges_the_fragile_zones() {
     let env = Env::new();
     env.call("open_project", json!({}));
     let made = env.call("ai_add_checklist", json!({ "title": "Zones", "items": [{ "text": "Open the settings", "zone": "Settings " }, { "text": "Take a capture", "zone": "capture" }, { "text": "No zone" }] }));
@@ -205,12 +205,29 @@ fn problems_are_counted_per_zone() {
         env.call("set_status", json!({ "checklist": cl, "item": lines[1], "status": "todo" }));
     }
     env.call("set_status", json!({ "checklist": cl, "item": lines[0], "status": "failed" }));
-    let zones = env.call("zones", json!({}));
-    assert_eq!(zones["result"][0], json!({ "zone": "capture", "lines": 1, "fails": 2, "open": 0 }));
-    assert_eq!(zones["result"][1], json!({ "zone": "settings", "lines": 1, "fails": 1, "open": 1 }));
+    // Problems alone make nothing fragile: they are facts given to the AI, which is asked for its opinion.
+    let view = env.call("zones", json!({}))["result"].clone();
+    assert_eq!((&view["assessed"], &view["zones"], &view["since"]), (&json!(false), &json!([]), &json!(3)));
+    assert!(env.call("ai_todo", json!({})).as_str().unwrap().contains("turingcheck_zones"));
+    let facts = env.call("ai_zones", json!({}));
+    assert_eq!(facts["problems"].as_array().unwrap().len(), 2);
+    let state = env.call("open_project", json!({}))["state"].clone();
+    let list = json!([{ "zone": "Old one", "level": "stable", "reason": "Solid now" }, { "zone": "Capture", "level": "fragile", "reason": "Two screens", "watch": "Scaling" }]);
+    let after = env.call("ai_zones", json!({ "zones": list }))["state"].clone();
+    assert_ne!(state["fingerprint"], after["fingerprint"]);
+    let view = env.call("zones", json!({}))["result"].clone();
+    assert_eq!((&view["zones"][0]["zone"], &view["zones"][1]["level"], &view["since"]), (&json!("capture"), &json!("stable"), &json!(0)));
+    assert!(!env.call("ai_todo", json!({})).as_str().unwrap().contains("turingcheck_zones"));
+    // A new problem asks for a new look; a wrong assessment is refused and leaves the one before.
+    env.call("set_status", json!({ "checklist": cl, "item": lines[1], "status": "failed" }));
+    assert_eq!(env.call("zones", json!({}))["result"]["since"], 1);
+    for bad in [json!([{ "zone": "x", "level": "bad", "reason": "r" }]), json!([{ "zone": "x", "level": "watch" }]), json!("x")] {
+        assert!(dispatch(&env.ctx, "ai_zones", &json!({ "path": env.project, "zones": bad })).is_err());
+    }
+    assert_eq!(env.call("zones", json!({}))["result"]["zones"].as_array().unwrap().len(), 2);
     assert!(fs::read_to_string(env.data("AI_TODO.md")).unwrap().contains("`capture`"));
     env.call("set_zone", json!({ "checklist": cl, "item": lines[2], "zone": "capture" }));
-    assert_eq!(env.call("zones", json!({}))["result"][0]["lines"], 2);
+    assert_eq!(env.call("zones", json!({}))["result"]["used"], json!(["capture", "settings"]));
 }
 
 #[test]

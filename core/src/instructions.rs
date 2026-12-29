@@ -80,6 +80,9 @@ only to change a line, found by its `id`.
 4. A new line that follows another one, closed or not, MUST show its number: `follows` (tool) or `(#<old line id>)` at the end
    of its text. Write the `#` of the new line in the note that closes the old one, and both numbers in your answer to the user.
 
+5. Problems were reported: once dealt with, say which parts of the product are fragile and why (`turingcheck_zones`). It is your
+   judgement, from the causes, the code and its history, never a count of lines.
+
 A `#` in a note points at a line or a journal entry: `turingcheck_line` without `checklist` returns it.
 
 Never delete a line, a file or a note of the user, and never set `passed` or `human_ok`: they belong to the user.
@@ -270,7 +273,12 @@ validated line is archived without reaching you.
 - `"sections"` in a checklist file holds the order and the pins of the sections: it belongs to the user, leave it as it is.
 - Give every line a `"zone"`: the part of the product it tests, one or two words in lower case (`settings`,
   `capture`, `import`…). Reuse a zone that already exists (they are listed at the end of `AI_TODO.md`) rather than
-  inventing a close one: TuringCheck counts the problems per zone to show which parts break most often.
+  inventing a close one.
+- Fragile zones: you decide which parts of the product are fragile, TuringCheck computes nothing. When problems were reported since
+  the last assessment, and once you dealt with them, call `turingcheck_zones` to get the facts, then again with `zones`, the whole new
+  list: a precise part, a level (`fragile`, `watch`, `stable`), the reason and what to check when it changes. Judge from the causes
+  you found, the code and its history, never from the number of lines or the kind of checklist. Without the tool, write
+  `{dir}/zones.json`: `{{ "reviewed": "<UTC date, ISO 8601>", "zones": [{{ "zone": "", "level": "", "reason": "", "watch": "" }}] }}`.
 - To make the user read something on a line (a question they missed, a decision you need), set
   `"highlight": "your message"` on that line, and `"highlight_important": true` when it blocks you. The line stays
   highlighted until the user confirms (`"highlight_read": true`); you then find a note `✔ Read by the user: …` on the line.

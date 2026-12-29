@@ -7,7 +7,7 @@ pub(super) fn run(job: &mut Job) -> Res<Option<Out>> {
     let Job { cfg, settings, project, path, cmd, args, .. } = job;
     let (settings, path, cmd, args): (&Settings, &str, &str, &Value) = (settings, path, cmd, args);
     let (cl, item, note) = (opt(args, "checklist"), opt(args, "item"), opt(args, "note"));
-    let result;
+    let mut result;
     match cmd {
         "ai_highlight" => {
             project.set_highlight(cl, item, arg(args, "text")?, args.get("important").and_then(Value::as_bool).unwrap_or(false))?;
@@ -42,8 +42,21 @@ pub(super) fn run(job: &mut Job) -> Res<Option<Out>> {
                 text.push_str(&others.join("\n"));
                 text.push('\n');
             }
+            if let Some(reminder) = project.zones_reminder() {
+                text.push_str(&format!("\n## Fragile zones\n\n{reminder}\n"));
+            }
             return Ok(Some(Out::Plain(json!(text))));
         }
+        "ai_zones" => match args.get("zones") {
+            // Without a list, the facts; with one, even empty, the new assessment.
+            None | Some(Value::Null) => return Ok(Some(Out::Plain(project.zones_facts()))),
+            Some(Value::Array(zones)) => {
+                project.ensure(&settings)?;
+                project.assess_zones(zones)?;
+                result = json!({ "outcome": "assessment saved and shown to the user", "zones": zones.len() });
+            }
+            Some(_) => return err("bad_argument", "`zones` must be a list"),
+        },
         "ai_add_checklist" | "ai_add_lines" => {
             project.ensure(&settings)?;
             let id = if cmd == "ai_add_checklist" {
@@ -128,6 +141,9 @@ pub(super) fn run(job: &mut Job) -> Res<Option<Out>> {
                 (None, false) => "sent back to the user to test again",
             };
             result = json!({ "outcome": outcome, "mention": format!("#{item}") });
+            if let Some(reminder) = project.zones_reminder() {
+                result["fragile_zones"] = json!(reminder);
+            }
         }
         "ai_line" if cl.is_empty() => return Ok(Some(Out::Plain(mentioned(&project, item)?))),
         "ai_line" => {

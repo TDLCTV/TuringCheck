@@ -61,6 +61,12 @@ fn tools() -> Value {
             json!({ "tag": text("Only list what carries this label"), "add": tags("Labels to add"), "remove": tags("Labels to remove"), "checklist": text("Checklist id"), "item": text("Line id"), "note": text("Note id"), "section": text("Section name"), "entry": text("Journal entry id") }), &[]),
         tool("turingcheck_organize", "Moves lines, with their notes and files, to another checklist (`to`), to a new one (`new_title`) or only to another section (`section`). Use it to tidy long lists, for example by label.",
             json!({ "targets": { "type": "array", "description": "Lines to move", "items": { "type": "object", "properties": { "checklist": text("Checklist id"), "item": text("Line id") }, "required": ["checklist", "item"] } }, "to": text("Checklist id that receives the lines"), "new_title": text("Title of a new checklist that receives the lines"), "section": text("Section of the lines (empty text: no section)") }), &["targets"]),
+        tool("turingcheck_zones", "Fragile zones: YOUR judgement of the parts of the product that break, shown to the user. The program computes no score. Without `zones`: returns your last assessment and the problems reported, as facts. With `zones`: replaces the whole assessment. Judge from the causes you found, the code and its history (same cause coming back, fixes that broke something else, code hard to test, wide effect), not from the number of lines or the kind of checklist. Do it when turingcheck_todo or turingcheck_close asks for it, or when your work changes your opinion.",
+            json!({ "zones": { "type": "array", "description": "The whole assessment, 30 zones at most, only those worth telling; an empty list when nothing stands out", "items": { "type": "object", "properties": {
+                "zone": text("Precise part of the product, one to four words, in the user's language"),
+                "level": { "type": "string", "enum": ["fragile", "watch", "stable"], "description": "fragile: breaks again or likely to. watch: recently repaired or uncertain. stable: was fragile, now proven solid" },
+                "reason": text("Why, in one or two simple sentences in the user's language: the real cause, not a count"),
+                "watch": text("What to check when this part changes (optional)") }, "required": ["zone", "level", "reason"] } } }), &[]),
         tool("turingcheck_convert", "Changes the kind of an existing checklist. Use it with mode \"ideas\" when a checklist of ideas or decisions was created as a simple one: the lines the user already validated come back from the archive as approved ideas, and turingcheck_todo lists them.",
             json!({ "checklist": text("Checklist id"), "mode": { "type": "string", "enum": ["simple", "double", "ideas", "bugs", "questions", "release", "personal"] } }), &["checklist", "mode"]),
         tool("turingcheck_close", "Closes a line once you have read its notes and files and dealt with them. If a new line follows it, create that one first (`follows`) and write its #id in the text of this note and in your answer. Depending on the checklist and the user's settings the line is archived, or sent back to the user to confirm or test again. An approved idea is closed once it is built and its test lines exist; an idea the user has not approved cannot be closed, unless they ask you to in the conversation (`asked_by_user`).",
@@ -85,6 +91,7 @@ fn call_tool(ctx: &Ctx, name: &str, args: &Value) -> Result<String, String> {
         "turingcheck_highlight" => "ai_highlight",
         "turingcheck_tags" => "ai_tags",
         "turingcheck_organize" => "ai_organize",
+        "turingcheck_zones" => "ai_zones",
         other => return Err(format!("Unknown tool: {other}")),
     };
     let mut input = args.clone();

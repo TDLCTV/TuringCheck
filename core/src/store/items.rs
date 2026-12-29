@@ -90,7 +90,7 @@ impl Project {
         };
         let before = it.status;
         if status == Status::Failed && before != Status::Failed && !ideas {
-            // Fragile zones: one more problem reported on this line.
+            // One more problem reported on this line: a fact for the AI, which assesses the fragile zones.
             it.fails = it.fails.saturating_add(1);
         }
         // An idea the AI built is never sent back as an idea to decide: its tests are other lines.

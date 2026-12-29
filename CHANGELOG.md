@@ -2,6 +2,8 @@
 
 ## 0.11.4 — 2026-12-23
 
+- **Typing is no longer interrupted**: when an AI changed the project, the screen was redrawn under the keys, together with the notification. It now waits for a pause of the user. The search field of the journal keeps the keyboard too.
+- **Fragile zones judged by the AI**: the count of problems per zone is replaced by the opinion of the AI: which parts are fragile, to watch or solid, why, and what to check when they change (new tool `turingcheck_zones`). The AI is asked to look again when new problems are reported.
 - **Selection with the mouse**: press on an empty place (margin, space between two checklists) and drag to draw a box, as on the Windows desktop. Ctrl or Shift adds to the selection, Esc gives back the one before, and the list scrolls when the mouse reaches its edge. It works in the checklists, the archive, the journal and the list of projects. A click on an empty place forgets the selection.
 - **New kinds of checklist**: *Bugs* (the AI fixes, you confirm or answer "Still there"), *Questions* (the AI asks, you answer in a note, then "Answered" gives it back), *Before a release* (checks to run again each time: the validated lines stay, ticked) and *My tasks* (for you only: the AI is not asked for them unless one is blocked). The kinds are now in one "Kind" entry of the menus.
 - **Closing an idea on request**: when the user asks for it in the conversation, the AI can close an idea or a question without waiting for "To do".

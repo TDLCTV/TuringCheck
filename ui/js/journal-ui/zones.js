@@ -4,25 +4,29 @@
 
 /* ---------- Fragile zones ---------- */
 
-/** Problems counted per zone for the open project, loaded with the Archive screen. */
-const ZONES = { list: [], path: '', mark: '' };
+/** What the AI thinks of the parts of the open project, loaded with the Archive screen, and the zone names already used. */
+const ZONES = { view: null, used: [], path: '', mark: '' };
 
-/** Loads the count of problems per zone of the open project. */
+/** Loads the assessment of the AI for the open project. */
 async function loadZones() {
-  const out = await api('zones', { path: S.project.path }).catch(() => null);
-  ZONES.list = out && Array.isArray(out.result) ? out.result : [];
-  ZONES.path = S.project.path;
-  ZONES.mark = S.project.fingerprint;
+  const { path, fingerprint } = S.project;
+  const out = await api('zones', { path }).catch(() => null);
+  ZONES.view = out && out.result ? out.result : null;
+  ZONES.used = ZONES.view ? ZONES.view.used : [];
+  ZONES.path = path;
+  ZONES.mark = fingerprint;
 }
 
-/** Returns the card of the fragile zones: one bar per zone, the longest for the zone that broke most. */
+/** Returns the card of the fragile zones: what the AI concluded, with its reasons, most serious first. */
 function zonesHtml() {
-  const named = ZONES.list.filter((z) => z.zone);
-  const max = Math.max(1, ...ZONES.list.map((z) => z.fails));
-  const row = (z) => `<div class="zone-row" title="${esc(t('zones_lines', { n: z.lines }))}"><span class="zone-name">${esc(z.zone || t('zones_no_zone'))}</span>
-    <div class="zone-bar"><i style="width:${Math.max(z.fails ? 3 : 0, (z.fails / max) * 100)}%" class="${z.open ? 'open' : ''}"></i></div>
-    <span class="zone-n"><b>${z.fails}</b> · ${esc(t('zones_lines', { n: z.lines }))}${z.open ? ` · <em>${esc(t('zones_open', { n: z.open }))}</em>` : ''}</span></div>`;
-  return `<section class="card zones"><h2>${esc(t('zones_title'))}</h2><div class="hint">${esc(t(named.length ? 'zones_intro' : 'zones_none'))}</div>${named.length ? ZONES.list.map(row).join('') : ''}</section>`;
+  const v = ZONES.path === S.project.path ? ZONES.view : null;
+  const badge = { fragile: 'bad', watch: 'warn', stable: 'ok' };
+  const row = (z) => `<div class="zone-row"><span class="badge ${badge[z.level]}">${esc(t(`zones_${z.level}`))}</span>
+    <div class="zone-what"><b>${esc(z.zone)}</b><div>${esc(z.reason)}</div>${z.watch ? `<div class="hint">${esc(t('zones_check'))} ${esc(z.watch)}</div>` : ''}</div></div>`;
+  const intro = !v || !v.assessed ? t('zones_none') : `${t('zones_intro')}${v.reviewed ? ` ${t('zones_reviewed', { d: when(v.reviewed) })}` : ''}${v.version ? ` · ${v.version}` : ''}`;
+  return `<section class="card zones"><h2>${esc(t('zones_title'))}</h2><div class="hint">${esc(intro)}</div>
+    ${v && v.assessed ? (v.zones.map(row).join('') || `<div>${esc(t('zones_calm'))}</div>`) : ''}
+    ${v && v.since ? `<div class="hint zones-since">${esc(t('zones_since', { n: v.since }))}</div>` : ''}</section>`;
 }
 
 /** Asks for the zone of a line and saves it. */
@@ -30,7 +34,7 @@ async function editZone(ctx) {
   const item = findItem(ctx.checklist, ctx.item);
   if (!item) return;
   if (ZONES.path !== S.project.path) await loadZones();
-  const known = ZONES.list.map((z) => z.zone).filter(Boolean);
+  const known = ZONES.used;
   const out = await modal({ title: t('zone'), text: `${t('zone_hint')}${known.length ? `\n${t('zone_known', { list: known.join(', ') })}` : ''}`, fields: [{ key: 'zone', label: t('zone'), value: item.zone || '' }] });
   if (out && (await act('set_zone', { checklist: ctx.checklist, item: ctx.item, zone: out.zone }))) { await loadZones(); render(); }
 }
