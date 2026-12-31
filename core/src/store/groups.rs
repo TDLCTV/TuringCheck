@@ -2,8 +2,9 @@
 
 use super::*;
 
-/// Categories of the validations of finished work, shown in a panel of their own: by git branch, or by commit.
+/// Category of the validations of the work of one git branch, shown in the side panel.
 pub const BRANCHES: &str = "@branch";
+/// Category of the validations of a commit on a shared branch, shown in the side panel.
 pub const COMMITS: &str = "@commit";
 
 /// Longest name of a category.
