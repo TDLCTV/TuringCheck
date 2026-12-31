@@ -21,7 +21,7 @@ impl Project {
             let rounds = it.rework + it.retest + 1;
             format!("| {} | {} | {} | {} | {} | {} | {} |", result, cell(&it.text), it.severity, cell(&it.tags.join(", ")), rounds, it.notes.len() + files, day(date))
         };
-        for e in self.archive().iter().filter(|e| version.is_empty() || e.version == version) {
+        for e in self.archive().iter().filter(|e| e.reason != "discussed").filter(|e| version.is_empty() || e.version == version) {
             let result = match e.reason.as_str() {
                 "ai_resolved" => {
                     counts[1] += 1;
@@ -46,7 +46,7 @@ impl Project {
             };
             push(&e.checklist_title, origin_text(&e.version, &e.branch, &e.commit), row(result, &e.item, &e.archived_at));
         }
-        for c in lists.iter().filter(|c| version.is_empty() || c.version == version) {
+        for c in lists.iter().filter(|c| c.mode != "discussion" && (version.is_empty() || c.version == version)) {
             for it in &c.items {
                 let result = match it.status {
                     Status::Failed => {
@@ -92,7 +92,8 @@ impl Project {
             "name": self.root.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_else(|| self.root.to_string_lossy().to_string()),
             "data_dir": self.base().to_string_lossy(),
             "files_dir": self.files.to_string_lossy(),
-            "waiting": waiting(&lists),
+            "waiting": groups::waiting_counted(&lists, self.aside, self.count_aside),
+            "groups": groups::groups(&lists, self.aside),
             "git": { "branch": branch, "commit": commit },
             "checklists": lists,
             "errors": errors,

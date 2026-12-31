@@ -261,6 +261,17 @@ validated line is archived without reaching you.
   fixed and closed goes back to the user. Extend the list that exists rather than creating one per version.
 - `"mode": "personal"`: what only the user can do (buy, sign in, publish, plug in). It is not given to you, except the lines the
   user marks as blocked.
+- `"mode": "discussion"`: subjects to talk about, one per line, never validated. When the user spoke last, the subject is in
+  `AI_TODO.md`: answer in a note (`turingcheck_note`), and build nothing before a clear request. Leave `status` at `todo`. Only the
+  user closes a subject, or asks you to in the conversation.
+
+### Categories
+
+- `"category"` (next to `title`) groups checklists under a name that folds. Reuse the names that exist.
+- Without it, a simple checklist you create in a git project is a validation of finished work: it goes to a side panel, by
+  branch or by commit, that the user may never open and that is not counted. Do not wait for its result.
+- A simple checklist the user really must do (a risk of loss, a step that blocks you): set `"category": "none"`
+  (`main` with the tool), and say so in your answer.
 
 ## 5. Origin, tools and rules
 

@@ -81,6 +81,7 @@ function severityHtml(item) {
 
 /** Archives a line as "not applicable", with a way back. */
 async function ignoreItem(ctx) {
+  if (kindOf(ctx.checklist) === 'discussion') return closeTalk(ctx);
   await flushNote(ctx);
   const out = await act('ignore_item', { checklist: ctx.checklist, item: ctx.item });
   if (!out) return;

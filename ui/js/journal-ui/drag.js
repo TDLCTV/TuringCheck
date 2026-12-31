@@ -56,6 +56,8 @@ document.addEventListener('drop', (e) => {
 /** Returns where a drop would land for the thing being dragged: the element to mark and what it means. */
 function dropTarget(target) {
   if (!DRAG || mentionField(target)) return null;
+  const cat = DRAG.kind === 'list' && target.closest('.cat-head');
+  if (cat) return { el: cat, mark: 'drop-in', category: cat.dataset.group, before: '' };
   const list = target.closest('section.cl[data-cl]');
   if (!list) return null;
   const to = list.dataset.cl;
@@ -141,9 +143,12 @@ document.addEventListener('drop', async (e) => {
   e.stopPropagation();
   DRAG = null;
   if (drag.kind === 'list') {
+    if (where.category !== undefined) { if (where.category !== catOf({ id: drag.id })) await setCategory([drag.id], where.category); return; }
     const ids = $$('#main section.cl[data-cl]').map((s) => s.dataset.cl).filter((id) => id !== drag.id);
     ids.splice(where.before ? ids.indexOf(where.before) : ids.length, 0, drag.id);
-    if (await act('reorder_checklists', { ids })) render();
+    // Dropped among the checklists of another category: it joins them.
+    const from = catOf({ id: drag.id }), to = catOf({ id: where.list });
+    if (await act('reorder_checklists', from === to ? { ids } : { ids, checklist: drag.id, category: to || 'none' })) render();
     return;
   }
   if (drag.kind === 'sec') {

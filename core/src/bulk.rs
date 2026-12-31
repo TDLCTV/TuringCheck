@@ -206,7 +206,7 @@ pub fn mark_all(project: &Project, what: &str, settings: &Settings) -> Res<Value
     };
     // A line already in the state asked for is left alone: a new problem would be counted, a confirmation taken back.
     let there = |s: Status| status_of(what).is_ok_and(|w| w == s);
-    let targets: Vec<Value> = lists.iter().filter(|c| what != "failed" || !crate::store::is_answer(&c.mode)).flat_map(|c| c.items.iter().filter(|i| action != "status" || !there(i.status)).map(|i| json!({ "checklist": c.id, "item": i.id }))).collect();
+    let targets: Vec<Value> = lists.iter().filter(|c| c.mode != "discussion").filter(|c| what != "failed" || !crate::store::is_answer(&c.mode)).flat_map(|c| c.items.iter().filter(|i| action != "status" || !there(i.status)).map(|i| json!({ "checklist": c.id, "item": i.id }))).collect();
     if targets.is_empty() {
         return Ok(json!({ "done": 0, "skipped": 0 }));
     }
@@ -226,6 +226,10 @@ pub fn run(project: &Project, args: &Value, settings: &Settings, source: &str) -
     let status = if action == "status" { Some(status_of(get("status"))?) } else { None };
     // Lines can go to a checklist made for them.
     let created = if ["move", "place"].contains(&action) && !get("new_title").trim().is_empty() { Some(project.create_checklist(get("new_title"), "", "simple", source)?.id) } else { None };
+    if let Some(id) = created.as_ref().filter(|_| source == "ai") {
+        // Lines of the user moved by an AI stay in the main list, whatever the kind of the new checklist.
+        project.set_category(id, "none")?;
+    }
     let to = created.clone().unwrap_or_else(|| get("to").to_string());
     let (mut done, mut skipped, mut last) = (0, 0, String::new());
     for t in &targets {
@@ -247,6 +251,8 @@ pub fn run(project: &Project, args: &Value, settings: &Settings, source: &str) -
             "list_delete" => project.delete_checklist(cl),
             "list_archive" => project.archive_checklist(cl, settings).map(|_| ()),
             "list_pin" => project.set_pinned(cl, flag("pinned")),
+            "list_category" => project.set_category(cl, get("category")),
+            "talk_close" => project.close_talk(cl, item, settings).map(|_| ()),
             "list_mode" => project.load_checklist(cl).and_then(|c| project.update_checklist(cl, &c.title, &c.context, get("mode"), None).map(|_| ())),
             "restore" => project.restore(entry),
             "entry_delete" => project.delete_entry(entry),

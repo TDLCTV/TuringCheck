@@ -123,16 +123,23 @@ function searchHtml() {
   return `<label class="search">${ICON.search}<input class="field" data-draft="search" placeholder="${esc(t('search'))}" spellcheck="false">${clear}</label>`;
 }
 
-/** Returns true when a line matches the current filter and search. */
-function matches(item) {
+/** Returns true when a line matches the search, in its text, its notes or its labels. */
+function searchMatch(item) {
+  const q = S.search.trim().toLowerCase();
+  if (!q) return true;
+  return [item.text, item.steps, item.expected, ...(item.tags || []).flatMap((x) => [`#${x}`, `#${tagName(x)}`]), item.severity ? t(`sev_${item.severity}`) : '', ...item.notes.map((n) => n.text)].join('\n').toLowerCase().includes(q);
+}
+
+/** Returns true when a line of a checklist of this kind matches the current filter and search. */
+function matches(item, mode) {
+  // A subject of a discussion has no status: it only shows with everything, or while the AI owes an answer.
+  if (mode === 'discussion') return (hasFilter('all') || (hasFilter('failed') && talkWaits(item))) && searchMatch(item);
   if (!hasFilter('all')) {
     const st = item.status;
     const ok = (hasFilter('todo') && (st === 'todo' || st === 'review')) || (hasFilter('review') && st === 'review') || (hasFilter('failed') && st === 'failed') || (hasFilter('done') && (st === 'passed' || st === 'resolved'));
     if (!ok) return false;
   }
-  const q = S.search.trim().toLowerCase();
-  if (!q) return true;
-  return [item.text, item.steps, item.expected, ...(item.tags || []).flatMap((x) => [`#${x}`, `#${tagName(x)}`]), item.severity ? t(`sev_${item.severity}`) : '', ...item.notes.map((n) => n.text)].join('\n').toLowerCase().includes(q);
+  return searchMatch(item);
 }
 
 /** Returns what an open line shows under its text: steps, severity, notes and the field of a new note. */
@@ -143,8 +150,8 @@ function itemBodyHtml(item, c) {
       ${item.status === 'failed' || item.severity ? severityHtml(item) : ''}
       <div class="notes">${item.notes.map((n) => noteHtml(n, false, pend && pend.id === n.id)).join('')}</div>
       <div class="composer">
-        <textarea class="field" rows="2" data-draft="note:${esc(item.id)}" data-enter="add-note" placeholder="${esc(t('note_placeholder'))}"></textarea>
-        <div class="row"><button class="btn small primary" data-act="add-note">${ICON.note}${esc(t('add_note'))}<kbd>Ctrl+↵</kbd></button>
+        <textarea class="field" rows="2" data-draft="note:${esc(item.id)}" data-enter="add-note" placeholder="${esc(kindText(c.mode, 'note_placeholder'))}"></textarea>
+        <div class="row"><button class="btn small primary" data-act="add-note">${ICON.note}${esc(kindText(c.mode, 'add_note'))}<kbd>Ctrl+↵</kbd></button>
           <button class="btn small" data-act="paste">${ICON.paste}${esc(t('paste_file'))}</button>${T ? `<button class="btn small" data-act="capture">${ICON.camera}${esc(t('capture'))}</button>` : ''}${pend ? citeHtml(item.id, pend) : `<span class="hint">${esc(t('paste_hint'))}</span>`}</div>
       </div>
     </div>`;
@@ -163,26 +170,27 @@ function fillItem(el, ctx) {
 /** Returns the HTML of one checklist line. */
 function itemHtml(item, index, fresh, c) {
   const double = doubleKind(c.mode);
-  const ideas = answerKind(c.mode), kt = (key) => kindText(c.mode, key);
+  const talk = c.mode === 'discussion', ideas = answerKind(c.mode), kt = (key) => kindText(c.mode, key);
   const files = item.notes.reduce((n, x) => n + x.attachments.length, 0);
   const open = S.open.has(item.id);
   const active = S.active && S.active.item === item.id;
   let tag = { failed: `<span class="badge bad">${esc(kt(double && item.rework ? 'rework_asked' : 'waiting_ai'))}</span>`, passed: `<span class="badge ok">${esc(kt(double ? 'confirmed_wait_ai' : ideas ? 'idea_approved' : 'validated'))}</span>`,
     resolved: `<span class="badge ai">${esc(t('resolved'))}</span>`, review: `<span class="badge warn">${esc(t('to_confirm'))}</span>` }[item.status] || '';
+  if (talk) tag = `<span class="badge ${talkWaits(item) ? 'bad' : 'ai'}">${esc(t(talkWaits(item) ? 'talk_wait' : 'talk_answer'))}</span>`;
   if (item.unseen) tag = `<button class="badge new" data-act="seen" title="${esc(t('new_hint'))}">${esc(t('new_line'))}</button>` + tag;
   if (double) {
     tag += `<span class="val ${item.status === 'review' ? 'on' : ''}">${ICON.bot}${esc(t('val_ai'))}</span><span class="val ${item.human_ok ? 'on' : ''}">${ICON.check}${esc(t('val_you'))}</span>`;
     if (item.rework) tag += `<span class="chip">${esc(t('round', { n: item.rework + 1 }))}</span>`;
   }
   const sub = `${tag}${metaHtml(item)}${item.notes.length ? `<span class="chip">${ICON.note}${item.notes.length}</span>` : ''}${files ? `<span class="chip">${ICON.paste}${files}</span>` : ''}`;
-  return `<div class="item s-${item.status} ${open ? 'open' : ''} ${active ? 'active' : ''} ${fresh ? 'enter' : ''} ${index % 2 ? 'alt' : ''} ${item.highlight && !item.highlight_read ? (item.highlight_important ? 'hl hl-imp' : 'hl') : ''} ${item.unseen ? 'new' : ''}" data-item="${esc(item.id)}" style="--i:${Math.min(index, 14)}">
+  return `<div class="item s-${item.status} ${talk ? 'talk' : ''} ${open ? 'open' : ''} ${active ? 'active' : ''} ${fresh ? 'enter' : ''} ${index % 2 ? 'alt' : ''} ${item.highlight && !item.highlight_read ? (item.highlight_important ? 'hl hl-imp' : 'hl') : ''} ${item.unseen ? 'new' : ''}" data-item="${esc(item.id)}" style="--i:${Math.min(index, 14)}">
     <div class="item-row" data-act="toggle-item">
-      <button class="check" data-act="pass" title="${esc(kt(double ? (item.status === 'passed' ? 'reset' : 'confirm') : item.status === 'todo' || item.status === 'failed' ? (ideas ? 'idea_yes' : 'validate') : 'reset'))}">${ICON.check}</button>
+      ${talk ? `<span class="talk-ic">${ICON.talk}</span>` : `<button class="check" data-act="pass" title="${esc(kt(double ? (item.status === 'passed' ? 'reset' : 'confirm') : item.status === 'todo' || item.status === 'failed' ? (ideas ? 'idea_yes' : 'validate') : 'reset'))}">${ICON.check}</button>`}
       <div class="item-main ${sub ? '' : 'bare'}"><div class="item-text">${rich(item.text)}</div>
         <div class="item-sub">${sub}${tagAddHtml()}</div></div>
       <div class="item-tools">
         ${ideas && item.status === 'todo' ? `<button class="btn small primary" data-act="pass">${ICON.check}${esc(kt('idea_yes'))}</button>` : ''}
-        ${item.status === 'failed' ? '' : `<button class="btn small danger" data-act="fail">${ICON.x}${esc(kt(double ? 'rework' : ideas ? 'idea_no' : 'problem'))}</button>`}
+        ${item.status === 'failed' || talk ? '' : `<button class="btn small danger" data-act="fail">${ICON.x}${esc(kt(double ? 'rework' : ideas ? 'idea_no' : 'problem'))}</button>`}
         <button class="icon-btn" data-act="tag-menu" title="${esc(t('tag_quick'))}">${ICON.tag}</button>
         <button class="icon-btn" data-act="paste" title="${esc(t('paste_file'))}">${ICON.paste}</button>
         <button class="icon-btn" data-act="item-menu">${ICON.dots}</button>
@@ -207,37 +215,48 @@ function viewTests(swap) {
     <div class="seg">${['all', 'todo', 'review', 'failed', 'done', 'ignored', 'abandoned'].map((f) => `<button class="${hasFilter(f) ? 'on' : ''}" data-act="filter" data-f="${f}" title="${esc(t('filter_hint'))}">${esc(t(`f_${f}`))}</button>`).join('')}</div>
     ${searchHtml()}
     ${origins.length > 1 ? `<select class="field origin-sel" data-origin title="${esc(t('origin_filter'))}"><option value="">${esc(t('origin_all'))}</option>${origins.map(([v, l]) => `<option value="${esc(v)}" ${S.origin === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>` : ''}
-    ${tagFilterHtml()}${zoomHtml()}${selButtonHtml()}
+    ${tagFilterHtml()}${zoomHtml()}${selButtonHtml()}${checksButton()}
     <button class="btn" data-act="quick-start" title="V · P · S · N">${ICON.bolt}${esc(t('quick'))}</button>${T ? `<button class="btn" data-act="overlay" title="${esc(S.config.settings.shortcut_overlay)}">${ICON.pin}${esc(t('pin'))}</button>` : ''}
     <button class="btn primary" data-act="new-checklist">${ICON.plus}${esc(t('new_checklist'))}</button></div>`;
   S.counts = { todo: p.waiting, failed: p.counts.failed, arch: p.archive_count };
   if (p.errors.length) html += `<div class="alert">${ICON.alert}<div><b>${esc(t('file_errors'))}</b><div class="mono">${p.errors.map((e) => `${esc(e.file)} — ${esc(e.message)}`).join('<br>')}</div></div></div>`;
   let shown = 0, index = 0, group = null;
   X.archUsed = new Set();
-  for (const { c } of freshFirst(groupedLists(p.checklists))) {
-    if (!originMatch(c) && !isFresh(c)) continue;
-    const items = c.items.filter((i) => matches(i) && tagMatch(i, c));
-    const old = archRowsFor(c.id);
-    if (filtering && !items.length && !old && !isFresh(c) && !staysEmpty(c)) continue;
-    shown++;
-    const key = originKey(c);
-    if (key && key !== group) html += `<div class="origin-sep"><span>${ICON.branch}${esc(key)}</span></div>`;
-    group = key;
-    const todo = c.items.filter((i) => i.status === 'todo' || i.status === 'review').length;
-    const failed = c.items.filter((i) => i.status === 'failed').length;
-    const total = Math.max(1, c.items.length);
-    html += `<section class="card cl ${S.closed.has(c.id) ? 'closed' : ''} ${S.config.settings.zebra ? 'zebra' : ''}" data-cl="${esc(c.id)}" style="--i:${Math.min(shown, 14)}">
-      <header class="cl-head" data-act="toggle-cl"><span class="chev">${ICON.chev}</span>
-        <div class="grow"><h3>${esc(c.title)}</h3>${c.context ? `<p>${esc(c.context)}</p>` : ''}</div>
-        ${tagsHtml(c.tags)}${tagAddHtml()}${c.pinned ? `<span class="chip pinned" title="${esc(t('pinned'))}">${ICON.pin}</span>` : ''}${originHtml(c)}${kindBadge(c.mode)}
-        <span class="badge ${c.source === 'ai' ? 'ai' : ''}">${esc(t(c.source === 'ai' ? 'by_ai' : 'by_user'))}</span>
-        <span class="chip">${todo} ${esc(t('stat_todo'))}</span>${failed ? `<span class="badge bad">${failed} ${esc(t('f_failed').toLowerCase())}</span>` : ''}
-        <button class="icon-btn" data-act="cl-menu">${ICON.dots}</button></header>
-      <div class="cl-meter"><i class="t" style="width:${(todo / total) * 100}%"></i><i class="f" style="width:${(failed / total) * 100}%"></i></div>
-      <div class="fold"><div>
-        ${sectionsHtml(c, items, (it) => itemHtml(it, index++, index <= 25 && (swap || !S.seen.has(it.id)), c))}${old}
-        <div class="add-line">${ICON.plus}<input class="field" data-draft="line:${esc(c.id)}" data-enter="add-item" placeholder="${esc(t('add_line'))}">${addSecHtml(c)}${heldBox(c.id)}</div>
-      </div></div></section>`;
+  // The archived lines of the side panel are not mixed with the main list.
+  asideLists().forEach((c) => archRowsFor(c.id));
+  for (const set of catSets()) {
+    // A search opens the folded categories: what it finds must be seen.
+    const folded = !!set.name && S.closedSecs.has(catKey(set.name)) && !S.search.trim();
+    const found = [];
+    let part = '';
+    group = null;
+    for (const { c } of freshFirst(groupedLists(set.lists))) {
+      if (!originMatch(c) && !isFresh(c)) continue;
+      const items = c.items.filter((i) => matches(i, c.mode) && tagMatch(i, c));
+      const old = archRowsFor(c.id);
+      if (filtering && !items.length && !old && !isFresh(c) && !staysEmpty(c)) continue;
+      shown++; found.push(c);
+      if (folded) continue;
+      const key = originKey(c);
+      if (key && key !== group) part += `<div class="origin-sep"><span>${ICON.branch}${esc(key)}</span></div>`;
+      group = key;
+      const talk = c.mode === 'discussion', todo = talk ? c.items.length : c.items.filter((i) => i.status === 'todo' || i.status === 'review').length;
+      const failed = c.items.filter((i) => (talk ? talkWaits(i) : i.status === 'failed')).length;
+      const total = Math.max(1, c.items.length);
+      part += `<section class="card cl ${S.closed.has(c.id) ? 'closed' : ''} ${S.config.settings.zebra ? 'zebra' : ''}" data-cl="${esc(c.id)}" style="--i:${Math.min(shown, 14)}">
+        <header class="cl-head" data-act="toggle-cl"><span class="chev">${ICON.chev}</span>
+          <div class="grow"><h3>${esc(c.title)}</h3>${c.context ? `<p>${esc(c.context)}</p>` : ''}</div>
+          ${tagsHtml(c.tags)}${tagAddHtml()}${c.pinned ? `<span class="chip pinned" title="${esc(t('pinned'))}">${ICON.pin}</span>` : ''}${originHtml(c)}${kindBadge(c.mode)}
+          <span class="badge ${c.source === 'ai' ? 'ai' : ''}">${esc(t(c.source === 'ai' ? 'by_ai' : 'by_user'))}</span>
+          <span class="chip">${talk ? esc(t('talk_n', { n: todo })) : `${todo} ${esc(t('stat_todo'))}`}</span>${failed ? `<span class="badge bad">${failed} ${esc(t(talk ? 'talk_wait' : 'f_failed').toLowerCase())}</span>` : ''}
+          <button class="icon-btn" data-act="cl-menu">${ICON.dots}</button></header>
+        ${talk ? '' : `<div class="cl-meter"><i class="t" style="width:${(todo / total) * 100}%"></i><i class="f" style="width:${(failed / total) * 100}%"></i></div>`}
+        <div class="fold"><div>
+          ${sectionsHtml(c, items, (it) => itemHtml(it, index++, index <= 25 && (swap || !S.seen.has(it.id)), c))}${old}
+          <div class="add-line">${ICON.plus}<input class="field" data-draft="line:${esc(c.id)}" data-enter="add-item" placeholder="${esc(kindText(c.mode, 'add_line'))}">${addSecHtml(c)}${heldBox(c.id)}</div>
+        </div></div></section>`;
+    }
+    if (found.length) html += (set.name ? catHeadHtml(set.name, found, folded) : '') + part;
   }
   p.checklists.forEach((c) => c.items.forEach((i) => S.seen.add(i.id)));
   const rest = archRestCards();
@@ -245,7 +264,7 @@ function viewTests(swap) {
   if (!shown) {
     html += filtering && p.checklists.length
       ? `<div class="empty"><div class="orb">${ICON.search}</div><p>${esc(t('empty_filter'))}</p></div>`
-      : `<div class="empty"><div class="orb">${ICON.list}</div><h2>${esc(t('empty_title'))}</h2><p>${esc(t('empty_text'))}</p>
+      : `<div class="empty"><div class="orb">${ICON.list}</div><h2>${esc(t('empty_title'))}</h2><p>${esc(t(asideLists().length ? 'checks_only' : 'empty_text'))}</p>
           <button class="btn primary" data-act="new-checklist">${ICON.plus}${esc(t('new_checklist'))}</button></div>`;
   }
   return html;

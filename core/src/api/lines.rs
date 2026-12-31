@@ -106,7 +106,15 @@ pub(super) fn run(job: &mut Job) -> Res<Option<Out>> {
                 }
             }
         }
-        "create_checklist" => result = json!(project.create_checklist(arg(args, "title")?, opt(args, "context"), opt(args, "mode"), "user")?.id),
+        "create_checklist" => {
+            let id = project.create_checklist(arg(args, "title")?, opt(args, "context"), opt(args, "mode"), "user")?.id;
+            if !opt(args, "category").trim().is_empty() {
+                project.set_category(&id, opt(args, "category"))?;
+            }
+            result = json!(id);
+        }
+        "set_category" => project.set_category(cl, opt(args, "category"))?,
+        "close_talk" => result = json!({ "archived": project.close_talk(cl, item, &settings)? }),
         "update_checklist" => {
             let origin = if args.get("version").is_some() || args.get("branch").is_some() { Some((opt(args, "version"), opt(args, "branch"))) } else { None };
             // How many validated lines came back as approved ideas (a checklist turned into a list of ideas).
@@ -121,7 +129,7 @@ pub(super) fn run(job: &mut Job) -> Res<Option<Out>> {
         "place_item" => project.place_item(cl, item, arg(args, "to")?, opt(args, "before"), args.get("section").and_then(Value::as_str))?,
         "reorder_checklists" => {
             let ids: Vec<String> = args.get("ids").and_then(Value::as_array).map(|a| a.iter().filter_map(Value::as_str).map(String::from).collect()).unwrap_or_default();
-            project.reorder_checklists(&ids)?;
+            project.reorder_checklists(&ids, args.get("category").and_then(Value::as_str).map(|name| (cl, name)))?;
         }
         "move_item" => {
             // To an existing checklist (`to`), or to a new one made for it (`new_title`).

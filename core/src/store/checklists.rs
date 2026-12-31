@@ -271,7 +271,11 @@ impl Project {
     }
 
     /// Saves the order of the checklists chosen by the user: the listed ones take the places 1, 2, 3…
-    pub fn reorder_checklists(&self, ids: &[String]) -> Res<()> {
+    /// `category` also gives one of them its new category, when it was dropped in another one.
+    pub fn reorder_checklists(&self, ids: &[String], category: Option<(&str, &str)>) -> Res<()> {
+        if let Some((id, name)) = category {
+            self.set_category(id, name)?;
+        }
         for (n, id) in ids.iter().enumerate() {
             if let Ok(mut c) = self.load_checklist(id) {
                 if c.order != n as i64 + 1 {

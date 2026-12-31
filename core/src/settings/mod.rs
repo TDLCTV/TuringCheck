@@ -129,6 +129,12 @@ pub struct Settings {
     pub zebra: bool,
     /// Lay out the Markdown of the notes, the journal and the embedded `.md` files.
     pub markdown: bool,
+    /// Shows the validations of finished work (git branches and commits) in a panel of their own.
+    pub checks_aside: bool,
+    /// Counts and announces these validations like the other lines.
+    pub checks_count: bool,
+    /// Width of their panel, in pixels.
+    pub checks_width: f64,
     /// Optional module: reads the branch and the commit of the project (never writes, never runs git).
     pub module_git: bool,
     /// Git module: keeps the commit and the branch of each validation or problem.
@@ -238,6 +244,9 @@ impl Default for Settings {
             drag_scroll: 1.0,
             zebra: true,
             markdown: true,
+            checks_aside: true,
+            checks_count: false,
+            checks_width: 400.0,
             module_git: true,
             git_stamp: true,
             git_stale: true,

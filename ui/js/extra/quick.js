@@ -7,9 +7,9 @@
 /** Returns the lines waiting for the user, in display order; the line being annotated stays in the list. */
 function quickQueue() {
   const out = [];
-  for (const { c } of groupedLists(S.project.checklists)) {
+  for (const { c } of groupedLists(S.project.checklists.filter((x) => isAside(x) === !!X.quick.checks))) {
     for (const item of c.items) {
-      const waits = (item.status === 'todo' && !doubleKind(c.mode)) || (item.status === 'review' && !item.human_ok);
+      const waits = waitsUser(item, c.mode);
       if (waits || item.id === X.quick.pin) out.push({ c, item });
     }
   }

@@ -75,6 +75,8 @@ function bindEvents() {
     const ctx = contextOf(e.target);
     if (ctx && ctx.entry) return showMenu(e.clientX, e.clientY, entryMenu(ctx));
     if (!ctx) return hideMenu();
+    const cat = e.target.closest('.cat-head');
+    if (cat) return showMenu(e.clientX, e.clientY, categoryMenu(cat.dataset.group));
     const sec = e.target.closest('.sec-head');
     if (sec && !ctx.item) return showMenu(e.clientX, e.clientY, sectionMenu(ctx.checklist, sec.closest('[data-sec]').dataset.sec));
     if (!ctx.item) return ctx.checklist ? showMenu(e.clientX, e.clientY, checklistMenu(ctx)) : hideMenu();

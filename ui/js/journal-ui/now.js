@@ -14,8 +14,9 @@ async function loadNow() {
   const rows = [];
   for (const p of (out && out.projects) || []) {
     for (const c of p.checklists) {
+      if (isQuiet(c, p)) continue;
       for (const i of c.items) {
-        const waiting = doubleKind(c.mode) ? i.status === 'review' && !i.human_ok : i.status === 'todo';
+        const waiting = waitsUser(i, c.mode);
         if (waiting) rows.push({ p, c, i });
       }
     }

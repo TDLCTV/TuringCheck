@@ -190,6 +190,9 @@ fn waiting(it: &Item, mode: &str) -> Option<(&'static str, &'static str, usize)>
     let double = is_double(mode);
     // Only what the user said since the last answer of the AI.
     let from = it.notes.iter().rposition(|n| n.author == "ai").map(|p| p + 1).unwrap_or(0);
+    if mode == "discussion" {
+        return groups::talk_waits(it).then_some(("remarks", "discussion, the user spoke last: give your opinion or your answer in a note; nothing to build, never close it", from));
+    }
     let (part, why) = match it.status {
         Status::Passed if mode == "ideas" => ("approved", "idea approved by the user: build it, add the lines that test it (`follows`), then close this line"),
         Status::Passed if mode == "questions" => ("approved", "question answered by the user: read the answer in the notes, use it, then close this line"),
@@ -405,7 +408,7 @@ fn list_text(src: &Source, opt: &InboxOptions, notice: bool) -> String {
         shown += rows.len();
         out.push_str(&format!("\n## {}", clean_title(&c.title)));
         if opt.on("mode") {
-            out.push_str(match c.mode.as_str() { "double" => " (double validation)", "ideas" => " (ideas: only the approved ones are listed)", "bugs" => " (bugs: double validation)", "questions" => " (questions: only the answered ones are listed)", "release" => " (checks before a release)", "personal" => " (tasks of the user)", _ => " (simple)" });
+            out.push_str(match c.mode.as_str() { "double" => " (double validation)", "ideas" => " (ideas: only the approved ones are listed)", "bugs" => " (bugs: double validation)", "questions" => " (questions: only the answered ones are listed)", "release" => " (checks before a release)", "personal" => " (tasks of the user)", "discussion" => " (discussion: talk, nothing to validate)", _ => " (simple)" });
         }
         out.push('\n');
         let origin = if opt.on("origin") { origin_text(&c.version, &c.branch, &c.commit) } else { String::new() };

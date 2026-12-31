@@ -393,3 +393,68 @@ fn each_kind_of_checklist_moves_its_lines_its_own_way() {
     assert!(todo().contains("they are blocked"));
     assert_eq!(set(&personal, "passed"), "user_validated");
 }
+
+#[test]
+fn a_discussion_is_answered_but_never_validated() {
+    let env = Env::new();
+    let cl = env.call("create_checklist", json!({ "title": "Colours", "mode": "discussion", "category": "Ideas" }))["result"].as_str().unwrap().to_string();
+    let item = env.call("add_item", json!({ "checklist": cl, "text": "Blue or green?" }))["result"].as_str().unwrap().to_string();
+    let todo = || env.call("ai_todo", json!({})).as_str().unwrap().to_string();
+    let state = || env.call("open_project", json!({}))["state"].clone();
+
+    // A subject opened by the user waits for the AI, and never counts as a line to test.
+    assert!(todo().contains("Blue or green?") && todo().contains("the user spoke last"));
+    assert_eq!((state()["waiting"].clone(), state()["counts"]["failed"].clone(), state()["groups"][&cl].clone()), (json!(0), json!(1), json!("Ideas")));
+    for status in ["passed", "failed", "review", "resolved"] {
+        assert!(env.fail("set_status", json!({ "checklist": cl, "item": item, "status": status })).starts_with("discussion_open"));
+    }
+
+    // Each one answers in turn.
+    env.call("ai_note", json!({ "checklist": cl, "item": item, "text": "Green" }));
+    assert!(!todo().contains("Blue or green?"));
+    env.call("add_note", json!({ "checklist": cl, "item": item, "text": "Why?" }));
+    assert!(todo().contains("Why?"));
+
+    // Only the user closes it, or the AI when asked to; it comes back as a discussion.
+    assert!(env.fail("ai_close", json!({ "checklist": cl, "item": item, "text": "x" })).starts_with("discussion_open"));
+    let out = env.call("close_talk", json!({ "checklist": cl, "item": item }));
+    assert_eq!(out["result"]["archived"]["reason"], "discussed");
+    env.call("restore_entry", json!({ "entry": out["result"]["archived"]["id"] }));
+    let back = &state()["checklists"][0];
+    assert_eq!((back["mode"].clone(), back["category"].clone(), back["items"][0]["status"].clone()), (json!("discussion"), json!("Ideas"), json!("todo")));
+    assert_eq!(env.call("ai_close", json!({ "checklist": cl, "item": item, "text": "Bye", "asked_by_user": true }))["result"]["outcome"], "archived");
+
+    // A subject opened by the AI waits for the user.
+    env.call("ai_add_checklist", json!({ "title": "Mine", "mode": "discussion", "items": ["What about red?"] }));
+    assert!(!todo().contains("What about red?"));
+}
+
+#[test]
+fn the_validations_of_finished_work_stay_aside() {
+    use turingcheck_core::model::Checklist;
+    use turingcheck_core::store::groups::{group_of, waiting_counted};
+    let list = |source: &str, mode: &str, branch: &str, commit: &str, category: &str| Checklist { source: source.into(), mode: mode.into(), branch: branch.into(), commit: commit.into(), category: category.into(), items: vec![Default::default()], ..Default::default() };
+    let cases = [
+        (list("ai", "simple", "dev", "abc", ""), "@commit"),
+        (list("ai", "simple", "", "abc", ""), "@commit"),
+        (list("ai", "simple", "feature/x", "abc", ""), "@branch"),
+        // Outside git, made by the user, to be confirmed, or chosen: the main list.
+        (list("ai", "simple", "", "", ""), ""),
+        (list("user", "simple", "dev", "abc", ""), ""),
+        (list("ai", "double", "dev", "abc", ""), ""),
+        (list("ai", "simple", "dev", "abc", "none"), ""),
+        (list("ai", "simple", "dev", "abc", "Sound"), "Sound"),
+    ];
+    for (c, want) in &cases {
+        assert_eq!(group_of(c, true), *want, "{} {} {}", c.source, c.mode, c.branch);
+    }
+    assert_eq!(group_of(&cases[0].0, false), "");
+    let lists = [cases[0].0.clone(), cases[4].0.clone()];
+    assert_eq!((waiting_counted(&lists, true, false), waiting_counted(&lists, true, true), waiting_counted(&lists, false, false)), (1, 2, 2));
+
+    // The names reserved for git cannot be imitated, and one undo gives the category back.
+    let env = Env::new();
+    let cl = env.call("create_checklist", json!({ "title": "A" }))["result"].as_str().unwrap().to_string();
+    let set = |name: &str| env.call("set_category", json!({ "checklist": cl, "category": name }))["state"]["groups"][&cl].clone();
+    assert_eq!((set("commit"), set("@other\nname"), set("main"), set("auto")), (json!("@commit"), json!("other name"), json!(""), json!("")));
+}

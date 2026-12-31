@@ -11,12 +11,14 @@ function itemMenu(ctx) {
     { label: t('add_note'), icon: 'note', fn: () => openItem(ctx) },
     ...(T ? [{ label: t('capture'), icon: 'camera', fn: () => { S.active = { checklist: ctx.checklist, item: ctx.item }; startCapture(false); } }] : []),
     '-',
+    ...(kindOf(ctx.checklist) === 'discussion' ? [{ label: t('talk_close'), icon: 'check', fn: () => closeTalk(ctx) }] : [
     { label: kindText(kindOf(ctx.checklist), isIdeas(ctx.checklist) ? 'idea_yes' : 'validate'), icon: 'check', fn: () => passItem({ ...ctx, el: $$('[data-item]').find((e) => e.dataset.item === ctx.item) }) },
     ...(item.status !== 'failed' ? [{ label: kindText(kindOf(ctx.checklist), isIdeas(ctx.checklist) ? 'idea_no' : 'problem'), icon: isIdeas(ctx.checklist) ? 'x' : 'alert', fn: () => failItem(ctx) }] : []),
     ...(item.status !== 'todo' ? [{ label: t('reset'), icon: 'undo', fn: async () => { await act('set_status', { checklist: ctx.checklist, item: ctx.item, status: 'todo' }); render(); } }] : []),
     ...(isDouble(ctx.checklist) && item.status !== 'review' ? [{ label: t('back_review'), icon: 'bot', fn: async () => { if (await act('set_status', { checklist: ctx.checklist, item: ctx.item, status: 'review' })) render(); } }] : []),
     { label: t('ignore'), icon: 'skip', fn: () => ignoreItem(ctx) },
     { label: t('abandon'), icon: 'x', fn: () => abandonItem(ctx) },
+    ]),
     '-',
     tagEntry({ kind: 'item', checklist: ctx.checklist, item: ctx.item }),
     { label: t('section_edit'), icon: 'layers', fn: () => editSection(ctx) },
@@ -58,6 +60,12 @@ function fileMenu(ctx) {
 
 /** Returns the entries that validate, ignore, abandon or reset every line of some checklists, as one step that can be undone. */
 function wholeActions(lists) {
+  const talks = lists.filter((c) => c.mode === 'discussion');
+  lists = lists.filter((c) => c.mode !== 'discussion');
+  if (!lists.length && talks.length) return talks.some((c) => c.items.length) ? [{ label: t('whole_talk'), icon: 'check', fn: async () => {
+    for (const c of talks) for (const i of c.items) await flushNote({ checklist: c.id, item: i.id });
+    if (await act('batch', { action: 'talk_close', targets: talks.flatMap((c) => c.items.map((i) => ({ checklist: c.id, item: i.id }))) })) { if (archFilter()) await loadArchive(); render(); }
+  } }] : [];
   const lines = lists.flatMap((c) => c.items.map((i) => ({ checklist: c.id, item: i.id, status: i.status })));
   if (!lines.length) return [];
   const ideas = lists.every((c) => answerKind(c.mode));
@@ -104,6 +112,7 @@ function checklistMenu(ctx) {
       if (out) change('update_checklist', out);
     } },
     { label: t('mode'), icon: 'layers', stay: true, fn: () => subMenu(KINDS.filter((m) => m !== c.mode).map((m) => ({ label: t(`to_${m}`), icon: 'layers', fn: () => change('update_checklist', { title: c.title, context: c.context, mode: m }) }))) },
+    { label: t('cat_menu'), icon: 'folder', stay: true, fn: () => subMenu(categoryEntries([c.id])) },
     { label: t(c.pinned ? 'unpin_cl' : 'pin_cl'), icon: 'pin', fn: () => change('set_pinned', { pinned: !c.pinned }) },
     tagEntry({ kind: 'checklist', checklist: c.id }),
     { label: t('sec_new'), icon: 'plus', fn: () => newSection(c.id) },

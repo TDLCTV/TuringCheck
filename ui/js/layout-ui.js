@@ -29,6 +29,7 @@ function applyLayout() {
   root.setProperty('--top', s.top_scale);
   root.setProperty('--side', `${s.sidebar_width}px`);
   root.setProperty('--ai-side', `${s.ai_side_width}px`);
+  root.setProperty('--checks', `${s.checks_width}px`);
   document.body.classList.toggle('side-hidden', s.sidebar_hidden);
   document.body.classList.toggle('sticky-add', s.sticky_add);
   $$('[data-act="zoom-reset"]').forEach((b) => { b.textContent = `${Math.round(s.lists_scale * 100)} %`; });
@@ -131,8 +132,8 @@ document.addEventListener('wheel', (e) => {
 function gripValue(key, start, dx, dy) {
   const [min, max] = S.config.bounds[key], zoom = S.config.settings.ui_scale;
   // The columns never take the whole window.
-  const room = key === 'sidebar_width' ? Math.max(min, innerWidth / zoom - 420) : key === 'ai_side_width' ? Math.max(min, innerWidth / zoom - 620) : max;
-  const raw = key === 'top_scale' ? start + dy / 160 : start + (key === 'ai_side_width' ? -dx : dx) / zoom;
+  const room = key === 'sidebar_width' ? Math.max(min, innerWidth / zoom - 420) : ['ai_side_width', 'checks_width'].includes(key) ? Math.max(min, innerWidth / zoom - 620) : max;
+  const raw = key === 'top_scale' ? start + dy / 160 : start + (['ai_side_width', 'checks_width'].includes(key) ? -dx : dx) / zoom;
   return Math.min(max, room, Math.max(min, key === 'top_scale' ? Math.round(raw * 100) / 100 : Math.round(raw)));
 }
 
@@ -193,7 +194,7 @@ document.addEventListener('keydown', (e) => {
 function layoutSettings(sw, num) {
   const s = S.config.settings, b = S.config.bounds;
   const scale = (key) => `<div class="set"><div class="txt">${esc(t(key))}<small>${Math.round(s[key] * 100)} %</small></div><input type="range" data-set="${key}" data-type="num" min="${b[key][0]}" max="${b[key][1]}" step="0.05" value="${s[key]}"></div>`;
-  return `<div class="card" data-cat="layout"><h2>${esc(t('s_layout'))}</h2>${scale('lists_scale')}${sw('zoom_wheel')}${num('zoom_step')}${sw('pinch_zoom')}${num('pinch_speed')}${sw('sticky_add')}${scale('top_scale')}${num('sidebar_width')}${sw('sidebar_hidden')}${num('ai_side_width')}${sw('hidden_silent')}</div>`;
+  return `<div class="card" data-cat="layout"><h2>${esc(t('s_layout'))}</h2>${scale('lists_scale')}${sw('zoom_wheel')}${num('zoom_step')}${sw('pinch_zoom')}${num('pinch_speed')}${sw('sticky_add')}${scale('top_scale')}${num('sidebar_width')}${sw('sidebar_hidden')}${num('ai_side_width')}${num('checks_width')}${sw('hidden_silent')}</div>`;
 }
 
 /* ---------- Projects hidden in a workspace ---------- */

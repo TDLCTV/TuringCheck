@@ -197,8 +197,8 @@ pub(super) fn run(ctx: &Ctx, cfg: &mut Config, settings: &Settings, cmd: &str, a
                         return None;
                     }
                     let (lists, _) = project.read_checklists();
-                    let closed: Vec<Value> = project.archive().iter().filter(|e| e.reason == "ai_resolved").map(|e| json!({ "id": e.item.id, "text": e.item.text })).collect();
-                    Some(json!({ "path": p, "name": folder_name(p), "checklists": lists, "closed": closed }))
+                    let closed: Vec<Value> = project.archive().iter().filter(|e| e.reason == "ai_resolved").map(|e| json!({ "id": e.item.id, "text": e.item.text, "aside": is_aside(&e.category) })).collect();
+                    Some(json!({ "path": p, "name": folder_name(p), "groups": groups(&lists, cfg.settings.checks_aside), "checklists": lists, "closed": closed }))
                 })
                 .collect();
             return Ok(Some(json!({ "projects": projects })));
@@ -218,7 +218,7 @@ pub(super) fn run(ctx: &Ctx, cfg: &mut Config, settings: &Settings, cmd: &str, a
                     continue;
                 }
                 let (lists, _) = project.read_checklists();
-                let todo = waiting(&lists);
+                let todo = waiting_counted(&lists, cfg.settings.checks_aside, cfg.settings.checks_count);
                 let failed = crate::store::for_ai(&lists);
                 total += if counted.contains(&path_key(&p)) { todo } else { 0 };
                 out.insert(p, json!({ "waiting": todo, "failed": failed }));

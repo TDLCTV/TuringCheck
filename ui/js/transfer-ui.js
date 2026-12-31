@@ -242,7 +242,7 @@ document.addEventListener('contextmenu', (e) => {
   if (!S.project || X.overlay || !e.target.closest || e.target.closest('input, textarea')) return;
   const tab = e.target.closest('.tab[data-view]');
   // The empty part of a screen stands for everything it shows.
-  const empty = !tab && e.target.closest('#main .view') && !e.target.closest('[data-cl], [data-entry], [data-item]');
+  const empty = !tab && e.target.closest('#main .view') && !e.target.closest('[data-cl], [data-entry], [data-item], .cat-head');
   const view = tab ? tab.dataset.view : empty ? S.view : '';
   if (view !== 'tests' && view !== 'journal') return;
   e.preventDefault();

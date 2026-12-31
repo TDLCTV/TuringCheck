@@ -56,6 +56,9 @@ pub(super) fn run(job: &mut Job) -> Res<Option<Out>> {
             let v: Value = serde_json::from_str(&text).map_err(|e| format!("template_invalid|{e}"))?;
             let title = { let t = opt(args, "title").trim(); if t.is_empty() { v["title"].as_str().unwrap_or("Checklist") } else { t } };
             let c = project.create_checklist(title, v["context"].as_str().unwrap_or(""), v["mode"].as_str().unwrap_or("simple"), "user")?;
+            if !opt(args, "category").trim().is_empty() {
+                project.set_category(&c.id, opt(args, "category"))?;
+            }
             for it in v["items"].as_array().map(Vec::as_slice).unwrap_or(&[]) {
                 let Some(line) = it["text"].as_str().filter(|t| !t.trim().is_empty()) else { continue };
                 let added = project.add_item(&c.id, line, it["steps"].as_str().unwrap_or(""), it["expected"].as_str().unwrap_or(""))?;

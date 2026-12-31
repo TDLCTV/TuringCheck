@@ -1,0 +1,48 @@
+/* TuringCheck — categories, discussions and the side panel of the git validations */
+.stage { flex: 1; min-height: 0; display: flex; position: relative; }
+.stage > .view { min-width: 0; }
+/* Beside the panel, the marks of a checklist go under its title instead of crushing it. */
+.stage:has(> .checks) > .view .cl-head { flex-wrap: wrap; }
+.stage:has(> .checks) > .view .cl-head > .grow { flex: 1 1 calc(100% - 90px); }
+.cl-head > .chip, .cl-head > .badge { white-space: nowrap; }
+.cat-head { display: flex; align-items: center; gap: 10px; margin: 20px 0 10px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 12px; cursor: pointer; user-select: none; background: color-mix(in srgb, var(--accent) 9%, transparent); }
+.cat-head:hover { background: color-mix(in srgb, var(--accent) 15%, transparent); }
+.cat-head b { font-size: 14px; overflow-wrap: anywhere; }
+.cat-head .chev { display: inline-flex; transition: transform .2s; }
+.cat-head .chev svg { width: 16px; height: 16px; }
+.cat-head.closed .chev { transform: rotate(-90deg); }
+.cat-head.drop-in { box-shadow: inset 0 0 0 2px var(--accent); }
+
+.checks-btn small { color: var(--muted); font-weight: 600; }
+.checks-btn.on { border-color: color-mix(in srgb, var(--accent), transparent 50%); }
+.checks { position: relative; flex: none; width: min(var(--checks, 400px), 60%); display: flex; flex-direction: column; border-left: 1px solid var(--line); background: var(--panel); font-size: 13px; }
+.checks-head { display: flex; align-items: center; gap: 8px; padding: 12px 12px 8px 16px; }
+.checks-head h2 { margin: 0; font-size: 15px; }
+.checks-list { flex: 1; min-height: 0; overflow: auto; padding: 0 12px 40px 16px; }
+.checks-list > .hint { margin: 0 0 8px; font-size: 12px; }
+.checks .cat-head { margin: 10px 0 6px; padding: 5px 8px; border-radius: 9px; }
+.checks .cat-head b { font-size: 13px; }
+.check-branch { display: flex; align-items: center; gap: 6px; margin: 8px 2px 4px; color: var(--muted); font-size: 12px; font-weight: 600; overflow-wrap: anywhere; }
+.check-branch svg { width: 13px; height: 13px; flex: none; }
+.cl.mini { margin: 0 0 4px; border-radius: 9px; box-shadow: none; animation: none; }
+.cl.mini > .cl-head { gap: 8px; padding: 5px 6px 5px 10px; }
+.cl.mini > .cl-head h3 { min-width: 0; font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cl.mini:not(.closed) > .cl-head h3 { white-space: normal; overflow-wrap: anywhere; }
+.cl.mini .item-row { gap: 9px; padding: 6px 8px 6px 10px; position: relative; }
+.cl.mini .item-text { font-size: 13px; }
+.cl.mini .check { transform: scale(.85); }
+.cl.mini .item-tools { position: absolute; right: 4px; top: 3px; padding: 2px; border-radius: 9px; background: var(--panel-3); pointer-events: none; }
+.cl.mini .item-row:hover .item-tools, .cl.mini .item-tools:focus-within { pointer-events: auto; }
+.cl.mini .item.open:not(:hover) .item-tools { opacity: 0; }
+.cl.mini .item-body { padding: 2px 10px 12px; }
+.cl.mini .sec-head { padding: 4px 8px 4px 10px; font-size: 11.5px; }
+.grip-checks { left: -4px; top: 0; bottom: 0; width: 8px; cursor: col-resize; }
+.grip-checks::after { inset: 0 3px; }
+@media (max-width: 1000px) { .checks { position: absolute; inset: 0 0 0 auto; width: min(var(--checks, 400px), 88%); z-index: 7; background: var(--bg); box-shadow: -18px 0 40px -18px rgba(0, 0, 0, .6); } }
+
+.talk .talk-ic { flex: none; display: grid; place-items: center; width: 24px; height: 24px; color: var(--accent); }
+.talk .talk-ic svg { width: 19px; height: 19px; }
+.talk .item-body > .notes { display: flex; flex-direction: column; gap: 8px; }
+.talk .item-body > .notes > .note { width: fit-content; min-width: min(240px, 100%); max-width: 86%; }
+.talk .item-body > .notes > .note:not(.ai) { align-self: flex-end; background: color-mix(in srgb, var(--accent) 13%, var(--panel)); }
+.talk .item-body > .notes > .note:has(.note-edit) { width: 100%; }

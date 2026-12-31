@@ -16,7 +16,7 @@ Object.assign(window.I18N.fr, {
 });
 
 /** The kinds of checklist, in the order of the menus. The engine holds the same list (`MODES`, `core/src/store/mod.rs`). */
-const KINDS = ['simple', 'double', 'bugs', 'ideas', 'questions', 'release', 'personal'];
+const KINDS = ['simple', 'double', 'bugs', 'ideas', 'questions', 'release', 'personal', 'discussion'];
 
 /** Returns true for a kind whose lines are validated by the AI, then by the user. */
 function doubleKind(mode) {
@@ -42,7 +42,7 @@ function kindOf(id) {
 /** Returns the badge that names the kind of a checklist; a list of plain tests has none. */
 function kindBadge(mode) {
   if (mode === 'simple' || !KINDS.includes(mode)) return '';
-  return `<span class="badge ${doubleKind(mode) ? 'warn' : answerKind(mode) ? 'ai' : ''}" title="${esc(t(`mode_${mode}_hint`))}">${esc(t(`${mode}_badge`))}</span>`;
+  return `<span class="badge ${doubleKind(mode) ? 'warn' : answerKind(mode) || mode === 'discussion' ? 'ai' : ''}" title="${esc(t(`mode_${mode}_hint`))}">${esc(t(`${mode}_badge`))}</span>`;
 }
 
 /** Returns the entries of the selection menu that change the kind of the chosen checklists. */

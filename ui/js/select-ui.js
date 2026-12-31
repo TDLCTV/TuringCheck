@@ -132,7 +132,7 @@ function selActions() {
     const fold = (on) => () => { targets.forEach((x) => (on ? S.closed.add(x.checklist) : S.closed.delete(x.checklist))); render(); };
     return [tags, { id: 'pin', main: true, label: t('sel_pin'), icon: 'pin', fn: () => selRun('list_pin', { pinned: true }) }, { label: t('sel_unpin'), icon: 'pin', fn: () => selRun('list_pin', { pinned: false }) }, '-',
       { label: t('sel_fold'), icon: 'chev', fn: fold(true) }, { label: t('sel_unfold'), icon: 'chev', fn: fold(false) }, '-', ...clipEntries({ lists: targets.map((x) => x.checklist) }), sendEntry({ lists: targets.map((x) => x.checklist) }), '-', ...wholeActions(S.project.checklists.filter((c) => targets.some((x) => x.checklist === c.id))), '-',
-      { label: t('mode'), icon: 'layers', stay: true, fn: () => subMenu(kindEntries()) }, '-',
+      { label: t('mode'), icon: 'layers', stay: true, fn: () => subMenu(kindEntries()) }, { label: t('cat_menu'), icon: 'folder', stay: true, fn: () => subMenu(categoryEntries(targets.map((x) => x.checklist))) }, '-',
       remove('list_delete')];
   }
   if (SEL.kind === 'entry') return [{ id: 'restore', main: true, label: t('restore'), icon: 'undo', fn: () => selRun('restore') }, tags, remove('entry_delete')];
@@ -222,7 +222,9 @@ function selectEverything() {
   const kind = SEL.kind || { tests: 'item', archive: 'entry', journal: 'jr' }[S.view];
   if (!kind) return;
   SEL.on = true; SEL.kind = kind;
-  selAll(kind).forEach((el) => SEL.keys.add(SEL_KINDS[kind].key(el)));
+  // The side panel is only taken with the rest when the selection began there.
+  const aside = $$('.checks .sel').length > 0;
+  selAll(kind).filter((el) => !!el.closest('.checks') === aside).forEach((el) => SEL.keys.add(SEL_KINDS[kind].key(el)));
   dressSelection();
 }
 

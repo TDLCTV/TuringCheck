@@ -129,6 +129,7 @@ async function passItem(ctx) {
   if (!item) return;
   await flushNote(ctx);
   const list = S.project.checklists.find((x) => x.id === ctx.checklist);
+  if (list && list.mode === 'discussion') return openItem(ctx);
   const double = !!list && doubleKind(list.mode);
   const ideas = !!list && answerKind(list.mode), mode = list ? list.mode : 'simple';
   if (item.status === 'passed' || (!double && item.status === 'resolved')) {
@@ -167,6 +168,7 @@ async function passItem(ctx) {
 
 /** Marks a line as a problem and opens it so the user can describe what happened; an idea is declined and archived, with a way back. */
 async function failItem(ctx) {
+  if (kindOf(ctx.checklist) === 'discussion') return openItem(ctx);
   await flushNote(ctx);
   const out = await act('set_status', { checklist: ctx.checklist, item: ctx.item, status: 'failed' });
   if (!out) return;

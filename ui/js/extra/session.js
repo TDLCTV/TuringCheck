@@ -81,14 +81,15 @@ async function restoreSession() {
 /** Opens the "new checklist" dialog, with the choice of a model. */
 async function newChecklist() {
   const models = S.config.templates || [];
-  const fields = [{ key: 'title', label: t('title') }, { key: 'context', label: t('context'), area: true, rows: 2 }, modeField('simple')];
+  const fields = [{ key: 'title', label: t('title') }, { key: 'context', label: t('context'), area: true, rows: 2 }, modeField('simple'), { key: 'category', label: t('cat_optional'), placeholder: catNames().map(catName).join(', ') }];
   if (models.length) fields.push({ key: 'template', label: t('template'), value: '', options: [['', t('tpl_none')], ...models.map((m) => [m.id, `${m.title} — ${t('tpl_lines', { n: m.lines })}`])] });
   const out = await modal({ title: t('new_checklist'), ok: t('create'), fields });
   if (!out) return;
-  const done = out.template ? await act('create_from_template', { template: out.template, title: out.title }) : await act('create_checklist', out);
+  const done = out.template ? await act('create_from_template', { template: out.template, title: out.title, category: out.category }) : await act('create_checklist', out);
   if (!done) return;
   // The filters stay as they are: the new checklist is shown on top, whatever they hide, until it is used.
   if (typeof done.result === 'string') markFresh(done.result);
+  if (out.category) S.closedSecs.delete(catKey(out.category.trim()));
   render();
   const first = $$('[data-draft]').find((x) => x.dataset.draft === `line:${done.result}`);
   if (first) { $('#main .view').scrollTop = 0; first.focus(); }
@@ -186,14 +187,16 @@ function aiChanges(prev, next) {
   (prev ? prev.checklists : []).forEach((c) => c.items.forEach((i) => before.set(i.id, i)));
   const lists = new Set((prev ? prev.checklists : []).map((c) => c.id));
   for (const c of next.checklists) {
+    const quiet = isQuiet(c, next);
     if (!lists.has(c.id)) {
       // A project seen for the first time only announces the checklists made after the window opened.
-      if (c.source === 'ai' && (prev || Date.parse(c.created) >= X.watch.since)) msgs.push(t('n_new', { t: `${c.title} (${c.items.length})` }));
+      if (!quiet && c.source === 'ai' && (prev || Date.parse(c.created) >= X.watch.since)) msgs.push(t('n_new', { t: `${c.title} (${c.items.length})` }));
       continue;
     }
     for (const i of c.items) {
       const old = before.get(i.id);
-      if (!old) continue;
+      // An optional check stays silent, unless the user reported a problem on it.
+      if (!old || (quiet && old.status !== 'failed')) continue;
       const ai = (x) => x.notes.filter((n) => n.author === 'ai').length;
       if (i.status === 'resolved' && old.status !== 'resolved') msgs.push(t('n_closed', { t: i.text }));
       else if (i.status === 'review' && old.status !== 'review') msgs.push(t('n_review', { t: i.text }));
@@ -205,6 +208,7 @@ function aiChanges(prev, next) {
     const known = new Set(prev.closed.map((x) => x.id));
     next.closed.forEach((x) => {
       const old = before.get(x.id);
+      if (x.aside && !S.config.settings.checks_count && !(old && old.status === 'failed')) return;
       if (!known.has(x.id) && !(old && old.status === 'resolved')) msgs.push(t('n_closed', { t: x.text }));
     });
   }

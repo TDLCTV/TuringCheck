@@ -50,7 +50,7 @@ function viewHelp() {
 async function extraAction(name, el, ctx) {
   switch (name) {
     case 'quick': quickDo(el.dataset.q); break;
-    case 'quick-start': X.quick.note = false; X.quick.pin = ''; if (S.active) X.quick.id = S.active.item; showView('quick'); break;
+    case 'quick-start': X.quick.checks = false; X.quick.note = false; X.quick.pin = ''; if (S.active) X.quick.id = S.active.item; showView('quick'); break;
     case 'overlay': if (T) T.core.invoke('toggle_overlay'); break;
     case 'sev': { const item = findItem(ctx.checklist, ctx.item); if (item && (await act('set_severity', { checklist: ctx.checklist, item: ctx.item, severity: item.severity === el.dataset.sev ? '' : el.dataset.sev }))) render(); break; }
     case 'toggle-sec': { const key = `${ctx.checklist}|${el.closest('[data-sec]').dataset.sec}`; S.closedSecs.has(key) ? S.closedSecs.delete(key) : S.closedSecs.add(key); render(); break; }
@@ -92,7 +92,7 @@ async function extraAction(name, el, ctx) {
       break;
     case 'open-path': if (T) T.core.invoke('reveal_path', { file: el.dataset.text }); break;
     case 'pointers': if (await act('set_pointer_choice', { allow: el.dataset.allow === '1' })) showView('ai'); break;
-    default: return dataAction(name, el, ctx);
+    default: return (await groupAction(name, el, ctx)) || dataAction(name, el, ctx);
   }
   return true;
 }

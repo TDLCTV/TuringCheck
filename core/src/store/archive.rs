@@ -54,6 +54,7 @@ impl Project {
             reason: reason.into(),
             checklist_id: c.id.clone(),
             checklist_title: c.title.clone(),
+            category: groups::group_of(&c, self.aside),
             version: c.version.clone(),
             branch: c.branch.clone(),
             commit: c.commit.clone(),
@@ -273,6 +274,8 @@ impl Project {
                 title: entry.checklist_title.clone(),
                 created: now_iso(),
                 source: "user".into(),
+                category: entry.category.clone(),
+                mode: if entry.reason == "discussed" { "discussion".into() } else { "simple".into() },
                 ..Checklist::default()
             },
             Err(e) => return Err(e),

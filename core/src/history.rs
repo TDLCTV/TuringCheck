@@ -12,13 +12,13 @@ use std::path::Path;
 use std::sync::Mutex;
 
 /// Commands of the user that can be undone.
-pub const TRACKED: [&str; 41] = [
+pub const TRACKED: [&str; 43] = [
     "create_checklist", "update_checklist", "delete_checklist", "set_pinned", "archive_checklist", "set_section", "set_zone",
     "journal_add", "journal_update", "journal_delete", "idea_to_line", "place_item", "reorder_checklists", "move_item", "add_item",
     "update_item", "delete_item", "set_status", "set_severity", "set_tags", "ignore_item", "abandon_item", "ack_highlight",
     "attach_png", "attach_quote", "attach_files", "attach_data", "paste", "delete_attachment", "add_note", "update_note", "delete_note",
     "restore_entry", "delete_entry", "clear_archive", "create_from_template", "pin_section", "move_section", "batch",
-    "transfer", "mark_all",
+    "transfer", "mark_all", "set_category", "close_talk",
 ];
 
 /// A data file cut into its rows (lines of a checklist, archived lines, journal entries), each known by its identifier.

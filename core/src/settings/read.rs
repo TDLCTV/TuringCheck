@@ -119,6 +119,9 @@ impl Settings {
             drag_scroll: pick_num(v, "drag_scroll", d.drag_scroll, 0.0, 5.0),
             zebra: pick_bool(v, "zebra", d.zebra),
             markdown: pick_bool(v, "markdown", d.markdown),
+            checks_aside: pick_bool(v, "checks_aside", d.checks_aside),
+            checks_count: pick_bool(v, "checks_count", d.checks_count),
+            checks_width: pick_num(v, "checks_width", d.checks_width, 280.0, 1000.0).round(),
             module_git: pick_bool(v, "module_git", d.module_git),
             git_stamp: pick_bool(v, "git_stamp", d.git_stamp),
             git_stale: pick_bool(v, "git_stale", d.git_stale),
@@ -184,6 +187,7 @@ impl Settings {
             "pinch_speed": [0.1, 5],
             "sidebar_width": [180, 700],
             "ai_side_width": [220, 900],
+            "checks_width": [280, 1000],
             "update_hours": [1, 8760]
         })
     }

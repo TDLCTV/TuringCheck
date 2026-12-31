@@ -82,6 +82,9 @@ impl Project {
             return err("bad_status", "Unknown status");
         }
         let mut c = self.load_checklist(cl)?;
+        if c.mode == "discussion" && status != Status::Todo {
+            return err("discussion_open", "A subject of a discussion is not validated: answer it in a note");
+        }
         let double = is_double(&c.mode);
         let ideas = is_answer(&c.mode);
         let release = c.mode == "release";
@@ -223,7 +226,10 @@ impl Project {
     /// Flags the lines an AI just added as new for the user.
     pub fn mark_unseen(&self, cl: &str, items: &[String]) -> Res<()> {
         let mut c = self.load_checklist(cl)?;
-        c.items.iter_mut().filter(|i| items.contains(&i.id)).for_each(|i| i.unseen = true);
+        c.items.iter_mut().filter(|i| items.contains(&i.id)).for_each(|i| {
+            i.unseen = true;
+            i.author = "ai".into();
+        });
         self.save_checklist(&c)
     }
 

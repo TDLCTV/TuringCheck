@@ -231,6 +231,8 @@ pub fn open(ctx: &Ctx, cfg: &Config, path: &str) -> Res<Project> {
     p.light_guide = cfg.guide_choice.get(&path_key(path)).unwrap_or(&cfg.settings.guide_style) == "light";
     p.inbox = cfg.inbox_choice.get(&path_key(path)).unwrap_or(&cfg.settings.inbox_style).clone();
     p.inbox_custom = cfg.inbox_custom.get(&path_key(path)).unwrap_or(&cfg.settings.inbox_custom).clone();
+    p.aside = cfg.settings.checks_aside;
+    p.count_aside = cfg.settings.checks_count;
     p.inbox_cut = cfg.settings.inbox_cut as usize;
     p.rules = cfg.settings.tag_catalog.iter().filter(|t| t.has_rule()).cloned().collect();
     Ok(p)

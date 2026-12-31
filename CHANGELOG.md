@@ -2,6 +2,9 @@
 
 ## 0.11.4 — 2026-12-23
 
+- **Discussions**: a new kind of checklist whose lines are subjects to talk about. You and the AI answer each other in the notes, nothing is validated, and you close a subject when it is over.
+- **Categories**: checklists can be put in categories that fold, from their menu, from a selection or by dropping them on a title.
+- **Git checks in their own panel**: the simple checklists an AI makes in a git project leave the main list for a compact side panel, by branch and by commit. It stays closed until you open it, and is neither counted nor announced. Settings: off, counted, width.
 - **Markdown in the notes**: titles, bold, italic, lists, boxes, tables, quotations, code and web links are laid out in the notes, the journal and the embedded `.md` files. Links open in the browser; pictures of the web are never loaded. It can be turned off in the settings.
 - **Typing is no longer interrupted**: when an AI changed the project, the screen was redrawn under the keys, together with the notification. It now waits for a pause of the user. The search field of the journal keeps the keyboard too.
 - **Fragile zones judged by the AI**: the count of problems per zone is replaced by the opinion of the AI: which parts are fragile, to watch or solid, why, and what to check when they change (new tool `turingcheck_zones`). The AI is asked to look again when new problems are reported.

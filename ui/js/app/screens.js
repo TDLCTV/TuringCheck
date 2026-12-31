@@ -126,7 +126,7 @@ function viewSettings() {
     <div class="card" data-cat="modules"><h2>${esc(t('s_modules'))}</h2><div class="hint" style="margin:-2px 0 10px">${esc(t('modules_hint'))}</div>
       ${modulesHtml(sw)}</div>
     <div class="card" data-cat="tests"><h2>${esc(t('s_tests'))}</h2>${sw('archive_on_pass')}${sw('archive_on_resolved')}
-      ${sel('resolved_action', [['archive', t('ra_archive')], ['retest', t('ra_retest')]])}${sel('group_by', [['version_branch', t('gb_version_branch')], ['version', t('gb_version')], ['branch', t('gb_branch')], ['none', t('gb_none')]])}
+      ${sel('resolved_action', [['archive', t('ra_archive')], ['retest', t('ra_retest')]])}${sel('group_by', [['version_branch', t('gb_version_branch')], ['version', t('gb_version')], ['branch', t('gb_branch')], ['none', t('gb_none')]])}${sw('checks_aside')}${sw('checks_count')}
       ${sw('remove_empty_checklists')}${sw('confirm_delete')}${sw('confirm_no_note')}${num('undo_limit')}${num('drag_scroll')}</div>
     <div class="card" data-cat="files"><h2>${esc(t('s_files'))}</h2>
       ${dataFolderHtml()}
@@ -201,6 +201,7 @@ function render({ swap = false } = {}) {
   const focus = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.draft : null;
   const caret = focus ? [document.activeElement.selectionStart, document.activeElement.selectionEnd] : null;
   const scroll = $('.view', main) ? $('.view', main).scrollTop : 0;
+  const sideScroll = $('.checks-list', main) ? $('.checks-list', main).scrollTop : 0;
   renderSidebar();
   const settings = S.view === 'settings' || S.view === 'help';
   let body;
@@ -213,7 +214,8 @@ function render({ swap = false } = {}) {
   keepSizes(main);
   main.innerHTML = `<div class="topbar"><button class="icon-btn side-btn" data-act="side-toggle" title="${esc(t(S.config.settings.sidebar_hidden ? 'side_show' : 'side_hide'))} (Ctrl+B)">${ICON.side}</button><div class="who" style="min-width:0"><h1>${esc(settings && !p ? t(S.view === 'help' ? 'help' : 'settings') : p ? p.name : 'TuringCheck')}</h1>${p ? `<div class="path">${esc(p.path)}</div>` : ''}</div>
     ${p ? `${historyHtml()}<div class="tabs"><i class="tab-pill"></i>${tab('tests', 'list', 'tab_tests', p.waiting + p.counts.failed)}${tab('archive', 'archive', 'tab_archive', p.archive_count)}${tab('ai', 'bot', 'tab_ai')}${tab('settings', 'gear', 'settings')}</div>` : ''}</div>
-    <div class="view ${swap || going ? 'swap' : ''}">${body}</div>`;
+    <div class="stage"><div class="view ${swap || going ? 'swap' : ''}">${body}</div>${checksHtml()}</div>`;
+  if ($('.checks-list', main)) $('.checks-list', main).scrollTop = sideScroll;
   $$('[data-draft]', main).forEach((el) => { el.value = el.dataset.draft === 'search' ? S.search : (S.drafts[el.dataset.draft] || ''); });
   restoreSizes(main);
   if (!swap) $('.view', main).scrollTop = scroll;

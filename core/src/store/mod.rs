@@ -4,6 +4,7 @@
 mod archive;
 mod checklists;
 mod folders;
+pub mod groups;
 mod inbox;
 mod items;
 mod journal;
@@ -74,8 +75,8 @@ pub fn clean_tags(tags: &[String]) -> Vec<String> {
 }
 
 /// The kinds of checklist: one validation, validation by the AI and the user, ideas the user approves or declines, bugs
-/// to fix, questions of the AI, checks made again before each release, and tasks only the user can do.
-pub const MODES: [&str; 7] = ["simple", "double", "ideas", "bugs", "questions", "release", "personal"];
+/// to fix, questions of the AI, checks made again before each release, tasks only the user can do, and discussions.
+pub const MODES: [&str; 8] = ["simple", "double", "ideas", "bugs", "questions", "release", "personal", "discussion"];
 
 /// Returns true for a kind whose lines are validated by the AI, then by the user.
 pub fn is_double(mode: &str) -> bool {
@@ -87,10 +88,11 @@ pub fn is_answer(mode: &str) -> bool {
     matches!(mode, "ideas" | "questions")
 }
 
-/// Counts the lines waiting for the user: to test, to test again, to confirm, or to decide (ideas).
-pub fn waiting(lists: &[Checklist]) -> usize {
+/// Counts the lines waiting for the user: to test, to test again, to confirm, or to decide (ideas). A discussion waits for nothing.
+pub fn waiting<'a>(lists: impl IntoIterator<Item = &'a Checklist>) -> usize {
     lists
-        .iter()
+        .into_iter()
+        .filter(|c| c.mode != "discussion")
         .map(|c| {
             let double = is_double(&c.mode);
             c.items.iter().filter(|i| (i.status == Status::Todo && !double) || (i.status == Status::Review && !i.human_ok)).count()
@@ -98,9 +100,9 @@ pub fn waiting(lists: &[Checklist]) -> usize {
         .sum()
 }
 
-/// Counts the lines waiting for the AI in the eyes of the user: the problems reported, the ideas approved and the questions answered.
+/// Counts the lines waiting for the AI in the eyes of the user: the problems reported, the ideas approved, the questions answered and the messages of a discussion.
 pub fn for_ai(lists: &[Checklist]) -> usize {
-    lists.iter().map(|c| c.items.iter().filter(|i| i.status == Status::Failed || (is_answer(&c.mode) && i.status == Status::Passed)).count()).sum()
+    lists.iter().map(|c| c.items.iter().filter(|i| if c.mode == "discussion" { groups::talk_waits(i) } else { i.status == Status::Failed || (is_answer(&c.mode) && i.status == Status::Passed) }).count()).sum()
 }
 
 /// Longest title of a checklist, and longest name of a version, a branch or a commit.
@@ -147,6 +149,9 @@ pub struct Project {
     pub inbox_cut: usize,
     /// The labels whose rule the assistants must follow.
     pub rules: Vec<crate::settings::TagDef>,
+    /// The validations of finished work are shown aside, and count with the lines waiting for the user.
+    pub aside: bool,
+    pub count_aside: bool,
     /// True while a command that can be undone runs: deleted files are put aside instead of being erased.
     pub undoable: bool,
 }
@@ -203,11 +208,14 @@ fn normalize(c: &mut Checklist) -> bool {
         if !is_safe_id(&item.id) || seen.contains(&item.id) {
             // A line without identifier was just written by hand in the file, by an AI: it is new for the user.
             item.unseen = item.unseen || item.id.is_empty();
+            if item.id.is_empty() {
+                item.author = "ai".into();
+            }
             item.id = new_id();
             changed = true;
         }
         seen.push(item.id.clone());
-        if item.status == Status::Unknown {
+        if item.status == Status::Unknown || (c.mode == "discussion" && item.status != Status::Todo) {
             item.status = Status::Todo;
             changed = true;
         }

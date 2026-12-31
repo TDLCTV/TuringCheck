@@ -69,6 +69,7 @@ function archKind(e) {
 
 /** Archives a line as "abandoned" (it will not be done), with a way back. */
 async function abandonItem(ctx) {
+  if (kindOf(ctx.checklist) === 'discussion') return closeTalk(ctx);
   await flushNote(ctx);
   const out = await act('abandon_item', { checklist: ctx.checklist, item: ctx.item });
   if (!out) return;
@@ -150,7 +151,8 @@ function archRowsFor(id) {
 
 /** Returns one card per checklist that no longer exists, holding its archived lines. */
 function archRestCards() {
-  const rest = archEntries().filter((e) => !X.archUsed.has(e.id)).slice(0, 400);
+  const aside = (e) => S.config.settings.checks_aside && GIT_GROUPS.includes(e.category);
+  const rest = archEntries().filter((e) => !X.archUsed.has(e.id) && !aside(e)).slice(0, 400);
   const ids = [...new Set(rest.map((e) => e.checklist_id))];
   return ids.map((id) => {
     const rows = rest.filter((e) => e.checklist_id === id);
@@ -261,6 +263,8 @@ function gotoLine(id, nid) {
   if (!hit) return gotoArchived(id, nid);
   S.view = 'tests'; S.filter = 'all'; S.search = '';
   S.closed.delete(hit.c.id);
+  S.closedSecs.delete(catKey(catOf(hit.c)));
+  if (isAside(hit.c)) { localStorage.setItem('turingcheck.checks', '1'); S.closedSecs.add(`@open|${hit.c.id}`); }
   S.closedSecs.delete(`${hit.c.id}|${hit.item.section}`);
   S.open.add(id);
   S.active = { checklist: hit.c.id, item: id };

@@ -82,6 +82,9 @@ pub struct Item {
     pub extra: serde_json::Map<String, serde_json::Value>,
     pub id: String,
     pub text: String,
+    /// `ai` when an AI wrote the line; empty for the user.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub author: String,
     /// How to run the test.
     pub steps: String,
     /// What must be observed.
@@ -162,7 +165,8 @@ pub struct Checklist {
     pub source: String,
     /// `simple` (one validation), `double` (the AI and the user must both validate a line) or `ideas` (the user approves
     /// or declines each line; an approved one waits for the AI, which builds it then closes it). `bugs` works like
-    /// `double`, `questions` like `ideas`; `release` keeps its validated lines; `personal` holds the tasks of the user.
+    /// `double`, `questions` like `ideas`; `release` keeps its validated lines; `personal` holds the tasks of the user;
+    /// `discussion` holds subjects to talk about, which are never validated.
     #[serde(default = "default_mode")]
     pub mode: String,
     /// Where the checklist comes from: version, git branch and short commit at creation.
@@ -175,6 +179,9 @@ pub struct Checklist {
     pub pinned: bool,
     /// Place chosen by the user among the checklists (0: not placed, shown first by date).
     pub order: i64,
+    /// Category the checklist is shown in: a name, `none`, `@branch` or `@commit`; empty when TuringCheck decides (`groups.rs`).
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub category: String,
     /// Labels chosen by the user or by an AI.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub tags: Vec<String>,
@@ -260,10 +267,13 @@ pub struct ArchiveEntry {
     pub extra: serde_json::Map<String, serde_json::Value>,
     pub id: String,
     pub archived_at: String,
-    /// `user_validated`, `ai_resolved`, `double_validated`, `ignored` or `abandoned`.
+    /// `user_validated`, `ai_resolved`, `double_validated`, `ignored`, `abandoned` or `discussed`.
     pub reason: String,
     pub checklist_id: String,
     pub checklist_title: String,
+    /// Category its checklist was shown in, as chosen by `groups.rs`.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub category: String,
     pub version: String,
     pub branch: String,
     pub commit: String,

@@ -64,6 +64,9 @@ pub(super) fn run(job: &mut Job) -> Res<Option<Out>> {
                 if !opt(args, "version").is_empty() {
                     project.update_checklist(&c.id, &c.title, &c.context, "", Some((opt(args, "version"), &c.branch)))?;
                 }
+                if !opt(args, "category").trim().is_empty() {
+                    project.set_category(&c.id, opt(args, "category"))?;
+                }
                 c.id
             } else {
                 project.load_checklist(cl)?.id
@@ -113,7 +116,7 @@ pub(super) fn run(job: &mut Job) -> Res<Option<Out>> {
             // Changes the kind of a checklist; one that becomes a list of ideas gets its validated lines back.
             let mode = arg(args, "mode")?;
             if !crate::store::MODES.contains(&mode) {
-                return err("bad_argument", "Unknown kind: use simple, double, ideas, bugs, questions, release or personal");
+                return err("bad_argument", "Unknown kind: use simple, double, ideas, bugs, questions, release, personal or discussion");
             }
             let c = project.load_checklist(cl)?;
             let revived = project.update_checklist(cl, &c.title, &c.context, mode, None)?;
@@ -122,6 +125,16 @@ pub(super) fn run(job: &mut Job) -> Res<Option<Out>> {
         "ai_note" => result = json!(project.add_note(cl, item, arg(args, "text")?, "ai")?.id),
         "ai_close" => {
             let list = project.load_checklist(cl)?;
+            if list.mode == "discussion" {
+                if args["asked_by_user"] != json!(true) {
+                    return err("discussion_open", "A discussion is not closed by you: answer with turingcheck_note. Pass asked_by_user only when the user told you in the conversation to close this very subject");
+                }
+                if !opt(args, "text").trim().is_empty() {
+                    project.add_note(cl, item, opt(args, "text"), "ai")?;
+                }
+                project.close_talk(cl, item, &settings)?;
+                return Ok(Some(Out::State(json!({ "outcome": "archived", "mention": format!("#{item}") }))));
+            }
             let double = crate::store::is_double(&list.mode);
             let answer = crate::store::is_answer(&list.mode);
             // The user may ask in the conversation to close a line they did not answer in TuringCheck.
