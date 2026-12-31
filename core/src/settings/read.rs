@@ -118,6 +118,7 @@ impl Settings {
             undo_limit: pick_num(v, "undo_limit", d.undo_limit, 0.0, 1_000.0).round(),
             drag_scroll: pick_num(v, "drag_scroll", d.drag_scroll, 0.0, 5.0),
             zebra: pick_bool(v, "zebra", d.zebra),
+            markdown: pick_bool(v, "markdown", d.markdown),
             module_git: pick_bool(v, "module_git", d.module_git),
             git_stamp: pick_bool(v, "git_stamp", d.git_stamp),
             git_stale: pick_bool(v, "git_stale", d.git_stale),

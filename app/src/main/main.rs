@@ -86,6 +86,22 @@ fn open_releases() -> Result<(), String> {
     Ok(())
 }
 
+/// Opens a web address written in a note in the browser of the user. Anything else than a plain web address is refused.
+#[tauri::command(async)]
+fn open_link(url: String) -> Result<(), String> {
+    let web = url.starts_with("https://") || url.starts_with("http://");
+    if !web || url.len() > 2000 || url.chars().any(|c| c.is_whitespace() || c.is_control() || "\"<>\\^`{|}".contains(c)) {
+        return Err("bad_argument|This address cannot be opened".into());
+    }
+    let mut command = if cfg!(windows) { Command::new("rundll32") } else { Command::new(if cfg!(target_os = "macos") { "open" } else { "xdg-open" }) };
+    if cfg!(windows) {
+        command.arg("url.dll,FileProtocolHandler");
+    }
+    let mut child = command.arg(url).spawn().map_err(|e| format!("reveal|{e}"))?;
+    std::thread::spawn(move || child.wait());
+    Ok(())
+}
+
 /// Prepares the display of a Linux desktop, before any window exists. A variable already set by the user always wins.
 #[cfg(target_os = "linux")]
 fn prepare_display() {
@@ -168,7 +184,7 @@ fn main() {
         )
         .manage(AppState { ctx, smoke_file, shortcuts: Mutex::new(Vec::new()), overlay_open: AtomicBool::new(false), closing: AtomicBool::new(false), previous_window: AtomicIsize::new(0), exports: Mutex::new(Vec::new()) })
         .invoke_handler(tauri::generate_handler![
-            call, install_update, open_releases, files::pick_folder, files::pick_save, files::pick_export, restart, files::reveal, files::reveal_path, ui_ready, toast::notify, toast::set_badge, toast::set_title, shortcuts::restore_focus, shots::capture_screen, shortcuts::apply_shortcuts, widget::toggle_overlay, widget::overlay_fit, widget::overlay_drag, quit, widget::forward_capture, toast::toast_click
+            call, install_update, open_releases, open_link, files::pick_folder, files::pick_save, files::pick_export, restart, files::reveal, files::reveal_path, ui_ready, toast::notify, toast::set_badge, toast::set_title, shortcuts::restore_focus, shots::capture_screen, shortcuts::apply_shortcuts, widget::toggle_overlay, widget::overlay_fit, widget::overlay_drag, quit, widget::forward_capture, toast::toast_click
         ])
         .on_window_event(|window, event| {
             if let WindowEvent::CloseRequested { api, .. } = event {

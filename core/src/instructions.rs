@@ -203,7 +203,7 @@ already there. With the MCP tools: `turingcheck_tags` adds, removes and lists ta
 to another checklist or section.
 {labels}
 Never delete or rewrite a note whose `author` is `user`. To answer, append a note:
-`{{ "author": "ai", "text": "…" }}`.
+`{{ "author": "ai", "text": "…" }}`. Notes and journal entries accept Markdown (lists, code, tables, web links).
 
 ## 3. Close a line when you consider the test finished
 

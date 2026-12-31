@@ -49,13 +49,14 @@ function attHtml(a) {
   const icon = ICON[a.kind === 'image' ? 'image' : a.kind === 'quote' ? 'quote' : 'file'];
   if (a.kept === false) return `<div class="att gone"><div class="meta">${icon}<span>${esc(a.name)}</span><span>· ${esc(t('file_removed'))}</span></div></div>`;
   const data = S.files.get(a.file);
-  return `<div class="att" data-file="${esc(a.file)}" ${data ? '' : 'data-load'}>${data ? attBody(data) : '<div class="skeleton"></div>'}
+  return `<div class="att" data-file="${esc(a.file)}" ${data ? '' : 'data-load'}>${data ? attBody(data, a.file) : '<div class="skeleton"></div>'}
     <div class="meta">${icon}<span title="${esc(a.name)}">${esc(a.name)}</span><span>${bytes(a.size)}</span>${tagsHtml(a.tags)}</div></div>`;
 }
 
 /** Returns the preview of a loaded embedded file. */
-function attBody(data) {
+function attBody(data, file) {
   if (data.kind === 'image') return `<img src="${data.data_url}" alt="" decoding="sync" data-act="zoom">`;
+  if (data.kind === 'text' && /\.(md|markdown)$/i.test(file) && S.config.settings.markdown !== false) return `<div class="md-file">${md(data.text)}${data.truncated ? '…' : ''}</div>`;
   if (data.kind === 'text') return `<blockquote>${esc(data.text.slice(0, 1500))}${data.truncated || data.text.length > 1500 ? '…' : ''}</blockquote>`;
   return '';
 }
@@ -73,7 +74,7 @@ async function hydrate() {
       S.files.set(file, data);
     }
     const sk = $('.skeleton', el);
-    if (sk) sk.outerHTML = attBody(data);
+    if (sk) sk.outerHTML = attBody(data, file);
   }
 }
 
@@ -82,7 +83,7 @@ function noteHtml(n, readonly, pending) {
   return `<div class="note ${n.author === 'ai' ? 'ai' : ''} ${pending ? 'pending' : ''}" data-note="${esc(n.id)}">
     <div class="note-head">${n.author === 'ai' ? ICON.bot : ICON.note}<b>${esc(t(n.author === 'ai' ? 'by_ai' : 'by_user'))}</b><time>${esc(when(n.created))}</time>${tagsHtml(n.tags)}
       ${readonly ? '' : `<button class="icon-btn" data-act="note-menu">${ICON.dots}</button>`}</div>
-    ${n.text ? `<div class="pre">${rich(n.text)}</div>` : ''}
+    ${n.text ? `<div class="pre">${md(n.text)}</div>` : ''}
     <div class="atts">${(n.attachments || []).map(attHtml).join('')}</div></div>`;
 }
 

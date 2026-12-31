@@ -127,6 +127,8 @@ pub struct Settings {
     pub drag_scroll: f64,
     /// Tint one line out of two in a checklist.
     pub zebra: bool,
+    /// Lay out the Markdown of the notes, the journal and the embedded `.md` files.
+    pub markdown: bool,
     /// Optional module: reads the branch and the commit of the project (never writes, never runs git).
     pub module_git: bool,
     /// Git module: keeps the commit and the branch of each validation or problem.
@@ -235,6 +237,7 @@ impl Default for Settings {
             undo_limit: 50.0,
             drag_scroll: 1.0,
             zebra: true,
+            markdown: true,
             module_git: true,
             git_stamp: true,
             git_stale: true,

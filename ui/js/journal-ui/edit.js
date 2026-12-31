@@ -121,7 +121,7 @@ document.addEventListener('dblclick', (e) => {
     const before = document.createRange();
     before.setStart(box, 0);
     before.setEnd(hit.startContainer, hit.startOffset);
-    edit.at = Math.min(edit.was.length, before.toString().length);
+    edit.at = $('.md', box) ? mdCaret(edit.was, before.toString()) : Math.min(edit.was.length, before.toString().length);
   }
   getSelection().removeAllRanges();
   edit.key = `edit:${edit.kind}:${edit.note || edit.entry || edit.item || edit.checklist}`;

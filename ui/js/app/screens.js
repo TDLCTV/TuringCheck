@@ -121,7 +121,7 @@ function viewSettings() {
       ${sel('theme', [['dark', t('theme_dark')], ['light', t('theme_light')], ['auto', t('theme_auto')]])}
       <div class="set"><div class="txt">${esc(t('accent'))}</div><input type="color" data-set="accent" value="${esc(s.accent)}"></div>
       <div class="set"><div class="txt">${esc(t('ui_scale'))}<small>${Math.round(s.ui_scale * 100)} %</small></div><input type="range" data-set="ui_scale" data-type="num" min="${b.ui_scale[0]}" max="${b.ui_scale[1]}" step="0.05" value="${s.ui_scale}"></div>
-      ${sw('animations')}${sel('performance', [['auto', t('perf_auto')], ['full', t('perf_full')], ['light', t('perf_light')]])}${sw('zebra')}</div>
+      ${sw('animations')}${sel('performance', [['auto', t('perf_auto')], ['full', t('perf_full')], ['light', t('perf_light')]])}${sw('zebra')}${sw('markdown')}</div>
     ${layoutSettings(sw, num)}${tagSettings()}
     <div class="card" data-cat="modules"><h2>${esc(t('s_modules'))}</h2><div class="hint" style="margin:-2px 0 10px">${esc(t('modules_hint'))}</div>
       ${modulesHtml(sw)}</div>

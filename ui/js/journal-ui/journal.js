@@ -75,9 +75,9 @@ function journalEntryHtml(e) {
         <div class="item-sub"><span class="badge ${idea ? 'warn' : 'ai'}">${esc(t(idea ? 'j_idea' : 'j_note'))}</span>${e.importance && e.importance !== 'info' ? `<span class="badge ${e.importance === 'critical' ? 'bad' : 'warn'}">${esc(t(`j_imp_${e.importance}`))}</span>` : ''}
           ${closed ? `<span class="badge">${esc(t(`j_state_${e.state}`))}</span>` : ''}${tagsHtml(e.tags)}<span class="chip">${esc(t(e.author === 'ai' ? 'j_by_ai' : 'j_by_user'))} · ${esc(when(e.created))}</span>${origin}${line}</div></div>
       <button class="icon-btn" data-act="copy-text" data-text="#${esc(e.id)}" title="${esc(t('copy_mention'))}">${ICON.copy}</button><button class="icon-btn" data-j="menu">${ICON.dots}</button></header>
-    ${e.title && e.text ? `<div class="jr-text">${rich(e.text)}</div>` : ''}
-    ${e.relevance ? `<div class="jr-when"><b>${esc(t('j_when'))}</b><span>${rich(e.relevance)}</span></div>` : ''}
-    ${e.replies.length ? `<div class="jr-replies">${e.replies.map((r) => `<div class="jr-reply ${r.author === 'ai' ? 'ai' : ''}"><b>${esc(t(r.author === 'ai' ? 'j_by_ai' : 'j_by_user'))}</b><span>${rich(r.text)}</span><small>${esc(when(r.created))}</small></div>`).join('')}</div>` : ''}
+    ${e.title && e.text ? `<div class="jr-text">${md(e.text)}</div>` : ''}
+    ${e.relevance ? `<div class="jr-when"><b>${esc(t('j_when'))}</b><span>${md(e.relevance)}</span></div>` : ''}
+    ${e.replies.length ? `<div class="jr-replies">${e.replies.map((r) => `<div class="jr-reply ${r.author === 'ai' ? 'ai' : ''}"><b>${esc(t(r.author === 'ai' ? 'j_by_ai' : 'j_by_user'))}</b><span>${md(r.text)}</span><small>${esc(when(r.created))}</small></div>`).join('')}</div>` : ''}
     <footer>${e.author === 'ai' ? `<button class="btn small ${e.read ? 'hl-btn on' : e.importance === 'critical' ? 'danger solid' : 'primary'}" data-j="read">${ICON.check}${esc(t(e.read ? 'j_read_done' : 'j_read'))}</button>
       <button class="btn small ${e.unclear ? 'on-warn' : ''}" data-j="unclear">${esc(t(e.unclear ? 'j_unclear_done' : 'j_unclear'))}</button>` : ''}
       ${idea && !closed ? `<button class="btn small primary" data-j="keep">${ICON.plus}${esc(t('j_keep'))}</button><button class="btn small" data-j="drop">${esc(t('j_drop'))}</button>` : ''}
